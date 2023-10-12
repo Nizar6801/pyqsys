@@ -1,58 +1,42 @@
-from pqs_generator import generator
-from pqs_queue import queue
-from pqs_queue_system import queue_system
-
-# for test only
-
-from matplotlib import pyplot as plt 
-from matplotlib import ticker as tik 
-import  numpy as np
+import importlib
+# from pyqsys.pqs_discipline import discipline
+# from pyqsys.pqs_distribution import distribution
+from pyqsys.pqs_queue_system import queue_system 
+# from pyqsys.lang.parse_pqs_2 import builder, Parser
 
 if __name__ == '__main__':
-    qs= queue_system()
+    kv = '''
+<My_generator@Generator>:
+    id: 1
+    name: "source"
+    generation_process: "M"
+    distribution_param: { "scale": 1/2, "seed" :12345} 
+<My_queue@Queue>:
+    id: 2
+    name: "queue1"
+    server_capacity:1
+    service_process: "M"
+    distribution_param: { "scale": 1/4, "seed":24444}  # sees can be put to None
+    service_dicipline: "FIFO"
+    stat_indicator: True
 
-    #section = section_edge("SECTION_1")
+<Network>:
+    My_generator:
+        destination:2
+    My_queue:
+        destination:None
+'''  
+    qs = queue_system()
+    qs.load_string(content_string= kv)
 
-    lambda_rate = 4
-    mu_rate = 2
-
-    arrival_param = {"scale": 1/mu_rate, "seed": 12347}
-    source = generator("GEN1","M",distribution_param=arrival_param)
-
-    service_param = {"scale": 1/lambda_rate, "seed": 23456}
-    q1 = queue("QUEUE1",serverCapacity = 1,serviceProcess="M",distribution_param=service_param,stat_indicator= True)
-
-
-    qs.add_generator(source, q1)
-    qs.add_queue(q1,None)
-
+    # my_parser = Parser( content= kv)
+    # my_builder = builder(my_parser, qs)
+    # my_builder.build()
+    
+    
+    # Run the simulation - 50000 customers will be generated
+    # before the simulation stops
     qs.run(500)
 
-    Shape1, Shape2 = q1.get_stat()
 
-    x1= np.array(Shape1[1:])[:,0]
-    y1= np.array(Shape1[1:])[:,3]
-
-    x2= np.array(Shape1[1:])[:,0]
-    y2= np.array(Shape1[1:])[:,4]
-
-    fig, ax = plt.subplots(figsize=(3,2), constrained_layout=True)
-
-    color = "tab:red"
-    ax.step(x1,y1, where='post', color =color)
-    ax.set_xlabel("Time")
-    ax.set_ylabel(Shape1[0][3], color =color)
-    
-    # color = "tab:blue"
-    # ax.step(x1,y2, where='post', color =color)
-
-    # color = "tab:blue"
-    # ax2 = ax.twinx()
-    # ax2.plot(x2,y2,  color =color)
-    # ax2.set_ylabel(Shape1[0][4], color =color)
-
-    ax.set_title("M/M/1 queue (l="+ str(lambda_rate) +", m="+str(mu_rate) + ")")
-    ax.legend()
-    plt.show()
-
- 
+    print("hello")

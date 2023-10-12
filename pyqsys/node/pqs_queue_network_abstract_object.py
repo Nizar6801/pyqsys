@@ -23,7 +23,17 @@ class qn_abstract_object():
         self.send_to_next = send_to_next_cbk  
 
     def get_queue_name(self):
+        """Returns the Name of the queue as provided by the user
+
+        Returns:
+            String: The name of the queue
+        """
         return self.queue_name
     
     def get_queue_uuid(self):
+        """Returns the UUID of the queue. The UUID will be set automatically when the queue is instantiated
+
+        Returns:
+            String: The UUID of the queue
+        """
         return self.self.UUID

@@ -1,144 +1,158 @@
 from pyqsys.pqs_scheduler import scheduler
-from pyqsys.pqs_generator import generator
-from pyqsys.pqs_queue import queue
-from pyqsys.pqs_flow_splitter import flow_splitter
-from pyqsys.pqs_nt_section_edge import section_edge
-from pyqsys.pqs_queue_network_abstract_object import qn_abstract_object
+from pyqsys.node.pqs_generator import generator
+from pyqsys.node.pqs_queue import queue
+from pyqsys.node.pqs_flow_splitter import flow_splitter
+from pyqsys.node.pqs_nt_section_edge import section_edge
+from pyqsys.node.pqs_queue_network_abstract_object import qn_abstract_object
 from pyqsys.pqs_customer import customer
+from pyqsys.node.pqs_sub_queue_network import sub_network
+
+from pyqsys.lang.parse_pqs_2 import builder, Parser
+from pyqsys.pqs_queue_network import queue_network
+
 import numbers
 
 class queue_system():
     def __init__(self):
         self.scheduler = scheduler()
-        self.queue_network= []
-        self.number_of_customers = 0
-        self.mean_time_in_system =0
+        self.queue_network= queue_network(self.scheduler.schedule)
 
-    def add_generator( self, queue :generator , destination : qn_abstract_object):
-        
-        if not isinstance(queue,generator ):
-            raise TypeError
-        
-        if destination != None and not isinstance(destination,qn_abstract_object ):
-            raise TypeError
-        
-        if destination == None:
-            raise ValueError
-        
-        if destination != None and type(destination) != list :
-            destination_list=[]
-            destination_list.append(destination)
-        elif type(destination) == list or destination == None:
-            destination_list =destination
-        else:
-            raise ValueError
+    def add_generator( self, node :generator , destination : qn_abstract_object):
+        """Add a new node of type 'generator' to the queue Network
 
-        queue.set_environment ( self.scheduler.schedule, self.send_to_next)
-        self.queue_network.append(("GENERATOR",queue, destination_list, None))
+        Args:
+            queue (generator): the instance of generator to be added
+            destination (qn_abstract_object): The destination node is the node that determines where 
+            the customer will go next after it is generated. 
 
-    def add_sub_net(self, queue: qn_abstract_object, destination:qn_abstract_object = None, rejection_destination:qn_abstract_object = None):
+        Raises:
+            TypeError: If the node to add is not of type generator
+            ValueError: If the destination queue is None
+            TypeError: If the destination queue instance is not inherited from 'qn_abstract_object'
+        """
         
-        if not isinstance(queue,qn_abstract_object ):
-            raise TypeError
-        
-        if destination != None and not isinstance(destination,qn_abstract_object ):
-            raise TypeError
-        
-        if rejection_destination != None and not isinstance(rejection_destination,qn_abstract_object ):
-            raise TypeError
-        
-        # To check -- in which case the destination can be list 
-        if destination != None and type(destination) != list :
-            destination_list=[]
-            destination_list.append(destination)
-        elif type(destination) == list or destination == None:
-            destination_list =destination
-        else:
-            raise ValueError
+        self.queue_network.add_generator(node, destination)
 
-        queue.set_environment ( self.scheduler.schedule, self.send_to_next)
-        self.queue_network.append(("SUBNET",queue, destination_list,rejection_destination))
+    def add_sub_net(self, node: sub_network, destination:qn_abstract_object = None, rejection_destination:qn_abstract_object = None):
+        """Add a new node of type 'queue' to the queue Network
 
-
-    def add_queue(self, queue: qn_abstract_object, destination:qn_abstract_object = None, rejection_destination:qn_abstract_object = None):
-
-        if not isinstance(queue,qn_abstract_object ):
-            raise TypeError
-        
-        if destination != None and not isinstance(destination,qn_abstract_object ):
-            raise TypeError
-        
-        if rejection_destination != None and not isinstance(rejection_destination,qn_abstract_object ):
-            raise TypeError
-        
-        # To check -- in which case the destination can be list 
-        if destination != None and type(destination) != list :
-            destination_list=[]
-            destination_list.append(destination)
-        elif type(destination) == list or destination == None:
-            destination_list =destination
-        else:
-            raise ValueError
-
-        queue.set_environment ( self.scheduler.schedule, self.send_to_next)
-        self.queue_network.append(("QUEUE",queue, destination_list,rejection_destination))
-
-    def add_splitter(self, queue : flow_splitter, destination_list: list):
-
-        if not isinstance(queue,flow_splitter ):
-            raise TypeError
-        
-        if type(destination_list) != list:
-            raise TypeError
-        
-        if len(destination_list) != 0 :
-            for x in destination_list:
-                if not isinstance(x,qn_abstract_object ):
-                    raise TypeError
-        else:
-            raise ValueError
-
-
-        for x in destination_list:
-            for y in self.queue_network:
-                if y[1] == x :
-                    break
-            else:
-                raise ValueError
+        Args:
+            queue (sub_network): Queue to be added
             
-        queue.set_environment ( self.scheduler.schedule, self.send_to_next)
-        self.queue_network.append(("SPLITTER",queue, destination_list, None))
-
-    def add_section_edge(self, queue: section_edge, destination_list:list):
-
-        if not isinstance(queue,section_edge ):
-            raise TypeError
-        
-        if type(destination_list) != list:
-            raise TypeError
-        
-        if  len(destination_list) == 2 :
-            if destination_list[0] == None or not isinstance(destination_list[0],qn_abstract_object ):
-                raise TypeError
-            if destination_list[1] is not None and not isinstance(destination_list[1],qn_abstract_object ):
-                raise TypeError
-        else:
-            raise ValueError
- 
-
-        for x in destination_list:
-            if x != None:  
-                for y in self.queue_network:
-                    if y[1] == x :
-                        break
-                else:
-                    raise ValueError
+            destination (sub_network, optional): The destination node is the node that determines where 
+            the customer will go next after they finish their service at the current node. If the destination 
+            node is set to None, it means that the customer has completed their journey and will leave the system.
             
-        queue.set_environment ( self.scheduler.schedule, self.send_to_next)
-        self.queue_network.append(("SECTION",queue, destination_list, None))
+            rejection_destination (qn_abstract_object, optional): The rejection_destination node is the node that 
+            determines where the customer will go if no place is available in the waiting room. If the rejection_destination 
+            node is set to None, it means that the customer will leave the system.
+
+        Raises:
+            TypeError: If the node to add is not of type sub_network
+            TypeError: If the destination is not inherited from qn_abstract_object class
+            TypeError: If the rejection_destination is not inherited from qn_abstract_object class
+        """
+
+        self.queue_network.add_sub_net(node,destination,rejection_destination)
+
+    def add_queue(self, node: queue, destination:qn_abstract_object = None, rejection_destination:qn_abstract_object = None):
+        """Add a new node of type 'queue' to the queue Network
+
+        Args:
+            queue (qn_abstract_object): Queue to be added
+            
+            destination (qn_abstract_object, optional): The destination node is the node that determines where 
+            the customer will go next after they finish their service at the current node. If the destination 
+            node is set to None, it means that the customer has completed their journey and will leave the system.
+            
+            rejection_destination (qn_abstract_object, optional): The rejection_destination node is the node that 
+            determines where the customer will go if no place is available in the waiting room. If the rejection_destination 
+            node is set to None, it means that the customer will leave the system.
+
+        Raises:
+            TypeError: If the node to add is not of type queue
+            TypeError: If the destination is not inherited from qn_abstract_object class
+            TypeError: If the rejection_destination is not inherited from qn_abstract_object class
+        """
+
+        self.queue_network.add_queue(node,destination,rejection_destination)
+
+    def add_ps_queue(self, node: queue, destination:qn_abstract_object = None, rejection_destination:qn_abstract_object = None):
+        """Add a new node of type 'queue' to the queue Network
+
+        Args:
+            queue (qn_abstract_object): Queue to be added
+            
+            destination (qn_abstract_object, optional): The destination node is the node that determines where 
+            the customer will go next after they finish their service at the current node. If the destination 
+            node is set to None, it means that the customer has completed their journey and will leave the system.
+            
+            rejection_destination (qn_abstract_object, optional): The rejection_destination node is the node that 
+            determines where the customer will go if no place is available in the waiting room. If the rejection_destination 
+            node is set to None, it means that the customer will leave the system.
+
+        Raises:
+            TypeError: If the node to add is not of type queue
+            TypeError: If the destination is not inherited from qn_abstract_object class
+            TypeError: If the rejection_destination is not inherited from qn_abstract_object class
+        """
+
+        self.queue_network.add_ps_queue(node,destination,rejection_destination)
+
+    def add_splitter(self, node : flow_splitter, destination_list: list):
+        """Add a new node of type 'flow_splitter' to the queue Network.
+
+        Args:
+            queue (flow_splitter): The node to be added, it should be of type flow_splitter
+            destination_list (list): The destination_list provides the nodes to which the client could be re-directed. 
+            The  destination node is randomly selected based on the probabilities associated with each node of 
+            the listan
+
+        Raises:
+            TypeError: If the Node is not an istance of flow_splitter class
+            TypeError: If destination_list is not a list 
+            TypeError: If all the elements of the destination_list are not inherited from n_abstract_object class
+            ValueError: If the destination_list is empty
+            ValueError: If all the elements of the destination_list are not aleady added in the network
+        """
+        self.queue_network.add_splitter(node, destination_list)
+
+    def add_section_edge(self, node: section_edge, destination_list:list):
+        """Add a new node of type 'section_edge' to the queue Network. 
+        The section_edge consists of two parts: the beginning edge and the ending edge of the section.
+
+        Args:
+            node (section_edge): the node to be added.
+            destination_list (list): The first destination is the first node after the start edge. The second destination on the list, 
+            is the first node outside the section (after the end adge) where the customer will go next after once he leafs the section.
+            the end edge could be None, if it is also the end of the Network.
+
+        Raises:
+            TypeError: If node to be added is not of type section_edge
+            TypeError: if destination_list is not of type List
+            TypeError: If the first element of the list is not inhereted from qn_abstract_object or is None
+            TypeError: If the second element of the list is not inhereted from qn_abstract_object ( None is accepted)
+            ValueError: If the len of the destination_list is different of 2
+            ValueError: If all the elements of the destination_list are not aleady added in the network
+        """
+
+        self.queue_network.add_section_edge(node,destination_list)
     
+    def load_string(self, content_string):
+        my_parser = Parser( content= content_string)
+        my_builder = builder(my_parser, self.queue_network)
+        my_builder.build()       
 
     def run(self, customer_number = 10):
+        """Run the simulation of the of the queue network
+
+        Args:
+            customer_number (int, optional): The number of customer that will be generated before the simulation stops. Defaults to 10.
+
+        Raises:
+            TypeError: If the customer_number is not of type int
+            ValueError: If the customer_number is not positif or egal to 0.
+        """
 
         if type(customer_number) != int:
             raise TypeError
@@ -149,7 +163,7 @@ class queue_system():
         i = 1
 
         # set the first event
-        for x in self.queue_network :
+        for x in self.queue_network.queue_network :
             if x[0] == "GENERATOR":
                self.scheduler.schedule("EVENT_GENERATE", x[1], None, 0) 
 
@@ -159,12 +173,12 @@ class queue_system():
             # get the first event
             ev = self.scheduler.get_next_event()
 
-            # for testing only
-            try :
-                if ev.customer.UUID == 23:
-                    pass
-            except:
-                pass
+            # for testing debuggibg
+            # try :
+            #     if ev.customer.UUID == 23:
+            #         pass
+            # except:
+            #     pass
 
             if ev.type == "EVENT_GENERATE" :
                 ev.queue.event_generate(ev.time)
@@ -184,51 +198,66 @@ class queue_system():
             else:
                 pass
 
-    def send_to_next ( self,
-                      time, 
-                      current_queue:qn_abstract_object , 
-                      customer_leaving: customer, 
-                      destination_queue_index:int = 0,
-                      rejection_indicator:bool = False):
+    # def send_to_next ( self,
+    #                   time, 
+    #                   current_queue:qn_abstract_object , 
+    #                   customer_leaving: customer, 
+    #                   destination_queue_index:int = 0,
+    #                   rejection_indicator:bool = False):
+    #     """It allows to redirect the customer from one node to another according to the network configuration.
+
+    #     Args:
+    #         time (_type_): the time when the call is done.
+    #         current_queue (qn_abstract_object): The node that the client is leaving
+    #         customer_leaving (customer): The customer who is leaving .
+    #         destination_queue_index (int, optional): The index of the destination queue in the destination_list. Defaults to 0.
+    #         rejection_indicator (bool, optional): Indiquate if it is normal exit or if the customer is rejected. Defaults to False.
+
+    #     Raises:
+    #         TypeError: if the current_queue is not inherited from qn_abstract_object
+    #         TypeError: If the customer_leaving is not an instance of the customer class
+    #         TypeError: If the destination_queue_index is not an integer
+    #         ValueError: If the destination_queue_index doen't exist in the destination_list
+    #     """
         
-        if not isinstance(current_queue, qn_abstract_object) :
-            raise TypeError
+    #     if not isinstance(current_queue, qn_abstract_object) :
+    #         raise TypeError
         
-        if not isinstance(customer_leaving, customer):
-            raise TypeError
+    #     if not isinstance(customer_leaving, customer):
+    #         raise TypeError
         
-        if not isinstance(destination_queue_index, numbers.Integral) :
-            raise TypeError
+    #     if not isinstance(destination_queue_index, numbers.Integral) :
+    #         raise TypeError
         
-        for x in self.queue_network :
-            if x[1] == current_queue :
+    #     for x in self.queue_network.queue_network :
+    #         if x[1] == current_queue :
                 
-                if rejection_indicator == True:
-                    if x[3] != None :
-                        self.scheduler.schedule ("EVENT_ENTER_QUEUE", \
-                                x[3], \
-                                customer_leaving, \
-                                self.scheduler.get_current_time()) 
+    #             if rejection_indicator == True:
+    #                 if x[3] != None :
+    #                     self.scheduler.schedule ("EVENT_ENTER_QUEUE", \
+    #                             x[3], \
+    #                             customer_leaving, \
+    #                             self.scheduler.get_current_time()) 
                                                
 
-                if x[2]  != None and destination_queue_index < len(x[2]) \
-                    and x[2][destination_queue_index] is not None :
+    #             if x[2]  != None and destination_queue_index < len(x[2]) \
+    #                 and x[2][destination_queue_index] is not None :
 
-                    # the current queue has one or multiple successor and the destination queue exist
-                    try :
-                        self.scheduler.schedule ("EVENT_ENTER_QUEUE", \
-                                x[2][destination_queue_index], \
-                                customer_leaving, \
-                                self.scheduler.get_current_time())
-                    except:
-                        pass
+    #                 # the current queue has one or multiple successor and the destination queue exist
+    #                 try :
+    #                     self.scheduler.schedule ("EVENT_ENTER_QUEUE", \
+    #                             x[2][destination_queue_index], \
+    #                             customer_leaving, \
+    #                             self.scheduler.get_current_time())
+    #                 except:
+    #                     pass
 
-                    break
-                elif x[2]  != None and destination_queue_index >= len(x[2]) :
-                    raise ValueError
-        else:
-            # the customer is leaving the system
-            pass
+    #                 break
+    #             elif x[2]  != None and destination_queue_index >= len(x[2]) :
+    #                 raise ValueError
+    #     else:
+    #         # the customer is leaving the system
+    #         pass
     
     def show (self, event):
         print("........time     :", event.time)
@@ -248,7 +277,7 @@ if __name__ == '__main__':
     qs.add_generator(source, section)
 
     service_param = {"scale": 1/4, "seed": 23456}
-    q1 = queue("QUEUE1",serverCapacity = 1,serviceProcess="M",distribution_param=service_param,stat_indicator= True)
+    q1 = queue("QUEUE1",server_capacity = 1,service_process="M",distribution_param=service_param,stat_indicator= True)
     qs.add_queue(q1,section )
 
     qs.add_section_edge(section, [q1, None])

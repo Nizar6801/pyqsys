@@ -1,11 +1,11 @@
+from  pyqsys.pqs_distribution import distribution, random_generator
+from  pyqsys.pqs_discipline import discipline
+from  pyqsys.pqs_customer import customer
+from  pyqsys.node.pqs_queue_network_abstract_object import qn_abstract_object
+
 from numpy import random
 
-from pyqsys.pqs_distribution import distribution, random_generator
-from pyqsys.pqs_discipline import discipline
-from pyqsys.pqs_customer import customer
-from pyqsys.pqs_queue_network_abstract_object import qn_abstract_object
-
-class queue_metrics():
+class _queue_metrics():
     def __init__(self,queue_name):
         self.queue_name = queue_name
         # self.nb_in_out = 0 # to be deleted
@@ -34,7 +34,7 @@ class queue_metrics():
         self.last_rejected_time =0
         self.first_customer_time = 0
 
-    def customer_rejection(self,time):
+    def customer_rejected(self,time):
         self.total_number_of_customer_rejected += 1
 
         self.last_rejected_time = time
@@ -125,7 +125,7 @@ class queue_metrics():
             "/ Average customer nb in system: ", self.average_number_of_customers )
 
 
-class queue_metrics_2():
+class _queue_metrics_2():
     def __init__(self,queue_name, collect_data= False):
         self.queue_name = queue_name
 
@@ -187,7 +187,7 @@ class queue_metrics_2():
 
         self.collect_metrics("OUT")
 
-    def customer_rejection(self,time):
+    def customer_rejected(self,time):
         self.customer_rejected += 1
 
         self.last_rejected_time = time
@@ -212,6 +212,7 @@ class queue_metrics_2():
                     self.service_time,
                     self.queue_time               
                 ])            
+    
     def _compute_average_numbers(self):
         S = 0
         Sq =0
@@ -249,6 +250,7 @@ class queue_metrics_2():
                 x.append (0)
                 x.append (0)
 
+    
     def get_metrics(self, type="Basic"):   # Basic or Full
         
         if type == "Full":
@@ -261,40 +263,53 @@ class queue_metrics_2():
 
 
 
-class queue(qn_abstract_object):
+class ps_queue(qn_abstract_object):
+    """Prosess sharing queue
+
+    Args:
+        qn_abstract_object (_type_): inherites from qn_abstract_object class
+    """
     def __init__(self,
                  name:str,
                  waitingRoomCapacity: int = 0,
-                 serverCapacity: int = 1,
-                 serviceDicipline: discipline = discipline.FIFO,
-                 serviceProcess: distribution = distribution.M,
+                 server_capacity: int = 1,
+                 service_dicipline: discipline = discipline.PS,
+                 service_process: distribution = distribution.M,
                  distribution_param={},
-                 stat_indicator=False):
+                 stat_indicator=False,
+                 delta_t = 1/20):
 
-        super(queue, self).__init__(name)
+        super(ps_queue, self).__init__(name)
+
+        if service_dicipline != discipline.PS :
+            raise ValueError
 
         # Maximum number of customers inline
         # 0 means illimited
         self.waiting_room_capacity = waitingRoomCapacity
         
         # Number of servers available 
-        self.server_capacity = serverCapacity
+        self.server_capacity = server_capacity
 
         # Service discipline
         # example : FIFO, LIFO 
-        self.service_discipline = serviceDicipline
+        self.service_discipline = service_dicipline
 
         self.list_waiting_customers=[]
         self.list_customers_benning_served=[]
 
         # service processing distribution
-        self.service_process = serviceProcess
-        self.rnd_generator = random_generator(serviceProcess, **distribution_param)
+        self.service_process = service_process
+        self.rnd_generator = random_generator(service_process, **distribution_param)
 
         #metrics
-        self.metrics_2 = queue_metrics_2(self.queue_name, stat_indicator)
+        self.metrics_2 = _queue_metrics_2(self.queue_name, stat_indicator)
 
-    def _get_customer_from_list(self):
+        # delta_t 
+        # by default it is set to 1/10 of the service rate
+        self.delta_t = delta_t
+
+    def _get_customer_from_waiting_list(self):
         """Select from the waiting room, the next customer to be served according to the service discipline 
 
         Returns:
@@ -307,7 +322,10 @@ class queue(qn_abstract_object):
             
             elif self.service_discipline == discipline.FILO :
                 customer = self.list_waiting_customers.pop(-1)
-            
+
+            elif self.service_discipline == discipline.PS:
+                customer = self.list_waiting_customers.pop(0)
+
             elif self.service_discipline == discipline.SIRO :
                 index = random.randint(0, len(self.list_waiting_customers) )
                 # log 
@@ -354,121 +372,253 @@ class queue(qn_abstract_object):
         
         return customer
 
-    def _read_customer_from_list(self):
-        """Select from the waiting room, the next customer to be served, according to the service discipline
+    def _get_customer_to_be_served(self, customer_index):
+        """ Returns the customer that will be served from the service list. 
+        The Round-robin alogorithm is used to find the next customer.
+
+        Args:
+            customer_index (int): currently in service
 
         Returns:
-            object: the customer object or 'None' if no customer is waiting
+            int: The index of the customer that will be served ore None if no customer is in the list.
         """
-        customer = None
-        try:
-            if self.service_discipline == "FIFO" :
-                customer = self.list_waiting_customers[0]
-            elif self.service_discipline == "LIFO" :
-                customer = self.list_waiting_customers[-1]
-            elif self.service_discipline == "SIRO" :
-                index = random.randint(len(self.list_waiting_customers) - 1)
-                customer = self.list_waiting_customers.pop(index)
-        except:
-            # case the waiting list is empty
-            pass
-        return customer
 
+        for i in range(customer_index-1, -1, -1):
+            if self.list_customers_benning_served[i].get_service_state() == False:
+                customer_index = i
+                break
+        else:
+            for i in range( len(self.list_customers_benning_served) -1,customer_index -1,-1):
+                if self.list_customers_benning_served[i].get_service_state() == False:
+                    customer_index = i
+                    break
+            else:
+                customer_index = None
+        
+        return customer_index
 
-    def event_enter(self, customer, time):
+    def event_enter(self, the_customer, time):
         """Trigeres the 'Enter' event
 
         Args:
-            customer (object): The customer that enter to the queue
+            custthe_customeromer (object): The customer that enter to the queue
             time (float): The time the customer enter to the queue
         """
+        # Check if the the_customer variable is an instance of customer class
+        if not isinstance(the_customer, customer ):
+            raise TypeError
+
         # log the customer event 
-        customer.add_event(self, "EVENT_ENTER_QUEUE", time)
+        the_customer.add_event(self, "EVENT_ENTER_QUEUE", time)
 
         # checking the waiting list avaibility 
         if self.waiting_room_capacity == 0 or  \
             len(self.list_waiting_customers) < self.waiting_room_capacity :
-            pass
+              pass
         else:
-            self.schedule("EVENT_REJECT_ENTER", self, customer, time)
+            self.schedule("EVENT_REJECT_ENTER", self, the_customer, time)
             return
-
-        # Assign the processing Time to the customer
-        processing_time = self.rnd_generator.get_random()
-        customer.set_processing_time(processing_time)        
 
         # checking the server avaibility 
         if self.server_capacity > len(self.list_customers_benning_served):
-            self.schedule("EVENT_START_PROC", self, customer, time)
+            self.schedule("EVENT_START_PROC", self, the_customer, time)
         else :
-            self.list_waiting_customers.append(customer)
+            self.list_waiting_customers.append(the_customer)
 
         # update the metrics
-        self._update_metrics("IN", time)
+        self.update_metrics("IN", time)
    
-    def event_start(self, customer, time) :
+    def event_start(self, the_customer, time) :
+        """Trigeres the 'Start' event
+
+        Args:
+            the_customer (object): The customer that start to be served
+            time (float): The time the customer start the service
+        """
+        # Check if the the_customer variable is an instance of customer class
+        if not isinstance(the_customer, customer ):
+            raise TypeError
+
+        # log the customer event 
+        the_customer.add_event(self, "EVENT_START_PROC", time)
+
+        if the_customer is None :
+             return
+        
+        self.list_customers_benning_served.append(the_customer)
+
+        # set the processsing time of the customer
+        processing_time = self.rnd_generator.get_random()
+        the_customer.set_processing_time(processing_time)
+
+        if processing_time >= self.delta_t : 
+            # scedule the first delta_time event
+            self.schedule("EVENT_DELTA_T_PROC", self, the_customer, time +self.delta_t)
+            the_customer.update_service_state(True)
+        else:
+            #update the remainnig time for the end processing
+            the_customer.update_consumed_time(processing_time)
+
+            # schedule end processing event
+            self.schedule("EVENT_END_PROC", self, the_customer, time + processing_time)
+            the_customer.update_service_state(True)
+
+
+    def event_delta_t(self,the_customer, time):
         """Trigeres the 'Start' event
 
         Args:
             customer (object): The customer that start to be served
             time (float): The time the customer start the service
         """
+        # Check if the the_customer variable is an instance of customer class
+        if not isinstance(the_customer, customer ):
+            raise TypeError
+        
         # log the customer event 
-        customer.add_event(self, "EVENT_START_PROC", time)
+        the_customer.add_event(self, "EVENT_DELTA_T_PROC", time)
 
+        #update the remainnig time
+        the_customer.update_consumed_time(self.delta_t)
+        the_customer.update_service_state(False)
 
-        if customer is not None :
-            self.list_customers_benning_served.append(customer)
+        # check if there is a cusummer waiting
+        next_customer = None
+
+        if len(self.list_waiting_customers) != 0 :
+            next_customer = self._get_customer_from_waiting_list()
+
+            if next_customer is not None :
+                self.schedule("EVENT_START_PROC", self, next_customer, time)
+            else:
+                # need to handel this case:
+                return
         else:
-            # need to handel this case:
-            return
+            # continue with the customers already started their processing
+            customer_index = self.list_customers_benning_served.index(the_customer)
 
-        # get the processsing time of the customer
-        time = time + customer.get_processing_time()[0]
+            # if customer_index > 0:
+            #     customer_index += -1
+            # else:
+            #     if len(self.list_customers_benning_served) != 0 :
+            #         customer_index = len(self.list_customers_benning_served) - 1
+            #     else:
+            #         customer_index = None
 
+            customer_index= self._get_customer_to_be_served(customer_index)
+            
+            if customer_index != None :
+                next_customer = self.list_customers_benning_served[customer_index]
 
-        # scedule the end time
-        self.schedule("EVENT_END_PROC", self, customer, time)
+                
+                p_time, r_time = next_customer.get_processing_time()
 
-    def event_end(self, customer, time) :
+                if r_time + self.delta_t >= p_time :
+                    # schedule end processing event
+                    self.schedule("EVENT_END_PROC", self, next_customer, time + p_time - r_time)
+
+                    #update the remainnig time for the end processing
+                    next_customer.update_consumed_time(p_time - r_time)
+                    next_customer.update_service_state(True)
+                else:
+                    # schedule next Delta_t event for the cunsummer
+                    self.schedule("EVENT_DELTA_T_PROC", self, next_customer, time + self.delta_t)
+                    next_customer.update_service_state(True)
+
+    def event_end(self, the_customer, time) :
         """Trigeres the 'End' event
 
         Args:
             customer (object): The customer that finished to be served
             time (float): The time the customer finished the service
         """
-
+        # Check if the the_customer variable is an instance of customer class
+        if not isinstance(the_customer, customer ):
+            raise TypeError
+        
         # log the customer event
-        customer.add_event(self, "EVENT_END_PROC", time)
+        the_customer.add_event(self, "EVENT_END_PROC", time)
 
         # Remove the customer from the processing list
-        customer_index = self.list_customers_benning_served.index(customer)
+        customer_index = self.list_customers_benning_served.index(the_customer)
         self.list_customers_benning_served.pop(customer_index)
+        the_customer.update_service_state(False)
 
         # check if there is a cusummer waiting
         customer_next = None
 
         if len(self.list_waiting_customers) != 0 :
-            customer_next = self._get_customer_from_list()
+            customer_next = self._get_customer_from_waiting_list()
 
             if customer_next is not None :
                 self.schedule("EVENT_START_PROC", self, customer_next, time)
             else:
                 # need to handel this case:
                 return
+        else:
+            # continue with the customers already started their processing
+
+            # if customer_index > 0:
+            #     customer_index += -1
+            # else:
+            #     if len(self.list_customers_benning_served) != 0 :
+            #         customer_index = len(self.list_customers_benning_served) - 1
+            #     else:
+            #         customer_index = None
+
+            customer_index= self._get_customer_to_be_served(customer_index)
+
+
+            if customer_index != None :
+                next_customer = self.list_customers_benning_served[customer_index]
+                
+
+                p_time, r_time = next_customer.get_processing_time()
+
+                if r_time + self.delta_t >= p_time :
+                    # schedule end processing event
+                    self.schedule("EVENT_END_PROC", self, next_customer, time + p_time - r_time)
+
+                    #update the remainnig time for the end processing
+                    next_customer.update_consumed_time(p_time - r_time)
+                    next_customer.update_service_state(True)
+                else:
+                    # schedule next Delta_t event for the cunsummer
+                    self.schedule("EVENT_DELTA_T_PROC", self, next_customer, time + self.delta_t)
+                    next_customer.update_service_state(True)
+        
+        # log on the std output for testing
+        # self.log_event_out(customer)
 
         # update the metrics
-        self._update_metrics("OUT", time, customer_next != None, event_list = customer.events )
+        self.update_metrics("OUT", time, customer_next != None, event_list = the_customer.events )
 
         # move the customer that finished the processing to the next queue
-        self.send_to_next ( time, self, customer)
+        self.send_to_next ( time, self, the_customer)
 
-    def event_reject(self, customer, time):
+    def event_reject(self, the_customer, time):
+        """Trigeres the 'REJECT' event which ocurs when the raiting room is full.
 
-        self._update_metrics("REJECT",time)
-        self.send_to_next ( time, self, customer, rejection_indicator = True)
+        Args:
+            the_customer (object): The customer that finished to be served
+            time (float): The time the customer finished the service
+        """   
+        # Check if the the_customer variable is an instance of customer class
+        if not isinstance(the_customer, customer ):
+            raise TypeError
+        
+        self.update_metrics("REJECT",time)
+        self.send_to_next ( time, self, the_customer, rejection_indicator = True)
 
-    def _update_metrics(self, action, time, cunsummer_starting = False, event_list =[]):
+    def update_metrics(self, action, time, cunsummer_starting = False, event_list =[]):
+        """Updates the metrics of the queue 
+
+        Args:
+            action (String): The event type leading to this call
+            time (Float): The time the event occurs
+            event_list (list, optional): List of all the events happned on the customer
+        """
+
         if action == "IN":
             if self.server_capacity > len(self.list_customers_benning_served):
                 self.metrics_2.customer_arrival( len(self.list_waiting_customers) , len(self.list_customers_benning_served) + 1, time)
@@ -482,13 +632,30 @@ class queue(qn_abstract_object):
                 self.metrics_2.customer_departure(len(self.list_waiting_customers), len(self.list_customers_benning_served),time,event_list, self)                
 
         elif action == "REJECT":
-            self.metrics_2.customer_rejection(time)
+            self.metrics.customer_rejected(time)
 
         else:
             pass
 
     def get_metrics(self, type="Full" ): 
+        """Ruturs back the metrics 
+
+        Args:
+            type (str, optional): The type of metrics. 
+            "Basic": Only the values recorded during the simulation.
+            "Full": The mean/average value will be computed
+
+
+        Returns:
+            shape: two shapes will be returned, the first giving the number of consumer metrics 
+            and the second the different times.
+        """ 
         return self.metrics_2.get_metrics(type)
+    
+    def log_event_out(self,customer) :
+        print ("The customer", customer.UUID,":" )
+        for x in customer.events:
+            print("     ",x["type"],":",x["time"])
 
 
 

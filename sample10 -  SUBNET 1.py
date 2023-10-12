@@ -1,11 +1,11 @@
-from pyqsys.pqs_generator import generator, distribution
+# for simulation
+from pyqsys.node.pqs_generator import generator, distribution
 from pyqsys.pqs_discipline import discipline
-from pyqsys.pqs_queue import queue
+from pyqsys.node.pqs_queue import queue
 from pyqsys.pqs_queue_system import queue_system
-from pyqsys.pqs_sub_queue_network import sub_network
+from pyqsys.node.pqs_sub_queue_network import sub_network
 
-# for test only
-
+# for plotting
 from matplotlib import pyplot as plt 
 from matplotlib import ticker as tik 
 import  numpy as np
@@ -70,10 +70,10 @@ if __name__ == '__main__':
     # Instantiate a queue
     service_param = {"scale": 1/lambda_rate, "seed": 23456}
     q1 = queue("QUEUE1",
-               serverCapacity = 1,
-               serviceProcess= distribution.M,
+               server_capacity = 1,
+               service_process= distribution.M,
                distribution_param=service_param,
-               serviceDicipline= discipline.FIFO, 
+               service_dicipline= discipline.FIFO, 
                stat_indicator= True )
 
 

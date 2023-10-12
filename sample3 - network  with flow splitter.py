@@ -4,10 +4,10 @@ from matplotlib import ticker as tik
 import  numpy as np
 
 # for simulation
-from pyqsys.pqs_generator import generator, distribution
-from pyqsys.pqs_queue import queue
-from pyqsys.pqs_flow_splitter import flow_splitter
-from pyqsys.pqs_nt_section_edge import section_edge
+from pyqsys.node.pqs_generator import generator, distribution
+from pyqsys.node.pqs_queue import queue
+from pyqsys.node.pqs_flow_splitter import flow_splitter
+from pyqsys.node.pqs_nt_section_edge import section_edge
 from pyqsys.pqs_queue_system import queue_system
 
 
@@ -68,11 +68,11 @@ if __name__ == '__main__':
 
     # Instantiate a queue 1
     service_param = {"scale": 1/mu_rate, "seed": 23456}
-    q1 = queue("QUEUE1",serverCapacity = 1,serviceProcess=distribution.M,distribution_param=service_param,stat_indicator= None)
+    q1 = queue("QUEUE1",server_capacity = 1,service_process=distribution.M,distribution_param=service_param,stat_indicator= None)
 
     # Instantiate a queue 2
     service_param = {"scale": 1/mu_rate, "seed": 54867}
-    q2 = queue("QUEUE2",serverCapacity = 1,serviceProcess=distribution.M,distribution_param=service_param,stat_indicator= None)
+    q2 = queue("QUEUE2",server_capacity = 1,service_process=distribution.M,distribution_param=service_param,stat_indicator= None)
 
    # Instantiate a splitter     
     split = flow_splitter("split",[0.5, 0.5])

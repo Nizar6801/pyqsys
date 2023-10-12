@@ -2,7 +2,7 @@ from collections import namedtuple
 from operator import attrgetter
 from bisect import bisect, insort
 from pyqsys.pqs_customer import customer
-from pyqsys.pqs_queue_network_abstract_object import qn_abstract_object
+from pyqsys.node.pqs_queue_network_abstract_object import qn_abstract_object
 
 class scheduler():
     def __init__(self):

@@ -1,7 +1,7 @@
-from pyqsys.pqs_generator import generator, distribution
-from pyqsys.pqs_queue import queue
-from pyqsys.pqs_flow_splitter import flow_splitter
-from pyqsys.pqs_nt_section_edge import section_edge
+from pyqsys.node.pqs_generator import generator, distribution
+from pyqsys.node.pqs_queue import queue
+from pyqsys.node.pqs_flow_splitter import flow_splitter
+from pyqsys.node.pqs_nt_section_edge import section_edge
 from pyqsys.pqs_queue_system import queue_system
 
 # for test only
@@ -83,15 +83,15 @@ if __name__ == '__main__':
 
     # Instantiate queue 1
     service_param1 = {"scale": 1/10, "seed": 23456}
-    q1 = queue("QUEUE1",serverCapacity = 1,serviceProcess="M",distribution_param=service_param1,stat_indicator= False)
+    q1 = queue("QUEUE1",server_capacity = 1,service_process="M",distribution_param=service_param1,stat_indicator= False)
 
     # Instantiate queue 2
     service_param2 = {"scale": 1/10, "seed": 32417}
-    q2 = queue("QUEUE2",serverCapacity = 2,serviceProcess="M",distribution_param=service_param2,stat_indicator= False)
+    q2 = queue("QUEUE2",server_capacity = 2,service_process="M",distribution_param=service_param2,stat_indicator= False)
 
     # Instantiate queue 3
     service_param3 = {"scale": 1/10, "seed": 65489}
-    q3 = queue("QUEUE3",serverCapacity = 1,serviceProcess="M",distribution_param=service_param3,stat_indicator= False)
+    q3 = queue("QUEUE3",server_capacity = 1,service_process="M",distribution_param=service_param3,stat_indicator= False)
 
     # Instantiate the spliters
     split1 = flow_splitter("split1",[0.6,0.3,0.1])

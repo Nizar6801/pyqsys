@@ -1,18 +1,18 @@
 from pyqsys.pqs_distribution import distribution, random_generator
 from pyqsys.pqs_customer import customer
-from pyqsys.pqs_queue_network_abstract_object import qn_abstract_object
+from pyqsys.node.pqs_queue_network_abstract_object import qn_abstract_object
 
 class generator(qn_abstract_object):
     def __init__(self, 
                  name:str,
-                 generationProcess: distribution = distribution.M,
+                 generation_process: distribution = distribution.M,
                  distribution_param={}):
 
         super(generator, self).__init__(name)
 
         self.customer_id = 0
 
-        self.rnd_generator = random_generator(generationProcess, **distribution_param)    
+        self.rnd_generator = random_generator(generation_process, **distribution_param)    
 
     def event_generate(self, time):
         consummmer_obj = customer(self.customer_id)

@@ -4,9 +4,9 @@ from matplotlib import ticker as tik
 import  numpy as np
 
 # for simulation
-from pyqsys.pqs_generator import generator, distribution
-from pyqsys.pqs_timeshare_queue import ps_queue
-from pyqsys.pqs_nt_section_edge import section_edge
+from pyqsys.node.pqs_generator import generator, distribution
+from pyqsys.node.pqs_timeshare_queue import ps_queue
+from pyqsys.node.pqs_nt_section_edge import section_edge
 from pyqsys.pqs_queue_system import queue_system
 
 def plot_data (title, shape_numbers, shape_times):
@@ -64,8 +64,8 @@ if __name__ == '__main__':
     # Instantiate a queue
     service_param = {"scale": 1/mu_rate, "seed": 23456}
     q1 = ps_queue ("QUEUE1",
-                   serverCapacity = 1,
-                   serviceProcess=distribution.M,
+                   server_capacity = 1,
+                   service_process=distribution.M,
                    distribution_param=service_param,
                    delta_t = 1/10,
                    stat_indicator= True)
@@ -74,7 +74,7 @@ if __name__ == '__main__':
     qs.add_generator(source, q1)
 
     # Add the queue to the system 
-    qs.add_queue(q1)
+    qs.add_ps_queue(q1)
 
     # Run the simulation - 50000 customers will be generated
     # before the simulation stops

@@ -30,10 +30,10 @@ if __name__ == '__main__':
     # Create a queue
     service_param = {"scale": 1/lambda_rate, "seed": 23456}
     q1 = queue("QUEUE1",
-               serverCapacity = 1,
-               serviceProcess="M",
+               server_capacity = 1,
+               service_process="M",
                distribution_param=service_param,
-               serviceDicipline= "FIFO",
+               service_dicipline= "FIFO",
                stat_indicator= True )
 
     # Add the generator to the system

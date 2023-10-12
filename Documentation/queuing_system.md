@@ -48,9 +48,9 @@ Diffrent types of queues can be created: M/M/1, M/M/n, M/M/n/m ...
 def __init__(self, 
                 name:str,
                 waitingRoomCapacity: int = 0,
-                serverCapacity: int = 1,
-                serviceDicipline: pqs_discipline = "FIFO",
-                serviceProcess: distribution_type = "M",
+                server_capacity: int = 1,
+                service_dicipline: pqs_discipline = "FIFO",
+                service_process: distribution_type = "M",
                 distribution_param={},
                 stat_indicator=False)
 ```
@@ -58,8 +58,8 @@ def __init__(self,
 
 - **name** : the name of the queue provided by the user
 - **waitingRoomCapacity** : specifies the size of the waiting room. The value 0 means that the size is unlimited.
-- **serverCapacity** : specifies the number of servers available simultanuislly
-- **serviceDicipline** : specifies the order in which customers are served.
+- **server_capacity** : specifies the number of servers available simultanuislly
+- **service_dicipline** : specifies the order in which customers are served.
   | Discipline | Description |
   | ---------- | ----------- |
   | FIFO | First in first out |
@@ -68,7 +68,7 @@ def __init__(self,
   | SPT | Short processing time first |
   | BIFS | Biggest in first served |
 
-- **serviceProcess** : specifies the service time distribution
+- **service_process** : specifies the service time distribution
   
   | Discipline | Description |
   | ---------- | ----------- |

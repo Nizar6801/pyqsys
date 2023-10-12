@@ -1,6 +1,6 @@
 from numpy import random
 
-from pyqsys.pqs_queue_network_abstract_object import qn_abstract_object
+from pyqsys.node.pqs_queue_network_abstract_object import qn_abstract_object
 
 class flow_splitter(qn_abstract_object):
     def __init__(self,

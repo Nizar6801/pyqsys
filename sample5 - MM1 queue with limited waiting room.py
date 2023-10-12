@@ -1,5 +1,5 @@
-from pyqsys.pqs_generator import generator, distribution
-from pyqsys.pqs_queue import queue
+from pyqsys.node.pqs_generator import generator, distribution
+from pyqsys.node.pqs_queue import queue
 from pyqsys.pqs_queue_system import queue_system
 
 # for test only
@@ -78,8 +78,8 @@ if __name__ == '__main__':
     service_param = {"scale": 1/lambda_rate, "seed": 23456}
     q1 = queue("QUEUE1", 
                waitingRoomCapacity ,
-               serverCapacity = 1,
-               serviceProcess= distribution.M,
+               server_capacity = 1,
+               service_process= distribution.M,
                distribution_param=service_param,
                stat_indicator= True)
 

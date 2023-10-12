@@ -1,7 +1,8 @@
 # for plotting
-from pyqsys.pqs_generator import generator
-from pyqsys.pqs_queue import queue
-from pyqsys.pqs_nt_section_edge import section_edge
+from pyqsys.pqs_distribution import distribution
+from pyqsys.node.pqs_generator import generator
+from pyqsys.node.pqs_queue import queue
+from pyqsys.node.pqs_nt_section_edge import section_edge
 from pyqsys.pqs_queue_system import queue_system
 
 # for simulation
@@ -63,14 +64,14 @@ if __name__ == '__main__':
 
    # Instantiate a generator   
     arrival_param = {"scale": 1/2, "seed": 12347}
-    source = generator("GEN1","M",distribution_param=arrival_param)
+    source = generator("GEN1",distribution.M,distribution_param=arrival_param)
 
     # Instantiate 100 queues
     queues= [None] * 100
     service_param = [None] * 100
     for i in range(0, len(queues)):
         service_param[i] = {"scale": 1/3}
-        queues[i] = queue("QUEUE_"+str(i),serverCapacity = 1,serviceProcess="M",distribution_param=service_param[i],stat_indicator= None)
+        queues[i] = queue("QUEUE_"+str(i),server_capacity = 1, service_process=distribution.M ,distribution_param=service_param[i],stat_indicator= None)
     
     # Add the generator to the system 
     qs.add_generator(source, section)

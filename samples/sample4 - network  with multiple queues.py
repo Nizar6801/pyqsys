@@ -1,0 +1,101 @@
+# for plotting
+from pyqsys.pqs_generator import generator
+from pyqsys.pqs_queue import queue
+from pyqsys.pqs_nt_section_edge import section_edge
+from pyqsys.pqs_queue_system import queue_system
+
+# for simulation
+from matplotlib import pyplot as plt 
+from matplotlib import ticker as tik 
+import  numpy as np
+
+def plot_data (title, shape_numbers, shape_times):
+    shape1_indice = 3  # index of the column "average number of customers in system"
+    shape2_indice = 2  # index of the column "mean time in system"
+
+    x1= np.array(shape_numbers[1:])[:,0]
+    y1= np.array(shape_numbers[1:])[:,shape1_indice]  
+
+    x2= np.array(shape_times[1:])[:,0]
+    y2= np.array(shape_times[1:])[:,shape2_indice]  
+
+    plt.figure()
+    plt.suptitle(title)
+    plt.subplot(211)
+    color = "tab:blue"
+    plt.plot(x1,y1,  color =color)
+    plt.xlim(0,)
+    plt.title(Shape1[0][shape1_indice], color =color)
+    plt.ylabel ("Number of customers")
+    plt.xlabel("Time (in unit of time)")
+    plt.grid(True)
+
+    plt.subplot(212)
+    color = "tab:red"
+    plt.plot(x2,y2,  color =color)
+    plt.xlim(0,)
+    plt.title(Shape2[0][shape2_indice], color =color)
+    plt.ylabel ("Time (in unit of time)")
+    plt.xlabel("Time (in unit of time)")
+    plt.grid(True)
+
+    plt.subplots_adjust(top=0.9, bottom=0.08, left=0.10, right=0.95, hspace=0.40)
+
+    plt.show()        
+
+def save_csv(name,shape_numbers, shape_times):
+    np.savetxt(name+'_metrics.csv', shape_numbers[1:], fmt='%f', delimiter=',')
+    np.savetxt(name+'_metrics_time.csv', shape_times[1:], fmt='%f', delimiter=',')
+
+
+
+if __name__ == '__main__':
+
+    # Instantiate a simulator
+    qs= queue_system()
+
+    # M/M/1 queue parameters
+    lambda_rate = 2
+    mu_rate = 4
+
+    # Instantiate a section
+    section = section_edge("SECTION_1", True)
+
+   # Instantiate a generator   
+    arrival_param = {"scale": 1/2, "seed": 12347}
+    source = generator("GEN1","M",distribution_param=arrival_param)
+
+    # Instantiate 100 queues
+    queues= [None] * 100
+    service_param = [None] * 100
+    for i in range(0, len(queues)):
+        service_param[i] = {"scale": 1/3}
+        queues[i] = queue("QUEUE_"+str(i),server_capacity = 1,service_process="M",distribution_param=service_param[i],stat_indicator= None)
+    
+    # Add the generator to the system 
+    qs.add_generator(source, section)
+
+    # Add tandem queues to the system 
+    for i in range(0, len(queues)): 
+        if i < len(queues) -1:       
+            qs.add_queue(queues[i],queues[i+1] )
+        else:
+            qs.add_queue(queues[i],section )
+    # Add the section to the system     
+    qs.add_section_edge(section, [queues[0], None])
+
+    # Run the simulation - 5000 customers will be generated
+    # before the simulation stops
+    qs.run(5000)
+
+    Shape1, Shape2 = section.get_metrics()
+
+    # Save the simulation data as a CSV file
+    save_csv("Sample_4",Shape1, Shape2)
+
+    # Plot a Graphe
+    title = r'A 100 M/M/1 queues configured in tandem'
+    plot_data (title, Shape1, Shape2)
+
+
+ 
