@@ -11,6 +11,7 @@ from pyqsys.lang.parse_pqs_2 import builder, Parser
 from pyqsys.pqs_queue_network import queue_network
 
 import numbers
+import random
 
 class queue_system():
     def __init__(self):
@@ -99,7 +100,7 @@ class queue_system():
 
         self.queue_network.add_ps_queue(node,destination,rejection_destination)
 
-    def add_splitter(self, node : flow_splitter, destination_list: list):
+    def add_flow_splitter(self, node : flow_splitter, destination_list: list):
         """Add a new node of type 'flow_splitter' to the queue Network.
 
         Args:
@@ -115,9 +116,9 @@ class queue_system():
             ValueError: If the destination_list is empty
             ValueError: If all the elements of the destination_list are not aleady added in the network
         """
-        self.queue_network.add_splitter(node, destination_list)
+        self.queue_network.add_flow_splitter(node, destination_list)
 
-    def add_section_edge(self, node: section_edge, destination_list:list):
+    def add_section_edge(self, node: section_edge, destination:list):
         """Add a new node of type 'section_edge' to the queue Network. 
         The section_edge consists of two parts: the beginning edge and the ending edge of the section.
 
@@ -136,12 +137,90 @@ class queue_system():
             ValueError: If all the elements of the destination_list are not aleady added in the network
         """
 
-        self.queue_network.add_section_edge(node,destination_list)
+        self.queue_network.add_section_edge(node,destination)
     
     def load_string(self, content_string):
         my_parser = Parser( content= content_string)
         my_builder = builder(my_parser, self.queue_network)
         my_builder.build()       
+
+    def load_file(self, file_name):
+        try:
+            fhand = open(file_name)
+        except:
+            return
+        
+        content_string = fhand.read()
+        self.load_string(content_string)
+
+    def run_CQN(self, initial_customer_number: int, execution_time : float):
+
+        if type(initial_customer_number) != int:
+            raise TypeError
+        
+        if initial_customer_number < 1 :
+            raise ValueError
+        
+        if type(execution_time) != float:
+            raise TypeError
+        
+        if execution_time < 1 :
+            raise ValueError
+        
+        # set the first event
+        queue_list=[]
+        for x in self.queue_network.queue_network :
+            if x[0] == "QUEUE":
+                queue_list.append(x[1])
+            elif x[0] == "SUBNET":
+                pass
+
+        for i in range ( 0, initial_customer_number) :
+            # create a customer
+            ref_queue = random.choice(queue_list)
+
+            consummmer_obj = customer(i)
+            
+            # log the customer event processing  
+            consummmer_obj.add_event(ref_queue, "EVENT_GENERATE", 0)
+            
+            self.scheduler.schedule("EVENT_ENTER_QUEUE", ref_queue, consummmer_obj, 0)  # to be changed
+
+        # start dispatching the events
+        while self.scheduler.get_event_number() != 0 :
+
+            # get the first event
+            ev = self.scheduler.get_next_event()
+            if ev.time > execution_time :
+                return
+
+            # for testing debuggibg
+            # try :
+            #     if ev.customer.UUID == 23:
+            #         pass
+            # except:
+            #     pass
+
+            if ev.type == "EVENT_GENERATE" :
+                ev.queue.event_generate(ev.time)
+                i = i+1
+            elif ev.type == "EVENT_ENTER_QUEUE":
+                ev.queue.event_enter(ev.customer, ev.time)
+            elif ev.type == "EVENT_START_PROC":
+                ev.queue.event_start(ev.customer, ev.time)
+            elif ev.type == "EVENT_DELTA_T_PROC":
+                ev.queue.event_delta_t(ev.customer, ev.time)
+            elif ev.type == "EVENT_END_PROC":
+                ev.queue.event_end(ev.customer, ev.time) 
+            elif ev.type == "EVENT_REJECT_ENTER":
+                ev.queue.event_reject(ev.customer, ev.time)   
+            elif ev.type == "EVENT_DISPATCH_SUB_NT":
+                ev.queue.event_dispatch(ev.customer, ev.time, ev.additional_data)             
+            else:
+                pass
+
+
+
 
     def run(self, customer_number = 10):
         """Run the simulation of the of the queue network
@@ -198,67 +277,9 @@ class queue_system():
             else:
                 pass
 
-    # def send_to_next ( self,
-    #                   time, 
-    #                   current_queue:qn_abstract_object , 
-    #                   customer_leaving: customer, 
-    #                   destination_queue_index:int = 0,
-    #                   rejection_indicator:bool = False):
-    #     """It allows to redirect the customer from one node to another according to the network configuration.
+    def get_queue_by_name(self, queue_name):
+        return self.queue_network.get_queue_by_name(queue_name)
 
-    #     Args:
-    #         time (_type_): the time when the call is done.
-    #         current_queue (qn_abstract_object): The node that the client is leaving
-    #         customer_leaving (customer): The customer who is leaving .
-    #         destination_queue_index (int, optional): The index of the destination queue in the destination_list. Defaults to 0.
-    #         rejection_indicator (bool, optional): Indiquate if it is normal exit or if the customer is rejected. Defaults to False.
-
-    #     Raises:
-    #         TypeError: if the current_queue is not inherited from qn_abstract_object
-    #         TypeError: If the customer_leaving is not an instance of the customer class
-    #         TypeError: If the destination_queue_index is not an integer
-    #         ValueError: If the destination_queue_index doen't exist in the destination_list
-    #     """
-        
-    #     if not isinstance(current_queue, qn_abstract_object) :
-    #         raise TypeError
-        
-    #     if not isinstance(customer_leaving, customer):
-    #         raise TypeError
-        
-    #     if not isinstance(destination_queue_index, numbers.Integral) :
-    #         raise TypeError
-        
-    #     for x in self.queue_network.queue_network :
-    #         if x[1] == current_queue :
-                
-    #             if rejection_indicator == True:
-    #                 if x[3] != None :
-    #                     self.scheduler.schedule ("EVENT_ENTER_QUEUE", \
-    #                             x[3], \
-    #                             customer_leaving, \
-    #                             self.scheduler.get_current_time()) 
-                                               
-
-    #             if x[2]  != None and destination_queue_index < len(x[2]) \
-    #                 and x[2][destination_queue_index] is not None :
-
-    #                 # the current queue has one or multiple successor and the destination queue exist
-    #                 try :
-    #                     self.scheduler.schedule ("EVENT_ENTER_QUEUE", \
-    #                             x[2][destination_queue_index], \
-    #                             customer_leaving, \
-    #                             self.scheduler.get_current_time())
-    #                 except:
-    #                     pass
-
-    #                 break
-    #             elif x[2]  != None and destination_queue_index >= len(x[2]) :
-    #                 raise ValueError
-    #     else:
-    #         # the customer is leaving the system
-    #         pass
-    
     def show (self, event):
         print("........time     :", event.time)
         print("........type     :", event.type)

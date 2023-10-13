@@ -63,7 +63,7 @@ class sub_network(qn_abstract_object):
         queue.set_environment ( self.sub_net_schedule, self.sub_net_send_to_next)
         self.queue_network.append(("QUEUE",queue, destination_list,rejection_destination))
 
-    def add_splitter(self, queue : flow_splitter, destination_list: list):
+    def add_flow_splitter(self, queue : flow_splitter, destination_list: list):
 
         if not isinstance(queue,flow_splitter ):
             raise TypeError

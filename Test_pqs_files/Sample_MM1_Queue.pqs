@@ -1,0 +1,19 @@
+<My_generator@Generator>:
+    id: 1
+    name: "source"
+    generation_process: "M"
+    distribution_param: { "scale": 1/2, "seed" :12347} 
+<My_queue@Queue>:
+    id: 2
+    name: "queue1"
+    server_capacity:1
+    service_process: "M"
+    distribution_param: { "scale": 1/4, "seed":23456}  # the seed attributes can be set to None
+    service_dicipline: "FIFO"
+    stat_indicator: True
+
+<Network>:
+    My_generator:
+        destination:2
+    My_queue:
+        destination:None

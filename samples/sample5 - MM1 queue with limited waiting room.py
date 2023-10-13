@@ -68,7 +68,7 @@ if __name__ == '__main__':
     # M/M/1 queue parameters
     lambda_rate = 4
     mu_rate = 2
-    waitingRoomCapacity= 3
+    waiting_room_capacity= 3
 
     # Instantiate a generator
     arrival_param = {"scale": 1/mu_rate, "seed": 12347}
@@ -77,7 +77,7 @@ if __name__ == '__main__':
     # Instantiate a queue    
     service_param = {"scale": 1/lambda_rate, "seed": 23456}
     q1 = queue("QUEUE1", 
-               waitingRoomCapacity ,
+               waiting_room_capacity ,
                server_capacity = 1,
                service_process= distribution.M,
                distribution_param=service_param,

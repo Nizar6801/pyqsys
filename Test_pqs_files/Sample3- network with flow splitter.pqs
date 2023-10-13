@@ -1,0 +1,45 @@
+<My_section@section_edge>:
+    id: 0
+    name: "SECTION_1"
+    stat_indicator: True
+
+<My_generator@Generator>:
+    id: 1
+    name: "source"
+    generation_process: "M"
+    distribution_param: { "scale": 1/2, "seed" :12347} 
+
+<My_queue_1@Queue>:
+    id: 2
+    name: "queue1"
+    server_capacity:1
+    service_process: "M"
+    distribution_param: { "scale": 1/4, "seed":23456}  # the seed attributes can be set to None
+    service_dicipline: "FIFO"
+    stat_indicator: True
+
+<My_queue_2@Queue>:
+    id: 3
+    name: "queue2"
+    server_capacity:1
+    service_process: "M"
+    distribution_param: { "scale": 1/4, "seed":54867}  # the seed attributes can be set to None
+    service_dicipline: "FIFO"
+    stat_indicator: True
+
+<Split@flow_splitter>:
+    id: 4
+    name: "split" 
+    probability_list: 0.5, 0.5   
+
+<Network>:
+    My_generator:
+        destination:0
+    My_queue_1:
+        destination:0
+    My_queue_2:
+        destination:0
+    Split:
+        destination: 2, 3
+    My_section:
+        destination: 4, None

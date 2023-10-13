@@ -105,15 +105,15 @@ if __name__ == '__main__':
 
     # Instantiate and add the splitter 0
     split0 = flow_splitter("split0",[1/8,4/8,3/8])
-    qs.add_splitter(split0,[q1, q2, q3])
+    qs.add_flow_splitter(split0,[q1, q2, q3])
 
     # Add a sqction
     qs.add_section_edge(section, [split0, None])
 
     # add the queues 
-    qs.add_splitter(split1,[q2, q3,section])
-    qs.add_splitter(split2,[q1, q3,section])
-    qs.add_splitter(split3,[q1, q2,section])
+    qs.add_flow_splitter(split1,[q2, q3,section])
+    qs.add_flow_splitter(split2,[q1, q3,section])
+    qs.add_flow_splitter(split3,[q1, q2,section])
 
     # Run the simulation - 50000 customers will be generated
     # before the simulation stops

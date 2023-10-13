@@ -16,6 +16,18 @@ class queue_network():
         self.schedule =cbk_scheduler
         #self.send_to_next = cbk_move_customer
 
+    def get_queue_by_name(self, queue_name):
+
+        queue_list=[]
+        for x in self.queue_network:
+            if x[1].queue_name == queue_name:
+                queue_list.append(x[1])
+
+        if len(queue_list) == 1:
+            return queue_list[0]
+        else:
+            return None
+
     def add_generator( self, node :generator , destination : qn_abstract_object):
         """Add a new node of type 'generator' to the queue Network
 
@@ -152,7 +164,7 @@ class queue_network():
         self.queue_network.append(("QUEUE",node, destination_list,rejection_destination))
 
 
-    def add_splitter(self, node : flow_splitter, destination_list: list):
+    def add_flow_splitter(self, node : flow_splitter, destination: list):
         """Add a new node of type 'flow_splitter' to the queue Network.
 
         Args:
@@ -172,18 +184,18 @@ class queue_network():
         if not isinstance(node,flow_splitter ):
             raise TypeError
         
-        if type(destination_list) != list:
+        if type(destination) != list:
             raise TypeError
         
-        if len(destination_list) != 0 :
-            for x in destination_list:
+        if len(destination) != 0 :
+            for x in destination:
                 if not isinstance(x,qn_abstract_object ):
                     raise TypeError
         else:
             raise ValueError
 
 
-        for x in destination_list:
+        for x in destination:
             for y in self.queue_network:
                 if y[1] == x :
                     break
@@ -191,9 +203,9 @@ class queue_network():
                 raise ValueError
             
         node.set_environment ( self.schedule, self.send_to_next)
-        self.queue_network.append(("SPLITTER",node, destination_list, None))
+        self.queue_network.append(("SPLITTER",node, destination, None))
 
-    def add_section_edge(self, node: section_edge, destination_list:list):
+    def add_section_edge(self, node: section_edge, destination:list):
         """Add a new node of type 'section_edge' to the queue Network. 
         The section_edge consists of two parts: the beginning edge and the ending edge of the section.
 
@@ -215,19 +227,19 @@ class queue_network():
         if not isinstance(node,section_edge ):
             raise TypeError
         
-        if type(destination_list) != list:
+        if type(destination) != list:
             raise TypeError
         
-        if  len(destination_list) == 2 :
-            if destination_list[0] == None or not isinstance(destination_list[0],qn_abstract_object ):
+        if  len(destination) == 2 :
+            if destination[0] == None or not isinstance(destination[0],qn_abstract_object ):
                 raise TypeError
-            if destination_list[1] is not None and not isinstance(destination_list[1],qn_abstract_object ):
+            if destination[1] is not None and not isinstance(destination[1],qn_abstract_object ):
                 raise TypeError
         else:
             raise ValueError
  
 
-        for x in destination_list:
+        for x in destination:
             if x != None:  
                 for y in self.queue_network:
                     if y[1] == x :
@@ -236,7 +248,7 @@ class queue_network():
                     raise ValueError
             
         node.set_environment ( self.schedule, self.send_to_next)
-        self.queue_network.append(("SECTION",node, destination_list, None))
+        self.queue_network.append(("SECTION",node, destination, None))
     
     def send_to_next ( self,
                       time, 

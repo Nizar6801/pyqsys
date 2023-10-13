@@ -272,7 +272,8 @@ class Parser():
                         if len(value) <= 0:
                             raise ParserException(self, ln, 'Empty id')
                         
-                        current_object.id = value
+                        # current_object.id = value
+                        current_object.id = eval(compile(value, '', 'eval'))
 
                     elif len(value):
                         current_object.properties[name] = parse_node_property(self, ln, name, value)
@@ -383,6 +384,7 @@ class builder():
                 node = False
             
             if node :
+                # adding nodes to the queue_network
                 dict_param = {}
                 for y ,z in x[1].properties.items():
                     value =None
@@ -404,6 +406,7 @@ class builder():
 
                 x[1].instance = self.instantiate(self.parser_result.dynamic_classes[x[0]], dict_param)
             else:
+                # adding links between nodes
                 dict_param ={}
                 for c in x[1].children:
                     print ("\t\t add node:",c.name)
@@ -417,16 +420,34 @@ class builder():
                         
                     for d,v in c.properties.items():
                         print ("\t\t\t ",d," id:", v.value)
-                        if v.value != "None":
-                            destination_node=  self.get_node_by_id(v.value)
-
-                            if destination_node == None:
-                                raise ParserException(v.ctx, v.line, "Undefined node id :"+ v.value)
-                            
-                            print ("\t\t\t\t id= ",v.value, "-->", destination_node.instance if destination_node != None else None )
-                            dict_param[d] = destination_node.instance if destination_node != None else None
+                        # LANG_00001 --handle a list of value
+                        destination_list = eval(compile(v.value, '', 'eval'))
+                        if (type(destination_list)==tuple and len( destination_list ) == 1 ) or  type(destination_list) != tuple :
+                            if v.value != "None":
+                                destination_node=  self.get_node_by_id(destination_list)
+                                
+                                if destination_node == None:
+                                    raise ParserException(v.ctx, v.line, "Undefined node id :"+ v.value)
+                                
+                                print ("\t\t\t\t id= ",v.value, "-->", destination_node.instance if destination_node != None else None )
+                                dict_param[d] = destination_node.instance if destination_node != None else None
+                            else:
+                                dict_param[d] = None
                         else:
-                            dict_param[d] = None
+                            queue_list=[]
+                            for dest in destination_list:
+                                if dest != None:
+                                    destination_node=  self.get_node_by_id(dest)
+                                    
+                                    if destination_node == None:
+                                        raise ParserException(v.ctx, v.line, "Undefined node id :"+ v.value)
+
+                                    queue_list.append(destination_node.instance if destination_node != None else None)
+                                else:
+                                    queue_list.append(None)
+                            dict_param[d] =   queue_list  
+                            pass                       
+
                     
 
                     cmd2 = getattr(self.queue_network, "add_"+self.parser_result.dynamic_classes[c.name].lower())

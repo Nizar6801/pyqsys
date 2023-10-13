@@ -271,7 +271,7 @@ class ps_queue(qn_abstract_object):
     """
     def __init__(self,
                  name:str,
-                 waitingRoomCapacity: int = 0,
+                 waiting_room_capacity: int = 0,
                  server_capacity: int = 1,
                  service_dicipline: discipline = discipline.PS,
                  service_process: distribution = distribution.M,
@@ -286,7 +286,7 @@ class ps_queue(qn_abstract_object):
 
         # Maximum number of customers inline
         # 0 means illimited
-        self.waiting_room_capacity = waitingRoomCapacity
+        self.waiting_room_capacity = waiting_room_capacity
         
         # Number of servers available 
         self.server_capacity = server_capacity

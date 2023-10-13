@@ -1,2 +1,2 @@
-# PQS
+# PQS / PYQSYS
  Queueing system simulator

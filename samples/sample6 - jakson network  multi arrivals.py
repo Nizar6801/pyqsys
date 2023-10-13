@@ -105,7 +105,7 @@ if __name__ == '__main__':
 
     # Add a spliter 0
     split0 = flow_splitter("split0",[1/8,4/8,3/8])
-    qs.add_splitter(split0,[q1, q2, q3])
+    qs.add_flow_splitter(split0,[q1, q2, q3])
 
     # add the sections
     qs.add_section_edge(section, [q1, None])
@@ -114,9 +114,9 @@ if __name__ == '__main__':
   
 
     # add the queues   
-    qs.add_splitter(split1,[q2, q3,section])
-    qs.add_splitter(split2,[q1, q3,section])
-    qs.add_splitter(split3,[q1, q2,section])
+    qs.add_flow_splitter(split1,[q2, q3,section])
+    qs.add_flow_splitter(split2,[q1, q3,section])
+    qs.add_flow_splitter(split3,[q1, q2,section])
 
 
     qs.run(5000)

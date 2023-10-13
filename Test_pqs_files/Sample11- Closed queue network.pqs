@@ -1,0 +1,57 @@
+<My_queue_1@Queue>:
+    id: "q1"
+    name: "queue1"
+    server_capacity:1
+    service_process: "M"
+    distribution_param: { "scale": 1/10, "seed":23456}  # the seed attributes can be set to None
+    service_dicipline: "FIFO"
+    stat_indicator: True
+
+<My_queue_2@Queue>:
+    id: "q2"
+    name: "queue2"
+    server_capacity:1
+    service_process: "M"
+    distribution_param: { "scale": 1/10, "seed":32417}  # the seed attributes can be set to None
+    service_dicipline: "FIFO"
+    stat_indicator: True
+
+<My_queue_3@Queue>:
+    id: "q3"
+    name: "queue2"
+    server_capacity:1
+    service_process: "M"
+    distribution_param: { "scale": 1/10, "seed":65489}  # the seed attributes can be set to None
+    service_dicipline: "FIFO"
+    stat_indicator: True
+
+<Split_1@flow_splitter>:
+    id: "s1"
+    name: "split 1" 
+    probability_list: 0.6, 0.4  
+
+<Split_2@flow_splitter>:
+    id: "s2"
+    name: "split 2" 
+    probability_list: 0.4, 0.6 
+
+<Split_3@flow_splitter>:
+    id: "s3"
+    name: "split 3" 
+    probability_list: 0.5, 0.5
+
+<Network>:
+    My_queue_1:
+        destination:"s1"
+    My_queue_2:
+        destination:"s2"
+    My_queue_3:
+        destination:"s3"
+
+    Split_1:
+        destination: "q2", "q3"
+    Split_2:
+        destination: "q1", "q3"
+    Split_3:
+        destination: "q1", "q2"
+

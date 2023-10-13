@@ -81,7 +81,7 @@ if __name__ == '__main__':
     qs.add_generator(source, section)
     qs.add_queue(q1, section )
     qs.add_queue(q2, section )
-    qs.add_splitter(split,[q1, q2])
+    qs.add_flow_splitter(split,[q1, q2])
     qs.add_section_edge(section, [split, None])
 
 
