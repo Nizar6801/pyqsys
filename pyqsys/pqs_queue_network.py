@@ -57,7 +57,7 @@ class queue_network():
         node.set_environment ( self.schedule, self.send_to_next)
         self.queue_network.append(("GENERATOR",node, destination_list, None))
 
-    def add_sub_net(self, node: sub_network, destination:qn_abstract_object = None, rejection_destination:qn_abstract_object = None):
+    def add_sub_network(self, node: sub_network, destination:qn_abstract_object = None, rejection_destination:qn_abstract_object = None):
         """Add a new node of type 'queue' to the queue Network
 
         Args:

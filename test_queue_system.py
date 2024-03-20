@@ -79,12 +79,13 @@ if __name__ == '__main__':
     qs = queue_system()
     # qs.load_string(content_string= kv)
 
-    # qs.load_file("./Test_pqs_files/Sample_MM1_Queue.pqs")
+    #qs.load_file("./Test_pqs_files/Sample_MM1_Queue.pqs")
     # qs.load_file("./Test_pqs_files/Sample2 - network with 1 queue.pqs")
     #qs.load_file("./Test_pqs_files/Sample3- network with flow splitter.pqs")
     # qs.load_file("./Test_pqs_files/Sample5_MM1_Queue with limited waiting room.pqs")
     #qs.load_file("./Test_pqs_files/Sample6- jackson network.pqs")
-    qs.load_file("./Test_pqs_files/Sample11- closed queue network.pqs")
+    #qs.load_file("./Test_pqs_files/Sample11- closed queue network.pqs")
+    qs.load_file("./Test_pqs_files/Sample100_MM1_Queue subnetwork.pqs")
 
 
     # my_parser = Parser( content= kv)
@@ -94,13 +95,13 @@ if __name__ == '__main__':
     
     # Run the simulation - 50000 customers will be generated
     # before the simulation stops
-    # qs.run(50000)
+    qs.run(50000)
 
     # Run the simulation - 50000 customers will be generated
     # before the simulation stops
-    qs.run_CQN(100, 2500.)
+    #qs.run_CQN(100, 2500.)
 
-    ref_queue = qs.get_queue_by_name("queue1")
+    ref_queue = qs.get_queue_by_name("S1").get_queue_by_name("queue1")
     
     Shape1, Shape2 = ref_queue.get_metrics()
 

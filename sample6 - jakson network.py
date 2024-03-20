@@ -5,6 +5,8 @@ from pyqsys.node.pqs_flow_splitter import flow_splitter
 from pyqsys.node.pqs_nt_section_edge import section_edge
 from pyqsys.pqs_queue_system import queue_system
 
+from pyqsys.utilities.pqs_mermaind_diagram import draw_network
+
 # for test only
 
 from matplotlib import pyplot as plt 
@@ -114,6 +116,9 @@ if __name__ == '__main__':
     qs.add_flow_splitter(split1,[q2, q3,section])
     qs.add_flow_splitter(split2,[q1, q3,section])
     qs.add_flow_splitter(split3,[q1, q2,section])
+
+        # Draw the system diagram
+    draw_network(qs.queue_network.queue_network)
 
     # Run the simulation - 50000 customers will be generated
     # before the simulation stops

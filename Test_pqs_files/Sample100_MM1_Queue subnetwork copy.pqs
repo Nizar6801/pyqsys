@@ -1,0 +1,52 @@
+<My_queue_1@Queue>:
+    id: 10
+    name: "queue1"
+    server_capacity:1
+    service_process: "M"
+    distribution_param: { "scale": 1/4, "seed":23456}  # the seed attributes can be set to None
+    service_dicipline: "FIFO"
+    stat_indicator: True
+
+<My_queue_2@Queue>:
+    id: 11
+    name: "queue2"
+    server_capacity:1
+    service_process: "M"
+    distribution_param: { "scale": 1/4, "seed":23456}  # the seed attributes can be set to None
+    service_dicipline: "FIFO"
+    stat_indicator: True
+
+<Station@@Sub_network>
+# Create a new Node class
+    My_queue_1:
+        destination:11
+    My_queue_2:
+        destination:None
+
+<My_generator@Generator>:
+    id: 0
+    name: "source"
+    generation_process: "M"
+    distribution_param: { "scale": 1/2, "seed" :12347} 
+
+<My_section_1@Station>:
+    id: 1
+    name: "S1"
+
+<My_section_2@Station>:
+    id: 2
+    name: "S2"
+
+<My_section_3@Station>:
+    id: 3
+    name: "S3"
+
+<Network>:
+    My_generator:
+        destination:1
+    My_section_1:
+        destination:2
+    My_section_2:
+        destination:3
+    My_section_3:
+        destination:None

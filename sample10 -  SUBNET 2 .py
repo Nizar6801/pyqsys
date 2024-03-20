@@ -10,6 +10,46 @@ from matplotlib import pyplot as plt
 from matplotlib import ticker as tik 
 import  numpy as np
 
+
+def save_csv(name,shape_numbers, shape_times):
+    np.savetxt("./Data/"+name+'_metrics.csv', shape_numbers[1:], fmt='%f', delimiter=',')
+    np.savetxt("./Data/"+name+'_metrics_time.csv', shape_times[1:], fmt='%f', delimiter=',')
+
+def plot_data (title, shape_numbers, shape_times):
+    shape1_indice = 6  # index of the column "average number of customers in system"
+    shape2_indice = 4  # index of the column "mean time in system"
+
+    x1= np.array(shape_numbers[1:])[:,0]
+    y1= np.array(shape_numbers[1:])[:,shape1_indice]  
+
+    x2= np.array(shape_times[1:])[:,0]
+    y2= np.array(shape_times[1:])[:,shape2_indice]  
+
+    plt.figure()
+    plt.suptitle(title)
+    plt.subplot(211)
+    color = "tab:blue"
+    plt.plot(x1,y1,  color =color)
+    plt.xlim(0,)
+    plt.title(Shape1[0][shape1_indice], color =color)
+    plt.ylabel ("Number of customers")
+    plt.xlabel("Time (in unit of time)")
+    plt.grid(True)
+
+    plt.subplot(212)
+    color = "tab:red"
+    plt.plot(x2,y2,  color =color)
+    plt.xlim(0,)
+    plt.title(Shape2[0][shape2_indice], color =color)
+    plt.ylabel ("Time (in unit of time)")
+    plt.xlabel("Time (in unit of time)")
+    plt.grid(True)
+
+    plt.subplots_adjust(top=0.9, bottom=0.08, left=0.10, right=0.95, hspace=0.40)
+
+    plt.show()   
+
+
 class my_station(sub_network):
     def __init__(self,name):
         super(my_station, self).__init__(name)
@@ -31,9 +71,6 @@ class my_station(sub_network):
 
 if __name__ == '__main__':
 
-    #   < Generateur >-----< queue1 >----
-    #   lambda = 2 , mui = 4  --> Ws = 1 (4-2) =0.5  , Ls = 2 /(4-2) = 1
-
     qs= queue_system() 
 
     lambda_rate = 2
@@ -41,14 +78,6 @@ if __name__ == '__main__':
 
     arrival_param = {"scale": 1/lambda_rate, "seed": 12347}
     source = generator("GEN1",distribution.M,distribution_param=arrival_param)
-
-    # service_param = {"scale": 1/lambda_rate, "seed": 23456}
-    # q1 = queue("QUEUE1",
-    #            server_capacity = 1,
-    #            service_process="M",
-    #            distribution_param=service_param,
-    #            service_dicipline= "FIFO",   #BIFS
-    #            stat_indicator= True )
 
     station1 = my_station("station1")
     station2 = my_station("station2")
@@ -58,38 +87,21 @@ if __name__ == '__main__':
     qs.add_generator(source, station1)
 
     # add the station to system
-    qs.add_sub_net (station1, station2 )
-    qs.add_sub_net (station2, station3)
-    qs.add_sub_net (station3)
+    qs.add_sub_network (station1, station2 )
+    qs.add_sub_network (station2, station3)
+    qs.add_sub_network (station3)
 
     qs.run(50000)
 
     Shape1, Shape2 = station1.get_metrics()
 
-    np.savetxt('MM1_metrics.csv', Shape1[1:], fmt='%f', delimiter=',')
-    np.savetxt('MM1_metrics_time.csv', Shape2[1:], fmt='%f', delimiter=',')
+    # Save the simulation data as a CSV file
+    save_csv("Sample_subnet",Shape1, Shape2)
 
-    x1= np.array(Shape1[1:])[:,0]
-    y1= np.array(Shape1[1:])[:,6]  
 
-    x2= np.array(Shape2[1:])[:,0]
-    y2= np.array(Shape2[1:])[:,4]  
+    # Plot a Graphe
+    title = r'Sub network Sample'
+    plot_data (title, Shape1, Shape2)
 
-    fig, ax = plt.subplots(figsize=(3,2), constrained_layout=True)
-
-    color = "tab:red"
-    ax.plot(x1,y1,  color =color)
-
-    ax.set_xlabel("Time")
-    ax.set_ylabel("Average customers number", color =color)
-
-    color = "tab:blue"
-    ax2 = ax.twinx()
-    ax2.plot(x2,y2,  color =color)
-    ax2.set_ylabel("Mean time in system", color =color)
-
-    ax.set_title("M/M/1 queue (l="+ str(lambda_rate) +", m="+str(mu_rate) + ")")
-    ax.legend()
-    plt.show()
 
  

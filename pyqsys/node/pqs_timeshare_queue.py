@@ -133,7 +133,7 @@ class _queue_metrics_2():
         self.last_customer_number_in_waiting_room = 0
         self.last_customer_number_in_service = 0
 
-        self.delta_time = 0
+        self.quantum_time = 0
         self.customer_number_in_waiting_room = 0
         self.customer_number_in_service = 0
 
@@ -143,14 +143,14 @@ class _queue_metrics_2():
         # data collection
         self.collect_data = collect_data
         if self.collect_data == True:
-            self.schape_customer_number=[["Time","Delta-time","customers in queue","customers in service", "customers in system","customers rejected"]]
+            self.schape_customer_number=[["Time","quantum-time","customers in queue","customers in service", "customers in system","customers rejected"]]
             self.schape_times=[["Time","Waiting time","Service time","Total time"]]
         else:
             self.schape_customer_number=None
             self.schape_times=None
 
     def customer_arrival(self, waiting_number, service_number, time):
-        self.delta_time = time -   self.last_event_time
+        self.quantum_time = time -   self.last_event_time
         self.customer_number_in_waiting_room = self.last_customer_number_in_waiting_room
         self.customer_number_in_service = self.last_customer_number_in_service
 
@@ -162,7 +162,7 @@ class _queue_metrics_2():
 
 
     def customer_departure(self, waiting_number, service_number, time, event_list, queue):
-        self.delta_time = time -   self.last_event_time
+        self.quantum_time = time -   self.last_event_time
         self.customer_number_in_waiting_room = self.last_customer_number_in_waiting_room
         self.customer_number_in_service = self.last_customer_number_in_service
 
@@ -198,7 +198,7 @@ class _queue_metrics_2():
         if self.collect_data == True:
             self.schape_customer_number.append ([
                 self.last_event_time,
-                self.delta_time,
+                self.quantum_time,
                 self.customer_number_in_waiting_room ,
                 self.customer_number_in_service,
                 self.customer_number_in_waiting_room + self.customer_number_in_service,
@@ -277,7 +277,7 @@ class ps_queue(qn_abstract_object):
                  service_process: distribution = distribution.M,
                  distribution_param={},
                  stat_indicator=False,
-                 delta_t = 1/20):
+                 quantum = 1/20):
 
         super(ps_queue, self).__init__(name)
 
@@ -305,9 +305,9 @@ class ps_queue(qn_abstract_object):
         #metrics
         self.metrics_2 = _queue_metrics_2(self.queue_name, stat_indicator)
 
-        # delta_t 
+        # quantum
         # by default it is set to 1/10 of the service rate
-        self.delta_t = delta_t
+        self.quantum = quantum
 
     def _get_customer_from_waiting_list(self):
         """Select from the waiting room, the next customer to be served according to the service discipline 
@@ -380,7 +380,7 @@ class ps_queue(qn_abstract_object):
             customer_index (int): currently in service
 
         Returns:
-            int: The index of the customer that will be served ore None if no customer is in the list.
+            int: The index of the customer that will be served or None if no customer is in the list.
         """
 
         for i in range(customer_index-1, -1, -1):
@@ -398,10 +398,10 @@ class ps_queue(qn_abstract_object):
         return customer_index
 
     def event_enter(self, the_customer, time):
-        """Trigeres the 'Enter' event
+        """Handels the 'Enter' event
 
         Args:
-            custthe_customeromer (object): The customer that enter to the queue
+            the_customer (object): The customer that enter to the queue
             time (float): The time the customer enter to the queue
         """
         # Check if the the_customer variable is an instance of customer class
@@ -451,9 +451,9 @@ class ps_queue(qn_abstract_object):
         processing_time = self.rnd_generator.get_random()
         the_customer.set_processing_time(processing_time)
 
-        if processing_time >= self.delta_t : 
-            # scedule the first delta_time event
-            self.schedule("EVENT_DELTA_T_PROC", self, the_customer, time +self.delta_t)
+        if processing_time >= self.quantum : 
+            # scedule the first quantum_time event
+            self.schedule("EVENT_QUANTUM_END", self, the_customer, time +self.quantum)
             the_customer.update_service_state(True)
         else:
             #update the remainnig time for the end processing
@@ -464,7 +464,7 @@ class ps_queue(qn_abstract_object):
             the_customer.update_service_state(True)
 
 
-    def event_delta_t(self,the_customer, time):
+    def event_quantum_t(self,the_customer, time):
         """Trigeres the 'Start' event
 
         Args:
@@ -476,10 +476,10 @@ class ps_queue(qn_abstract_object):
             raise TypeError
         
         # log the customer event 
-        the_customer.add_event(self, "EVENT_DELTA_T_PROC", time)
+        the_customer.add_event(self, "EVENT_QUANTUM_END", time)
 
         #update the remainnig time
-        the_customer.update_consumed_time(self.delta_t)
+        the_customer.update_consumed_time(self.quantum)
         the_customer.update_service_state(False)
 
         # check if there is a cusummer waiting
@@ -513,7 +513,7 @@ class ps_queue(qn_abstract_object):
                 
                 p_time, r_time = next_customer.get_processing_time()
 
-                if r_time + self.delta_t >= p_time :
+                if r_time + self.quantum >= p_time :
                     # schedule end processing event
                     self.schedule("EVENT_END_PROC", self, next_customer, time + p_time - r_time)
 
@@ -521,8 +521,8 @@ class ps_queue(qn_abstract_object):
                     next_customer.update_consumed_time(p_time - r_time)
                     next_customer.update_service_state(True)
                 else:
-                    # schedule next Delta_t event for the cunsummer
-                    self.schedule("EVENT_DELTA_T_PROC", self, next_customer, time + self.delta_t)
+                    # schedule next quantum event for the cunsummer
+                    self.schedule("EVENT_QUANTUM_END", self, next_customer, time + self.quantum)
                     next_customer.update_service_state(True)
 
     def event_end(self, the_customer, time) :
@@ -575,7 +575,7 @@ class ps_queue(qn_abstract_object):
 
                 p_time, r_time = next_customer.get_processing_time()
 
-                if r_time + self.delta_t >= p_time :
+                if r_time + self.quantum >= p_time :
                     # schedule end processing event
                     self.schedule("EVENT_END_PROC", self, next_customer, time + p_time - r_time)
 
@@ -583,8 +583,8 @@ class ps_queue(qn_abstract_object):
                     next_customer.update_consumed_time(p_time - r_time)
                     next_customer.update_service_state(True)
                 else:
-                    # schedule next Delta_t event for the cunsummer
-                    self.schedule("EVENT_DELTA_T_PROC", self, next_customer, time + self.delta_t)
+                    # schedule next quantum_t event for the cunsummer
+                    self.schedule("EVENT_QUANTUM_END", self, next_customer, time + self.quantum)
                     next_customer.update_service_state(True)
         
         # log on the std output for testing

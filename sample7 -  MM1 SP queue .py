@@ -67,7 +67,7 @@ if __name__ == '__main__':
                    server_capacity = 1,
                    service_process=distribution.M,
                    distribution_param=service_param,
-                   delta_t = 1/10,
+                   quantum = 1/10,
                    stat_indicator= True)
 
     # Add the generator to the system 

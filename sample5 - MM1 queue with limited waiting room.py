@@ -1,4 +1,5 @@
-from pyqsys.node.pqs_generator import generator, distribution
+from pyqsys.node.pqs_generator import generator
+from pyqsys.pqs_distribution import distribution
 from pyqsys.node.pqs_queue import queue
 from pyqsys.pqs_queue_system import queue_system
 
@@ -66,18 +67,18 @@ if __name__ == '__main__':
     qs= queue_system()
 
     # M/M/1 queue parameters
-    lambda_rate = 4
-    mu_rate = 2
+    lambda_rate = 2
+    mu_rate = 4
     waiting_room_capacity= 3
 
     # Instantiate a generator
-    arrival_param = {"scale": 1/mu_rate, "seed": 12347}
+    arrival_param = {"scale": 1/lambda_rate, "seed": 12347}
     source = generator("GEN1", distribution.M,distribution_param=arrival_param)
 
     # Instantiate a queue    
-    service_param = {"scale": 1/lambda_rate, "seed": 23456}
+    service_param = {"scale": 1/mu_rate, "seed": 23456}
     q1 = queue("QUEUE1", 
-               waiting_room_capacity ,
+               waiting_room_capacity = waiting_room_capacity,
                server_capacity = 1,
                service_process= distribution.M,
                distribution_param=service_param,
@@ -91,7 +92,7 @@ if __name__ == '__main__':
 
     # Run the simulation - 50000 customers will be generated
     # before the simulation stops
-    qs.run(1000)
+    qs.run(50000)
 
   # Get the simulation data
     Shape1, Shape2 = q1.get_metrics()

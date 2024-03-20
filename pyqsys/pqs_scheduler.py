@@ -44,7 +44,7 @@ class scheduler():
             self.time =  ev.time
             return ev
         
-    def get_event_number(self):
+    def get_event_count(self):
         """returns the number of event in the scheduler
 
         Returns:

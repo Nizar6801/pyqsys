@@ -11,6 +11,8 @@ from pyqsys.node.pqs_nt_section_edge import section_edge
 from pyqsys.pqs_queue_system import queue_system
 
 
+from pyqsys.utilities.pqs_mermaind_diagram import draw_network
+
 def plot_data (title, shape_numbers, shape_times):
     shape1_indice = 3  # index of the column "average number of customers in system"
     shape2_indice = 2  # index of the column "mean time in system"
@@ -67,12 +69,20 @@ if __name__ == '__main__':
     source = generator("GEN1",distribution.M,distribution_param=arrival_param)
 
     # Instantiate a queue 1
-    service_param = {"scale": 1/mu_rate, "seed": 23456}
-    q1 = queue("QUEUE1",server_capacity = 1,service_process=distribution.M,distribution_param=service_param,stat_indicator= None)
+    service_param_1 = {"scale": 1/mu_rate, "seed": 23456}
+    q1 = queue("QUEUE1",
+               server_capacity = 1,
+               service_process=distribution.M,
+               distribution_param=service_param_1,
+               stat_indicator= None)
 
     # Instantiate a queue 2
-    service_param = {"scale": 1/mu_rate, "seed": 54867}
-    q2 = queue("QUEUE2",server_capacity = 1,service_process=distribution.M,distribution_param=service_param,stat_indicator= None)
+    service_param_2 = {"scale": 1/mu_rate, "seed": 54867}
+    q2 = queue("QUEUE2",
+               server_capacity = 1,
+               service_process=distribution.M,
+               distribution_param=service_param_2,
+               stat_indicator= None)
 
    # Instantiate a splitter     
     split = flow_splitter("split",[0.5, 0.5])
@@ -83,6 +93,9 @@ if __name__ == '__main__':
     qs.add_queue(q2, section )
     qs.add_flow_splitter(split,[q1, q2])
     qs.add_section_edge(section, [split, None])
+
+    #Draw the network
+    draw_network(qs.queue_network.queue_network)
 
 
     # Run the simulation - 50000 customers will be generated

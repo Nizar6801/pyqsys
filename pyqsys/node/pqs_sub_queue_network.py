@@ -9,7 +9,19 @@ import numbers
 class sub_network(qn_abstract_object):
     def __init__(self, name):
         self.queue_network= []
-        self.name = name
+        self.queue_name = name
+
+    def get_queue_by_name(self, queue_name):
+
+        queue_list=[]
+        for x in self.queue_network:
+            if x[1].queue_name == queue_name:
+                queue_list.append(x[1])
+
+        if len(queue_list) == 1:
+            return queue_list[0]
+        else:
+            return None
 
     def sub_net_schedule ( self, event_type: str, queue :qn_abstract_object , customer_event : customer, time :float, additional_data :dict = None) :
         additional_data ={}
@@ -152,7 +164,7 @@ class sub_network(qn_abstract_object):
                     additional_data["queue"].event_enter(customer, time)
                 elif additional_data["event"] == "EVENT_START_PROC":
                     additional_data["queue"].event_start(customer, time)
-                elif additional_data["event"] == "EVENT_DELTA_T_PROC":
+                elif additional_data["event"] == "EVENT_QUANTUM_END":
                     additional_data["queue"].event_delta_t(customer, time)
                 elif additional_data["event"] == "EVENT_END_PROC":
                     additional_data["queue"].event_end(customer, time) 

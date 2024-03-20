@@ -11,6 +11,8 @@ from pyqsys.node.pqs_queue import queue
 from pyqsys.pqs_queue_system import queue_system
 from pyqsys.pqs_discipline import discipline
 
+from pyqsys.utilities.pqs_mermaind_diagram import draw_network
+
 def plot_data (title, shape_numbers, shape_times):
     shape1_indice = 6  # index of the column "average number of customers in system"
     shape2_indice = 4  # index of the column "mean time in system"
@@ -76,6 +78,9 @@ if __name__ == '__main__':
 
     # Add the queue to the system
     qs.add_queue(q1)
+
+    # Draw the system diagram
+    draw_network(qs.queue_network.queue_network)
 
     # Run the simulation - 50000 customers will be generated
     # before the simulation stops

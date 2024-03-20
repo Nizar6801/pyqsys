@@ -5,6 +5,9 @@ from pyqsys.node.pqs_flow_splitter import flow_splitter
 from pyqsys.node.pqs_nt_section_edge import section_edge
 from pyqsys.pqs_queue_system import queue_system
 
+
+from pyqsys.utilities.pqs_mermaind_diagram import draw_network2
+
 # for test only
 
 from matplotlib import pyplot as plt 
@@ -50,6 +53,61 @@ def save_csv(name,shape_numbers, shape_times):
     np.savetxt("./Data/"+name+'_metrics.csv', shape_numbers[1:], fmt='%f', delimiter=',')
     np.savetxt("./Data/"+name+'_metrics_time.csv', shape_times[1:], fmt='%f', delimiter=',')
 
+
+def plot_data_2 (title, shape1, shape2, shape3):
+    shape1_indice = 6  # index of the column "average number of customers in system"
+    shape2_indice = 2  # index of the column "mean time in system"
+
+    x1= np.array(shape1[1:])[:,0]
+    y1= np.array(shape1[1:])[:,shape1_indice]  
+
+    x2= np.array(shape2[1:])[:,0]
+    y2= np.array(shape2[1:])[:,shape1_indice]  
+
+    x3= np.array(shape3[1:])[:,0]
+    y3= np.array(shape3[1:])[:,shape1_indice]          
+
+    # plt.figure()
+    # plt.suptitle(title)
+    # plt.subplot(311)
+    # color = "tab:blue"
+    # plt.plot(x1,y1, color =color , label = "Queue 1")
+    # plt.plot(x2,y2,  color="tab:red", label = "Queue 2")
+    # plt.plot(x3,y3,  color="tab:green",  label = "Queue 3")
+    # plt.xlim(0,)
+    # # plt.title("Queue 1", color =color)
+    # plt.ylabel ("Number of customers")
+    # plt.xlabel("Time (in unit of time)")
+    # plt.grid(True)
+
+    # plt.subplot(312)
+    # color = "tab:red"
+    # plt.plot(x2,y2,  color =color)
+    # plt.xlim(0,)
+    # plt.title("Queue 2", color =color)
+    # plt.ylabel ("Number of customers")
+    # plt.xlabel("Time (in unit of time)")
+    # plt.grid(True)
+
+
+    # plt.subplot(313)
+    # color = "tab:green"
+    # plt.plot(x3,y3,  color =color)
+    # plt.xlim(0,)
+    # plt.title("Queue 3", color =color)
+    # plt.ylabel ("Number of customers")
+    # plt.xlabel("Time (in unit of time)")
+    # plt.grid(True)
+
+    # plt.subplots_adjust(top=0.9, bottom=0.08, left=0.10, right=0.95, hspace=0.40)
+    fig, ax = plt.subplots()
+    plt.suptitle(title)
+    line1, =ax.plot(x1,y1, color ="tab:blue" , label = "Queue 1")
+    line2, =ax.plot(x2,y2,  color="tab:red", label = "Queue 2")
+    line3, =ax.plot(x3,y3,  color="tab:green",  label = "Queue 3")
+    ax.legend()
+    plt.grid(True)
+    plt.show()        
 
 
 if __name__ == '__main__':
@@ -106,9 +164,12 @@ if __name__ == '__main__':
     qs.add_flow_splitter(split2,[q1, q3])
     qs.add_flow_splitter(split3,[q1, q2])
 
+    # Draw the system diagram
+    draw_network2(qs.queue_network.queue_network,1)
+
     # Run the simulation - 50000 customers will be generated
     # before the simulation stops
-    qs.run_CQN(100, 25000.)
+    qs.run_CQN(100, 2500.)
     
     # Get the simulation data
     Shape11, Shape12 = q1.get_metrics()
@@ -117,9 +178,11 @@ if __name__ == '__main__':
 
     # Plot a Graphe
     title = r'Closed Queue Network'
-    plot_data (title, Shape11, Shape12)
-    plot_data (title, Shape21, Shape22)
-    plot_data (title, Shape31, Shape32)
+    # plot_data (title, Shape11, Shape12)
+    # plot_data (title, Shape21, Shape22)
+    # plot_data (title, Shape31, Shape32)
+
+    plot_data_2 (title, Shape11, Shape21, Shape31)
 
     pass
 

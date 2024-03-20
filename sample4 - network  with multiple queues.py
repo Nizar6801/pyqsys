@@ -5,6 +5,8 @@ from pyqsys.node.pqs_queue import queue
 from pyqsys.node.pqs_nt_section_edge import section_edge
 from pyqsys.pqs_queue_system import queue_system
 
+from pyqsys.utilities.pqs_mermaind_diagram import draw_network
+
 # for simulation
 from matplotlib import pyplot as plt 
 from matplotlib import ticker as tik 
@@ -56,8 +58,10 @@ if __name__ == '__main__':
     qs= queue_system()
 
     # M/M/1 queue parameters
-    lambda_rate = 2
+    lambda_rate = 3
     mu_rate = 4
+
+    queue_number = 5
 
     # Instantiate a section
     section = section_edge("SECTION_1", True)
@@ -67,11 +71,15 @@ if __name__ == '__main__':
     source = generator("GEN1",distribution.M,distribution_param=arrival_param)
 
     # Instantiate 100 queues
-    queues= [None] * 100
-    service_param = [None] * 100
+    queues= [None] * queue_number
+    service_param = [None] * queue_number
     for i in range(0, len(queues)):
-        service_param[i] = {"scale": 1/3}
-        queues[i] = queue("QUEUE_"+str(i),server_capacity = 1, service_process=distribution.M ,distribution_param=service_param[i],stat_indicator= None)
+        # service_param[i] = {"scale": 1/lambda_rate}
+        queues[i] = queue("QUEUE_"+str(i),
+                          server_capacity = 1, 
+                          service_process=distribution.M ,
+                          distribution_param = {"scale": 1/lambda_rate},
+                          stat_indicator= None)
     
     # Add the generator to the system 
     qs.add_generator(source, section)
@@ -85,9 +93,12 @@ if __name__ == '__main__':
     # Add the section to the system     
     qs.add_section_edge(section, [queues[0], None])
 
+    #Draw the network
+    draw_network(qs.queue_network.queue_network)
+
     # Run the simulation - 5000 customers will be generated
     # before the simulation stops
-    qs.run(5000)
+    qs.run(50000)
 
     Shape1, Shape2 = section.get_metrics()
 
@@ -95,7 +106,7 @@ if __name__ == '__main__':
     save_csv("Sample_4",Shape1, Shape2)
 
     # Plot a Graphe
-    title = r'A 100 M/M/1 queues configured in tandem'
+    title = str(queue_number)+' M/M/1 queues configured in tandem'
     plot_data (title, Shape1, Shape2)
 
 

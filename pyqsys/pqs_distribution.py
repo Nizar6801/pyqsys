@@ -2,10 +2,14 @@ from enum import Enum
 from numpy import random
 import numpy as np
 
-class distribution(Enum):
+class distribution(str,Enum):
     M = 1  # M for a Poisson arrival distribution
     Ek = 2  # erlang distribution with shape = k
     G = 3  # G for a general distribution (mean and variance)
+    def __str__(self):
+        return self.name
+    def __repr__(self):
+        return self.__class__.__name__+'.'+self.name
 
 class random_generator ():
     def __init__(self, dist :distribution="M", **kwargs):

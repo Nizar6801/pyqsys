@@ -34,7 +34,7 @@ class queue_system():
         
         self.queue_network.add_generator(node, destination)
 
-    def add_sub_net(self, node: sub_network, destination:qn_abstract_object = None, rejection_destination:qn_abstract_object = None):
+    def add_sub_network(self, node: sub_network, destination:qn_abstract_object = None, rejection_destination:qn_abstract_object = None):
         """Add a new node of type 'queue' to the queue Network
 
         Args:
@@ -54,7 +54,7 @@ class queue_system():
             TypeError: If the rejection_destination is not inherited from qn_abstract_object class
         """
 
-        self.queue_network.add_sub_net(node,destination,rejection_destination)
+        self.queue_network.add_sub_network(node,destination,rejection_destination)
 
     def add_queue(self, node: queue, destination:qn_abstract_object = None, rejection_destination:qn_abstract_object = None):
         """Add a new node of type 'queue' to the queue Network
@@ -187,7 +187,7 @@ class queue_system():
             self.scheduler.schedule("EVENT_ENTER_QUEUE", ref_queue, consummmer_obj, 0)  # to be changed
 
         # start dispatching the events
-        while self.scheduler.get_event_number() != 0 :
+        while self.scheduler.get_event_count() != 0 :
 
             # get the first event
             ev = self.scheduler.get_next_event()
@@ -208,7 +208,7 @@ class queue_system():
                 ev.queue.event_enter(ev.customer, ev.time)
             elif ev.type == "EVENT_START_PROC":
                 ev.queue.event_start(ev.customer, ev.time)
-            elif ev.type == "EVENT_DELTA_T_PROC":
+            elif ev.type == "EVENT_QUANTUM_END":
                 ev.queue.event_delta_t(ev.customer, ev.time)
             elif ev.type == "EVENT_END_PROC":
                 ev.queue.event_end(ev.customer, ev.time) 
@@ -247,7 +247,7 @@ class queue_system():
                self.scheduler.schedule("EVENT_GENERATE", x[1], None, 0) 
 
         # start dispatching the events
-        while self.scheduler.get_event_number() != 0  and i <= customer_number :
+        while self.scheduler.get_event_count() != 0  and i <= customer_number :
 
             # get the first event
             ev = self.scheduler.get_next_event()
@@ -266,8 +266,8 @@ class queue_system():
                 ev.queue.event_enter(ev.customer, ev.time)
             elif ev.type == "EVENT_START_PROC":
                 ev.queue.event_start(ev.customer, ev.time)
-            elif ev.type == "EVENT_DELTA_T_PROC":
-                ev.queue.event_delta_t(ev.customer, ev.time)
+            elif ev.type == "EVENT_QUANTUM_END":
+                ev.queue.event_quantum_t(ev.customer, ev.time)
             elif ev.type == "EVENT_END_PROC":
                 ev.queue.event_end(ev.customer, ev.time) 
             elif ev.type == "EVENT_REJECT_ENTER":
