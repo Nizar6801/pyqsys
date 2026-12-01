@@ -197,14 +197,19 @@ class sub_network(qn_abstract_object):
         for x in self.queue_network :
             if x[1] == current_queue :    
                 if rejection_indicator == True:
+                    # A rejected customer goes to the rejection destination inside
+                    # the sub-network if there is one. Otherwise the sub-network as
+                    # a whole rejects it, and the parent network applies the
+                    # sub-network's own rejection destination (or drops it).
+                    # It must never continue to the normal destination.
                     if x[3] != None :
                         self.schedule ("EVENT_ENTER_QUEUE", \
                                 x[3], \
                                 customer_leaving, \
                                 time)
-                                # self.scheduler.get_current_time()) 
-                        break
-                                               
+                    else:
+                        self.send_to_next(time, self, customer_leaving, rejection_indicator = True)
+                    return
 
                 if x[2]  != None and destination_queue_index < len(x[2]) \
                     and x[2][destination_queue_index] is not None :

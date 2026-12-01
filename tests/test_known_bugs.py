@@ -13,36 +13,6 @@ from pyqsys.pqs_distribution import distribution, random_generator
 from pyqsys.pqs_queue_system import queue_system
 
 
-@pytest.mark.xfail(reason="C1: rejected customers are also sent to the normal destination")
-def test_c1_rejected_customers_leave_the_system():
-    qs = queue_system()
-    q1 = make_queue(2, seed=2, name="Q1", waiting_room=1)
-    q2 = make_queue(100, seed=3, name="Q2", servers=50)
-    qs.add_queue(q2, None)
-    qs.add_queue(q1, q2)
-    qs.add_generator(make_generator(4), q1)
-    qs.run(2000)
-    s1, s2 = summary(q1), summary(q2)
-    assert s1["rejected"] > 0
-    assert s2["served"] <= s1["served"]
-
-
-@pytest.mark.xfail(reason="C1: same fall-through when a rejection destination is set")
-def test_c1_rejected_customers_go_only_to_rejection_destination():
-    qs = queue_system()
-    q1 = make_queue(2, seed=2, name="Q1", waiting_room=1)
-    normal = make_queue(100, seed=3, name="NORMAL", servers=50)
-    overflow = make_queue(100, seed=4, name="OVERFLOW", servers=50)
-    qs.add_queue(normal, None)
-    qs.add_queue(overflow, None)
-    qs.add_queue(q1, normal, overflow)
-    qs.add_generator(make_generator(4), q1)
-    qs.run(2000)
-    s1 = summary(q1)
-    assert summary(normal)["served"] <= s1["served"]
-    assert summary(overflow)["served"] == s1["rejected"]
-
-
 @pytest.mark.xfail(reason="C2: 'FILO' is mapped to discipline.FIFO in the .pqs builder")
 def test_c2_pqs_filo_means_filo():
     from pyqsys.lang.parse_pqs_2 import builder

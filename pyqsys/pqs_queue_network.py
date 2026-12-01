@@ -285,13 +285,15 @@ class queue_network():
             if x[1] == current_queue :
                 
                 if rejection_indicator == True:
+                    # A rejected customer goes to the rejection destination if
+                    # there is one, otherwise it leaves the system. It must never
+                    # continue to the normal destination.
                     if x[3] != None :
                         self.schedule ("EVENT_ENTER_QUEUE", \
                                 x[3], \
                                 customer_leaving, \
                                 time )
-                                #self.scheduler.get_current_time()) 
-                                               
+                    return
 
                 if x[2]  != None and destination_queue_index < len(x[2]) \
                     and x[2][destination_queue_index] is not None :
