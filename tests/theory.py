@@ -1,0 +1,85 @@
+"""Closed-form queueing-theory results used as the reference for the simulator.
+
+All rates are per unit of time. Notation:
+    lam = arrival rate (lambda), mu = service rate of one server, c = number of servers,
+    L = mean number in system, Lq = mean number waiting, W = mean time in system,
+    Wq = mean waiting time.
+"""
+from math import factorial
+
+import numpy as np
+
+
+def mm1(lam, mu):
+    rho = lam / mu
+    assert rho < 1, "unstable queue"
+    L = rho / (1 - rho)
+    W = 1 / (mu - lam)
+    return {"L": L, "Lq": rho * rho / (1 - rho), "W": W, "Wq": W - 1 / mu}
+
+
+def mmc(lam, mu, c):
+    """M/M/c (Erlang C)."""
+    a = lam / mu
+    rho = a / c
+    assert rho < 1, "unstable queue"
+    tail = a**c / (factorial(c) * (1 - rho))
+    p0 = 1 / (sum(a**k / factorial(k) for k in range(c)) + tail)
+    p_wait = tail * p0
+    Lq = p_wait * rho / (1 - rho)
+    Wq = Lq / lam
+    return {"L": Lq + a, "Lq": Lq, "W": Wq + 1 / mu, "Wq": Wq, "P_wait": p_wait}
+
+
+def mm1k(lam, mu, K):
+    """M/M/1/K: K = maximum number in the system (1 in service + K-1 waiting)."""
+    rho = lam / mu
+    probs = np.array([rho**n for n in range(K + 1)])
+    probs /= probs.sum()
+    L = float(sum(n * p for n, p in enumerate(probs)))
+    p_block = float(probs[K])
+    lam_eff = lam * (1 - p_block)
+    return {"L": L, "P_block": p_block, "W": L / lam_eff, "lam_eff": lam_eff}
+
+
+def mg1(lam, mean_s, var_s):
+    """M/G/1 (Pollaczek-Khinchine)."""
+    rho = lam * mean_s
+    assert rho < 1, "unstable queue"
+    es2 = var_s + mean_s**2
+    Wq = lam * es2 / (2 * (1 - rho))
+    W = Wq + mean_s
+    return {"L": lam * W, "Lq": lam * Wq, "W": W, "Wq": Wq}
+
+
+def mek1(lam, mu, k):
+    """M/E_k/1: Erlang-k service with mean 1/mu."""
+    return mg1(lam, 1 / mu, 1 / (k * mu * mu))
+
+
+def visit_ratios(P):
+    """Solve v = v P for a closed network, normalised so that v[0] = 1."""
+    P = np.asarray(P, dtype=float)
+    n = len(P)
+    A = (P.T - np.eye(n))
+    A[0] = 0
+    A[0, 0] = 1
+    b = np.zeros(n)
+    b[0] = 1
+    return np.linalg.solve(A, b)
+
+
+def mva(mus, P, N):
+    """Exact Mean Value Analysis for a closed network of single-server FIFO
+    exponential queues.
+
+    Returns per-node mean number L, mean response time W and throughput X.
+    """
+    mus = np.asarray(mus, dtype=float)
+    v = visit_ratios(P)
+    L = np.zeros(len(mus))
+    for n in range(1, N + 1):
+        W = (1 + L) / mus
+        X = n / float(np.sum(v * W))
+        L = X * v * W
+    return {"L": L, "W": W, "X": X * v}

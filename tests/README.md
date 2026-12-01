@@ -1,0 +1,38 @@
+# PyQSys test suite
+
+This is step 1 of the migration plan in [`Analysis/3_decision.md`](../Analysis/3_decision.md): a safety net to have in place before any refactoring.
+
+## Running
+
+```bash
+pip install numpy pytest
+pytest                      # full suite, ~45 s
+pytest -m "not slow"        # quick checks only, ~1 s
+pytest -rxX                 # also list the known bugs (xfail) and their reasons
+```
+
+Run from the repository root. `pytest.ini` restricts collection to `tests/`, because the `test*.py` scripts at the root are manual experiments. It also puts the repository on the import path until the project is packaged.
+
+## What the files check
+
+| File | Kind of check |
+|---|---|
+| `test_units.py` | Scheduler ordering and tie-breaking, distributions, customer bookkeeping, argument validation |
+| `test_single_queue_theory.py` | M/M/1, M/M/2 (Erlang C), M/E₃/1 (Pollaczek–Khinchine), M/M/1/K blocking, conservation law for FILO/SIRO, SPT < FIFO < BIFS, processor sharing |
+| `test_networks.py` | Tandem queues (Burke), Jackson network with feedback + section time (Little), flow-splitter probabilities, closed network vs exact MVA |
+| `test_parser.py` | Every `.pqs` file in `Test_pqs_files/` loads and runs; a model built from a `.pqs` file gives *identical* results to the same model built in Python |
+| `test_regression.py` | Exact outputs of short seeded runs (golden values). A pure refactor must not change them |
+| `test_known_bugs.py` | One test per confirmed bug from `Analysis/1_analysis.md`, written as the behaviour we want |
+| `theory.py` | The closed-form formulas used as reference |
+| `helpers.py` | Model builders, `summary()` of a queue's metrics, and `ExitSpy`, which measures sojourn times and throughput *independently* of the library's metrics |
+
+## How to read the results
+
+- **Theory tests** are statistical: fixed seeds, long runs, 5–8 % tolerance. A failure means the simulator disagrees with queueing theory.
+- **Known bugs are `xfail(strict=True)`.** They are expected to fail today. When you fix one, its test starts passing, and pytest reports it as `XPASS(strict)`, which counts as a failure. Remove the `xfail` marker in the same commit. A fix can't go unnoticed, and a bug can't silently come back.
+- **Golden values** (`test_regression.py`) change for legitimate reasons when a fix changes results, for example C14 or a single seeded RNG. Check that the theory tests still pass, re-record the values, and say so in the commit message.
+- `conftest.py` seeds Python's and NumPy's *global* random generators before each test, because SIRO, the flow splitter and `run_CQN` still use them (R1–R3). Remove that fixture once every draw uses a seeded generator.
+
+## What the suite already revealed
+
+Writing the tests turned up four more bugs, all now in `Analysis/1_analysis.md`: C12 (PS-queue metrics), C14 (L with rejections), C15 (`.pqs` destination lists) and C16 (closed-network metrics). In every one of these cases the **simulation is correct** and only the **metrics or the parser** are wrong. That supports the decision to keep the engine and rewrite the metrics and parser modules.
