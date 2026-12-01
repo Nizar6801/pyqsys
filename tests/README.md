@@ -25,6 +25,7 @@ Run from the repository root. The pytest settings in `pyproject.toml` restrict c
 | `test_known_bugs.py` | One strict-xfail test per open bug, written as the behaviour we want (currently none) |
 | `test_fixed_bugs.py` | Regression tests for the bugs fixed so far |
 | `test_rejection.py` | Routing of rejected customers (C1), including sub-networks |
+| `test_api.py` | The public names exported by `pyqsys`, the old names as aliases, `.pqs` files with the new type names (identical results) |
 | `test_statistics.py` | `summary()` and its warm-up window (with an exact hand-computed case), `run(until=...)`, replications, confidence intervals, the Student-t table |
 | `theory.py` | The closed-form formulas used as reference |
 | `helpers.py` | Model builders, `summary()` of a queue's metrics, and `ExitSpy`, which measures sojourn times and throughput *independently* of the library's metrics |

@@ -1,5 +1,5 @@
 import uuid
-class qn_abstract_object():
+class Node():
     def __init__ ( self, 
                   name:str):
         #Node name assigned by the user
@@ -37,3 +37,7 @@ class qn_abstract_object():
             String: The UUID of the queue
         """
         return self.UUID
+
+
+# Old name, kept so that existing code and .pqs files keep working
+qn_abstract_object = Node

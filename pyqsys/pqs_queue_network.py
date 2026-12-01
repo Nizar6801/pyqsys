@@ -9,7 +9,7 @@ from pyqsys.node.pqs_sub_queue_network import sub_network
 
 import numbers
 
-class queue_network():
+class QueueNetwork():
  
     def __init__(self,cbk_scheduler):
         self.queue_network= []
@@ -304,4 +304,8 @@ class queue_network():
             if destination is not None:
                 self.schedule("EVENT_ENTER_QUEUE", destination, customer_leaving, time)
         # otherwise: no destination, the customer leaves the system
+
+
+# Old name, kept so that existing code and .pqs files keep working
+queue_network = QueueNetwork
  

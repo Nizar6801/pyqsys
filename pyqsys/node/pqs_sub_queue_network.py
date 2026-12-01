@@ -6,7 +6,7 @@ from pyqsys.node.pqs_queue_network_abstract_object import qn_abstract_object
 from pyqsys.pqs_customer import customer
 import numbers
 
-class sub_network(qn_abstract_object):
+class SubNetwork(qn_abstract_object):
     def __init__(self, name):
         self.queue_network= []
         # routing table: node -> its entry in queue_network (first entry wins)
@@ -234,3 +234,7 @@ class sub_network(qn_abstract_object):
         print("........queue    :", event.queue)
         print("........customer:", event.customer)
         print("\n")
+
+
+# Old name, kept so that existing code and .pqs files keep working
+sub_network = SubNetwork

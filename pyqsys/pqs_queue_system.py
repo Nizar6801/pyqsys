@@ -23,7 +23,7 @@ def _check_time_limit(name, value):
         raise ValueError("%s must be > 0, got %r" % (name, value))
 
 
-class queue_system():
+class QueueSystem():
     def __init__(self, seed=None):
         """
         Args:
@@ -309,3 +309,7 @@ class queue_system():
         print("........queue    :", event.queue)
         print("........customer:", event.customer)
         print("\n")
+
+
+# Old name, kept so that existing code and .pqs files keep working
+queue_system = QueueSystem

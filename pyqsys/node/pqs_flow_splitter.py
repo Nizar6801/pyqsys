@@ -2,7 +2,7 @@ from numpy import random
 
 from pyqsys.node.pqs_queue_network_abstract_object import qn_abstract_object
 
-class flow_splitter(qn_abstract_object):
+class FlowSplitter(qn_abstract_object):
     def __init__(self,
                  name,
                  probability_list,
@@ -57,3 +57,7 @@ class flow_splitter(qn_abstract_object):
 
         # move the customer that finished the processing to the next queue
         self.send_to_next ( time, self, customer, destination_queue_index )     
+
+
+# Old name, kept so that existing code and .pqs files keep working
+flow_splitter = FlowSplitter

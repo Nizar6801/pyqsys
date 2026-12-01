@@ -15,7 +15,7 @@ def derived_rng(seed, stream):
     return random.default_rng(np.random.SeedSequence(seed, spawn_key=(stream,)))
 
 
-class distribution(str,Enum):
+class Distribution(str,Enum):
     M = 1  # M for a Poisson arrival distribution
     Ek = 2  # erlang distribution with shape = k
     G = 3  # G for a general distribution (mean and variance)
@@ -24,6 +24,10 @@ class distribution(str,Enum):
     def __repr__(self):
         return self.__class__.__name__+'.'+self.name
 
+
+# Old name, kept so that existing code and .pqs files keep working
+distribution = Distribution
+
 _REQUIRED_PARAMETERS = {
     "M": ("scale",),             # exponential, mean = scale
     "Ek": ("scale", "shape"),    # Erlang-k (gamma), mean = shape * scale
@@ -31,7 +35,7 @@ _REQUIRED_PARAMETERS = {
 }
 
 
-class random_generator ():
+class RandomGenerator ():
     def __init__(self, dist :distribution=distribution.M, **kwargs):
 
         # Accept the distribution's name ("M", "Ek", "G") as well as the enum value.
@@ -74,3 +78,7 @@ class random_generator ():
             return self.rng.exponential(self.scale)
         else:  # Ek and G are both drawn from a gamma distribution
             return self.rng.gamma(self.shape, self.scale)
+
+
+# Old name, kept so that existing code and .pqs files keep working
+random_generator = RandomGenerator

@@ -397,7 +397,31 @@ class Parser():
 
 # --- user-defined node classes: <Name@@Sub_network> ---------------------------
 # A .pqs file may only extend these base classes with "@@".
-_EXTENDABLE_BASES = {"sub_network": sub_network}
+def _type_key(name):
+    """Node type names are matched without case or underscores, so the old and
+    new spellings both work: "ps_queue" / "PSQueue", "Sub_network" / "SubNetwork"."""
+    return name.lower().replace("_", "")
+
+
+# The network method that adds each kind of node
+_ADD_METHODS = {
+    "generator": "add_generator",
+    "queue": "add_queue",
+    "psqueue": "add_ps_queue",
+    "flowsplitter": "add_flow_splitter",
+    "sectionedge": "add_section_edge",
+    "subnetwork": "add_sub_network",
+}
+
+
+def _add_method(type_name):
+    try:
+        return _ADD_METHODS[_type_key(type_name)]
+    except KeyError:
+        raise ValueError("Node type '%s' cannot be added to a network" % type_name) from None
+
+
+_EXTENDABLE_BASES = {"subnetwork": sub_network}
 
 
 def _class_get_metrics(self, name):
@@ -417,7 +441,7 @@ def _make_node_class(class_name, base, instance_list, node_list, new_instance):
         members = {member: new_instance(node_type, dict(arguments))
                    for member, node_type, arguments in instance_list}
         for node_type, member, destination in node_list:
-            add = getattr(self, "add_" + node_type)
+            add = getattr(self, _add_method(node_type))
             if destination is None:
                 add(members[member])
             elif isinstance(destination, list):
@@ -470,7 +494,8 @@ class builder():
                 module = importlib.import_module("pyqsys.node."+tab[0])
                 for name, obj in inspect.getmembers(module):
                     if name[0]!='_' and inspect.isclass(obj) and obj.__module__.split(".")[-1] == tab[0]:
-                        modules[name] = obj.__module__
+                        # every spelling of the class (new name and old alias)
+                        modules[_type_key(name)] = (obj.__module__, name)
                 
         return modules
         
@@ -484,10 +509,10 @@ class builder():
     def instantiate(self, class_name, arguments):
         """Create a node from its type name: a built-in node class (pyqsys.node)
         or a class defined in the .pqs file with "@@". Never evaluates the name."""
-        key = class_name.lower()
+        key = _type_key(class_name)
         if key in self.modules:
-            module = importlib.import_module(self.modules[key])
-            return getattr(module, key)(**arguments)
+            module_name, attribute = self.modules[key]
+            return getattr(importlib.import_module(module_name), attribute)(**arguments)
         if key in self.user_classes:
             return self.user_classes[key](arguments["name"])
         raise ValueError("Unknown node type '%s'" % class_name)
@@ -549,12 +574,12 @@ class builder():
                     dict_param[d] = queue_list
             if do_add :
                 if  self.parser_result.dynamic_instance[c.name] in self.parser_result.dynamic_class:
-                    sub_class =  self.parser_result.dynamic_class[self.parser_result.dynamic_instance[c.name]].lower()   
+                    # an instance of a "@@" class is added like its base class
+                    node_type = self.parser_result.dynamic_class[self.parser_result.dynamic_instance[c.name]]
                 else:
-                    sub_class =  self.parser_result.dynamic_instance[c.name].lower()
+                    node_type = self.parser_result.dynamic_instance[c.name]
 
-                cmd2 = getattr(network, "add_"+sub_class)
-                cmd2(**dict_param) 
+                getattr(network, _add_method(node_type))(**dict_param)
             else:
                 list_dict_param.append(dict_param)
                 dict_param={}
@@ -619,7 +644,7 @@ class builder():
         node_list=[]
         for x in links:
             node_destination=[]
-            node_destination.append(class_node[x["node"]].ctx.dynamic_instance[x["node"]].lower())
+            node_destination.append(class_node[x["node"]].ctx.dynamic_instance[x["node"]])
             node_destination.append(x["node"])
             if x["destination"] == None:
                 node_destination.append(None)
@@ -634,14 +659,14 @@ class builder():
             node_list.append(node_destination)
         
         base_name = node[1].ctx.dynamic_class[node[0]]
-        base = _EXTENDABLE_BASES.get(base_name.lower())
+        base = _EXTENDABLE_BASES.get(_type_key(base_name))
         if base is None:
             raise ParserException(node[1].ctx, node[1].line,
                                   "'%s' cannot be extended with @@ (allowed: %s)"
-                                  % (base_name, ", ".join(_EXTENDABLE_BASES)))
+                                  % (base_name, "SubNetwork"))
 
-        self.user_classes[node[0].lower()] = _make_node_class(
-            node[0].lower(), base, instance_list, node_list, self.instantiate)
+        self.user_classes[_type_key(node[0])] = _make_node_class(
+            node[0], base, instance_list, node_list, self.instantiate)
 
     def build(self):
         # 1. user-defined classes (<Name@@Sub_network>)

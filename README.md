@@ -30,29 +30,28 @@ pip install -e ".[plot]"    # adds matplotlib, used by the example scripts
 ## Quick start: an M/M/1 queue
 
 ```python
-from pyqsys.pqs_queue_system import queue_system
-from pyqsys.node.pqs_generator import generator
-from pyqsys.node.pqs_queue import queue
-from pyqsys.pqs_distribution import distribution
+from pyqsys import QueueSystem, Queue, Generator, Distribution
 
 lam, mu = 2, 4                                   # arrival and service rates
 
-qs = queue_system()
-q1 = queue("QUEUE1", server_capacity=1,
-           service_process=distribution.M,
+qs = QueueSystem()
+q1 = Queue("QUEUE1", server_capacity=1,
+           service_process=Distribution.M,
            distribution_param={"scale": 1 / mu, "seed": 23456},
            stat_indicator=True)
-source = generator("GEN1", distribution.M,
+source = Generator("GEN1", Distribution.M,
                    distribution_param={"scale": 1 / lam, "seed": 12347})
 
 qs.add_queue(q1)                                 # no destination: customers leave
 qs.add_generator(source, q1)
-qs.run(50_000)                                   # simulate 50,000 arrivals
+qs.run(until=25_000)                             # simulate 25,000 time units
 
-numbers, times = q1.get_metrics("Full")
-print("mean number in system L =", round(numbers[-1][6], 3))   # theory: 1.0
-print("mean time in system   W =", round(times[-1][4], 3))     # theory: 0.5
+s = qs.summary(warmup=100)["QUEUE1"]
+print("mean number in system L =", round(s["L"], 3))   # theory: 1.0
+print("mean time in system   W =", round(s["W"], 3))   # theory: 0.5
 ```
+
+All classes are available from `pyqsys` directly. The older lower-case names (`queue_system`, `queue`, `generator`, `distribution`, ...) and module paths (`pyqsys.node.pqs_queue`, ...) still work: they are the same classes.
 
 `waiting_room_capacity` limits the queue: `None` (default) is unlimited, `0` means no waiting room, and `n` lets at most `n` customers wait.
 
@@ -62,7 +61,7 @@ print("mean time in system   W =", round(times[-1][4], 3))     # theory: 0.5
 qs.run(until=2000)                               # simulate 2000 time units
 print(qs.summary(warmup=100)["QUEUE1"])          # L, Lq, W, Wq, utilization, throughput, ...
 
-from pyqsys.statistics import replicate
+from pyqsys import replicate
 results = replicate(model, replications=30, seed=1, warmup=100, until=2000)
 print(results["QUEUE1"]["W"])                    # mean ± half-width of the 95 % interval
 ```

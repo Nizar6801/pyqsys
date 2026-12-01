@@ -5,7 +5,7 @@ from  pyqsys.node.pqs_queue_network_abstract_object import qn_abstract_object
 from  pyqsys.node.pqs_queue import _check_waiting_room_capacity, _queue_metrics_2
 
 
-class ps_queue(qn_abstract_object):
+class PSQueue(qn_abstract_object):
     """Prosess sharing queue
 
     Args:
@@ -17,11 +17,14 @@ class ps_queue(qn_abstract_object):
                  server_capacity: int = 1,
                  service_dicipline: discipline = discipline.PS,
                  service_process: distribution = distribution.M,
-                 distribution_param={},
+                 distribution_param=None,
                  stat_indicator=False,
-                 quantum = 1/20):
+                 quantum = 1/20,
+                 service_discipline=None):
 
         super(ps_queue, self).__init__(name)
+        if service_discipline is not None:  # correctly spelled alias of service_dicipline
+            service_dicipline = service_discipline
 
         if service_dicipline != discipline.PS :
             raise ValueError("ps_queue only supports the PS discipline, got %s" % (service_dicipline,))
@@ -42,7 +45,7 @@ class ps_queue(qn_abstract_object):
 
         # service processing distribution
         self.service_process = service_process
-        self.rnd_generator = random_generator(service_process, **distribution_param)
+        self.rnd_generator = random_generator(service_process, **(distribution_param or {}))
 
         # SIRO picks the next customer from its own stream, derived from the
         # service seed, so seeded runs are reproducible (R1) and the service
@@ -308,7 +311,7 @@ class ps_queue(qn_abstract_object):
         self.update_metrics("REJECT",time)
         self.send_to_next ( time, self, the_customer, rejection_indicator = True)
 
-    def update_metrics(self, action, time, cunsummer_starting = False, event_list =[]):
+    def update_metrics(self, action, time, cunsummer_starting = False, event_list = ()):
         """Updates the metrics of the queue 
 
         Args:
@@ -365,6 +368,10 @@ class ps_queue(qn_abstract_object):
         print ("The customer", customer.UUID,":" )
         for x in customer.events:
             print("     ",x["type"],":",x["time"])
+
+
+# Old name, kept so that existing code and .pqs files keep working
+ps_queue = PSQueue
 
 
 

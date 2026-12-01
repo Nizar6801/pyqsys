@@ -9,7 +9,7 @@ from pyqsys.node.pqs_queue_network_abstract_object import qn_abstract_object
 Event = namedtuple('event_tuple', ('time', 'type', 'queue', 'customer', 'additional_data'))
 
 
-class scheduler():
+class Scheduler():
     """The future event list of a simulation.
 
     A binary heap: scheduling and taking the next event cost O(log n), whatever
@@ -86,3 +86,7 @@ class scheduler():
         return "".join("Time: %s Type: %s Queue: %s customer: %s\n"
                        % (ev.time, ev.type, ev.queue, ev.customer)
                        for ev in self.event_list)
+
+
+# Old name, kept so that existing code and .pqs files keep working
+scheduler = Scheduler

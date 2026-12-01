@@ -210,7 +210,7 @@ class _queue_metrics_2():
         return numbers, times
 
 
-class queue(qn_abstract_object):
+class Queue(qn_abstract_object):
     SUPPORTED_DISCIPLINES = (discipline.FIFO, discipline.FILO, discipline.SIRO,
                              discipline.SPT, discipline.BIFS)
 
@@ -220,10 +220,16 @@ class queue(qn_abstract_object):
                  server_capacity: int = 1,
                  service_dicipline: discipline = discipline.FIFO,
                  service_process: distribution = distribution.M,
-                 distribution_param={},
-                 stat_indicator=False):
-
+                 distribution_param=None,
+                 stat_indicator=False,
+                 service_discipline=None):
+        """
+        service_discipline is the correctly spelled name of service_dicipline;
+        either can be used (if both are given, service_discipline wins).
+        """
         super(queue, self).__init__(name)
+        if service_discipline is not None:
+            service_dicipline = service_discipline
 
         # Maximum number of customers waiting (not counting those in service):
         # None = unlimited, 0 = no waiting room, n = at most n waiting.
@@ -244,7 +250,7 @@ class queue(qn_abstract_object):
 
         # service processing distribution
         self.service_process = service_process
-        self.rnd_generator = random_generator(service_process, **distribution_param)
+        self.rnd_generator = random_generator(service_process, **(distribution_param or {}))
 
         # SIRO picks the next customer from its own stream, derived from the
         # service seed, so seeded runs are reproducible (R1) and the service
@@ -405,7 +411,7 @@ class queue(qn_abstract_object):
         self._update_metrics("REJECT",time)
         self.send_to_next ( time, self, the_customer, rejection_indicator = True)
 
-    def _update_metrics(self, action, time, cunsummer_starting = False, event_list =[]):
+    def _update_metrics(self, action, time, cunsummer_starting = False, event_list = ()):
         """Updates the metrics of the queue 
 
         Args:
@@ -455,6 +461,10 @@ class queue(qn_abstract_object):
             and the second the different times.
         """ 
         return self.metrics_2.get_metrics(type)
+
+
+# Old name, kept so that existing code and .pqs files keep working
+queue = Queue
 
 
 

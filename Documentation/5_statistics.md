@@ -59,17 +59,17 @@ After the run, `qs.end_time` is the end of the simulated period, and `summary()`
 
 `replicate()` runs a model several times with independent random streams and returns, for every measure, the mean with a Student-t confidence interval.
 
-The model is a function that receives a `seeds` object and builds a fresh `queue_system`. Every random element (generator, queue, flow splitter, and the `queue_system` itself for closed networks) takes its seed from `seeds.next()`:
+The model is a function that receives a `seeds` object and builds a fresh `QueueSystem`. Every random element (generator, queue, flow splitter, and the `QueueSystem` itself for closed networks) takes its seed from `seeds.next()`:
 
 ```python
-from pyqsys.statistics import replicate
+from pyqsys import QueueSystem, Queue, Generator, Distribution, replicate
 
 def model(seeds):
-    qs = queue_system()
-    q1 = queue("QUEUE1", service_process=distribution.M,
+    qs = QueueSystem()
+    q1 = Queue("QUEUE1", service_process=Distribution.M,
                distribution_param={"scale": 1/4, "seed": seeds.next()},
                stat_indicator=True)
-    source = generator("GEN1", distribution.M,
+    source = Generator("GEN1", Distribution.M,
                        distribution_param={"scale": 1/2, "seed": seeds.next()})
     qs.add_queue(q1)
     qs.add_generator(source, q1)
