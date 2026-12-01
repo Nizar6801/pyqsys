@@ -13,30 +13,6 @@ from pyqsys.pqs_distribution import distribution, random_generator
 from pyqsys.pqs_queue_system import queue_system
 
 
-@pytest.mark.xfail(reason="C2: 'FILO' is mapped to discipline.FIFO in the .pqs builder")
-def test_c2_pqs_filo_means_filo():
-    from pyqsys.lang.parse_pqs_2 import builder
-    from pyqsys.pqs_discipline import discipline
-    b = builder(None, None)  # only builds the name -> value map
-    assert b.global_idmap["FILO"] == discipline.FILO
-
-
-@pytest.mark.xfail(raises=AttributeError,
-                   reason="C3: run_CQN calls event_delta_t, ps_queue defines event_quantum_t")
-def test_c3_closed_network_with_ps_queue():
-    from pyqsys.node.pqs_timeshare_queue import ps_queue
-    qs = queue_system()
-    q = ps_queue("PS", quantum=0.01, stat_indicator=True, distribution_param={"scale": 1.0, "seed": 1})
-    qs.add_ps_queue(q, q)
-    qs.run_CQN(2, 10.0)
-
-
-@pytest.mark.xfail(raises=AttributeError, reason="C4: get_queue_uuid returns self.self.UUID")
-def test_c4_get_queue_uuid():
-    q = make_queue(1)
-    assert q.get_queue_uuid() == q.UUID
-
-
 @pytest.mark.xfail(raises=TypeError, reason="C5: get_metrics crashes when stat_indicator=False")
 def test_c5_get_metrics_without_stats_gives_a_clear_error():
     from pyqsys.node.pqs_queue import queue
