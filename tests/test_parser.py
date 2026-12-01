@@ -8,14 +8,13 @@ from pyqsys.pqs_queue_system import queue_system
 
 PQS_DIR = Path(__file__).resolve().parent.parent / "Test_pqs_files"
 
-LOADS_TODAY = [
+PQS_FILES = [
     "Sample_MM1_Queue.pqs",
     "Sample5_MM1_Queue with limited waiting room copy.pqs",
     "Sample7_MM1 PS queue.pqs",
     "Sample100_MM1_Queue subnetwork.pqs",
     "Sample100_MM1_Queue subnetwork copy.pqs",
-]
-MULTI_DESTINATION = [
+    # These four use destination lists ("destination: 2, None"): bug C15, fixed.
     "Sample2 - network with 1 queue.pqs",
     "Sample3- network with flow splitter.pqs",
     "Sample6- jackson network.pqs",
@@ -24,7 +23,7 @@ MULTI_DESTINATION = [
 
 
 def test_every_pqs_file_is_covered():
-    assert sorted(LOADS_TODAY + MULTI_DESTINATION) == sorted(p.name for p in PQS_DIR.glob("*.pqs"))
+    assert sorted(PQS_FILES) == sorted(p.name for p in PQS_DIR.glob("*.pqs"))
 
 
 def _load_and_run(name):
@@ -39,16 +38,24 @@ def _load_and_run(name):
     return qs
 
 
-@pytest.mark.parametrize("name", LOADS_TODAY)
+@pytest.mark.parametrize("name", PQS_FILES)
 def test_pqs_file_loads_and_runs(name):
     _load_and_run(name)
 
 
-@pytest.mark.parametrize("name", MULTI_DESTINATION)
-@pytest.mark.xfail(raises=TypeError, reason="C15: a destination list ('destination: 2, None') is "
-                   "stored as its last element instead of the list (parse_pqs_2.py build_network)")
-def test_pqs_file_with_multiple_destinations(name):
-    _load_and_run(name)
+def test_destination_lists_point_to_the_right_nodes():
+    """Sample3: section -> [split, exit]; split -> [queue1, queue2]."""
+    qs = queue_system()
+    qs.load_file(str(PQS_DIR / "Sample3- network with flow splitter.pqs"))
+    routes = {entry[1].queue_name: (entry[0], entry[2]) for entry in qs.queue_network.queue_network}
+
+    kind, dests = routes["split"]
+    assert kind == "SPLITTER"
+    assert [d.queue_name for d in dests] == ["queue1", "queue2"]
+
+    kind, dests = routes["SECTION_1"]
+    assert kind == "SECTION"
+    assert dests[0].queue_name == "split" and dests[1] is None
 
 
 def test_declarative_model_equals_programmatic_model():

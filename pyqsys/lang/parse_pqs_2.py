@@ -493,8 +493,7 @@ class builder():
                                 queue_list.append(destination_node)
                         else:
                             queue_list.append(None)
-                    dict_param[d] =   dest  
-                    pass
+                    dict_param[d] = queue_list
             if do_add :
                 if  self.parser_result.dynamic_instance[c.name] in self.parser_result.dynamic_class:
                     sub_class =  self.parser_result.dynamic_class[self.parser_result.dynamic_instance[c.name]].lower()   
