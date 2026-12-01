@@ -13,8 +13,15 @@ class queue_network():
  
     def __init__(self,cbk_scheduler):
         self.queue_network= []
+        # routing table: node -> its entry in queue_network (first entry wins)
+        self._routes = {}
         self.schedule =cbk_scheduler
         #self.send_to_next = cbk_move_customer
+
+    def _register(self, entry):
+        """Add a (type, node, destinations, rejection destination) entry."""
+        self.queue_network.append(entry)
+        self._routes.setdefault(entry[1], entry)
 
     def get_queue_by_name(self, queue_name):
 
@@ -55,7 +62,7 @@ class queue_network():
         destination_list.append(destination)
 
         node.set_environment ( self.schedule, self.send_to_next)
-        self.queue_network.append(("GENERATOR",node, destination_list, None))
+        self._register(("GENERATOR",node, destination_list, None))
 
     def add_sub_network(self, node: sub_network, destination:qn_abstract_object = None, rejection_destination:qn_abstract_object = None):
         """Add a new node of type 'queue' to the queue Network
@@ -90,7 +97,7 @@ class queue_network():
         destination_list.append(destination)
 
         node.set_environment ( self.schedule, self.send_to_next)
-        self.queue_network.append(("SUBNET",node, destination_list,rejection_destination))
+        self._register(("SUBNET",node, destination_list,rejection_destination))
 
 
     def add_queue(self, node: queue, destination:qn_abstract_object = None, rejection_destination:qn_abstract_object = None):
@@ -126,7 +133,7 @@ class queue_network():
         destination_list.append(destination)
 
         node.set_environment ( self.schedule, self.send_to_next)
-        self.queue_network.append(("QUEUE",node, destination_list,rejection_destination))
+        self._register(("QUEUE",node, destination_list,rejection_destination))
 
     def add_ps_queue(self, node: ps_queue, destination:qn_abstract_object = None, rejection_destination:qn_abstract_object = None):
         """Add a new node of type 'queue' to the queue Network
@@ -161,7 +168,7 @@ class queue_network():
         destination_list.append(destination)
 
         node.set_environment ( self.schedule, self.send_to_next)
-        self.queue_network.append(("QUEUE",node, destination_list,rejection_destination))
+        self._register(("QUEUE",node, destination_list,rejection_destination))
 
 
     def add_flow_splitter(self, node : flow_splitter, destination: list):
@@ -196,14 +203,11 @@ class queue_network():
 
 
         for x in destination:
-            for y in self.queue_network:
-                if y[1] == x :
-                    break
-            else:
+            if x not in self._routes:
                 raise ValueError("destination '%s' must be added to the network before the node that sends customers to it" % x.get_queue_name())
             
         node.set_environment ( self.schedule, self.send_to_next)
-        self.queue_network.append(("SPLITTER",node, destination, None))
+        self._register(("SPLITTER",node, destination, None))
 
     def add_section_edge(self, node: section_edge, destination:list):
         """Add a new node of type 'section_edge' to the queue Network. 
@@ -241,14 +245,11 @@ class queue_network():
 
         for x in destination:
             if x != None:  
-                for y in self.queue_network:
-                    if y[1] == x :
-                        break
-                else:
+                if x not in self._routes:
                     raise ValueError("destination '%s' must be added to the network before the node that sends customers to it" % x.get_queue_name())
             
         node.set_environment ( self.schedule, self.send_to_next)
-        self.queue_network.append(("SECTION",node, destination, None))
+        self._register(("SECTION",node, destination, None))
     
     def send_to_next ( self,
                       time, 
@@ -281,33 +282,26 @@ class queue_network():
         if not isinstance(destination_queue_index, numbers.Integral) :
             raise TypeError("destination_queue_index must be an int, got %s" % type(destination_queue_index).__name__)
         
-        for x in self.queue_network :
-            if x[1] == current_queue :
-                
-                if rejection_indicator == True:
-                    # A rejected customer goes to the rejection destination if
-                    # there is one, otherwise it leaves the system. It must never
-                    # continue to the normal destination.
-                    if x[3] != None :
-                        self.schedule ("EVENT_ENTER_QUEUE", \
-                                x[3], \
-                                customer_leaving, \
-                                time )
-                    return
+        route = self._routes.get(current_queue)
+        if route is None:
+            # the node is not part of this network: the customer leaves the system
+            return
+        destinations, rejection_destination = route[2], route[3]
 
-                if x[2]  != None and destination_queue_index < len(x[2]) \
-                    and x[2][destination_queue_index] is not None :
+        if rejection_indicator == True:
+            # A rejected customer goes to the rejection destination if there is
+            # one, otherwise it leaves the system. It must never continue to the
+            # normal destination.
+            if rejection_destination is not None:
+                self.schedule("EVENT_ENTER_QUEUE", rejection_destination, customer_leaving, time)
+            return
 
-                    # the current queue has one or multiple successor and the destination queue exist
-                    self.schedule ("EVENT_ENTER_QUEUE", \
-                            x[2][destination_queue_index], \
-                            customer_leaving, \
-                            time)
-
-                    break
-                elif x[2]  != None and destination_queue_index >= len(x[2]) :
-                    raise ValueError("node '%s' has no destination number %d" % (current_queue.get_queue_name(), destination_queue_index))
-        else:
-            # the customer is leaving the system
-            pass
+        if destinations is not None:
+            if destination_queue_index >= len(destinations):
+                raise ValueError("node '%s' has no destination number %d"
+                                 % (current_queue.get_queue_name(), destination_queue_index))
+            destination = destinations[destination_queue_index]
+            if destination is not None:
+                self.schedule("EVENT_ENTER_QUEUE", destination, customer_leaving, time)
+        # otherwise: no destination, the customer leaves the system
  
