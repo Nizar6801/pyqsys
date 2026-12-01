@@ -719,7 +719,7 @@ qs.run(50000)
 Shape1, Shape2 = station1.get_metrics()
 
 # Save the simulation data as a CSV file
-save_csv("Sample_subnet",Shape1, Shape2)
+save_csv("10b_sub_network_stations",Shape1, Shape2)
 
 
 # Plot a Graphe

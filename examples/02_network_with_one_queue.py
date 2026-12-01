@@ -1,20 +1,19 @@
+import os
 # for plotting
 from matplotlib import pyplot as plt 
 from matplotlib import ticker as tik 
-
-# for saving in CSV
 import  numpy as np
 
 # for simulation
-import context
-from pyqsys.pqs_generator import generator, distribution
-from pyqsys.pqs_queue import queue
+from pyqsys.node.pqs_generator import generator, distribution
+from pyqsys.node.pqs_queue import queue
+from pyqsys.node.pqs_nt_section_edge import section_edge
 from pyqsys.pqs_queue_system import queue_system
-from pyqsys.pqs_discipline import discipline
+
 
 def plot_data (title, shape_numbers, shape_times):
-    shape1_indice = 6  # index of the column "average number of customers in system"
-    shape2_indice = 4  # index of the column "mean time in system"
+    shape1_indice = 3  # index of the column "average number of customers in system"
+    shape2_indice = 2  # index of the column "mean time in system"
 
     x1= np.array(shape_numbers[1:])[:,0]
     y1= np.array(shape_numbers[1:])[:,shape1_indice]  
@@ -46,49 +45,62 @@ def plot_data (title, shape_numbers, shape_times):
 
     plt.show()        
 
+# CSV files go to the Data/ folder of the repository, wherever the script is run from
+DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "Data", "")
+
 def save_csv(name,shape_numbers, shape_times):
-    np.savetxt("./Data/"+name+'_metrics.csv', shape_numbers[1:], fmt='%f', delimiter=',')
-    np.savetxt("./Data/"+name+'_metrics_time.csv', shape_times[1:], fmt='%f', delimiter=',')
+    np.savetxt(DATA_DIR+name+'_metrics.csv', shape_numbers[1:], fmt='%f', delimiter=',')
+    np.savetxt(DATA_DIR+name+'_metrics_time.csv', shape_times[1:], fmt='%f', delimiter=',')
+
+
 
 if __name__ == '__main__':
 
+    #   < Generateur >----< Section start >----< Queue >----< Section end >----
+    #   lambda = 2 , mui = 4  --> Ws = 1 (4-2) =0.5  , Ls = 2 /(4-2) = 1
+
     # Instantiate a simulator
     qs= queue_system()
-
+    
     # M/M/1 queue parameters
     lambda_rate = 2
     mu_rate = 4
 
-    # Instantiate a generator
+    # Instantiate a section
+    section = section_edge("SECTION_1", True)
+   
+   # Instantiate a generator   
     arrival_param = {"scale": 1/lambda_rate, "seed": 12347}
     source = generator("GEN1",distribution.M ,distribution_param=arrival_param)
-
+    
     # Instantiate a queue
     service_param = {"scale": 1/mu_rate, "seed": 23456}
     q1 = queue("QUEUE1",
-               server_capacity = 1,
-               service_process = distribution.M,
-               distribution_param = service_param,
-               service_dicipline= discipline.FIFO,
-               stat_indicator= True )
+               server_capacity = 1, 
+               service_process=distribution.M,
+               distribution_param=service_param,
+               stat_indicator= True)
+    
+    # Add the generator to the system 
+    qs.add_generator(source, section) 
 
-    # Add the generator to the system
-    qs.add_generator(source, q1)
+    # Add the queue to the system  
+    qs.add_queue(q1,section )
 
-    # Add the queue to the system
-    qs.add_queue(q1)
+    # Add the section to the system 
+    qs.add_section_edge(section, [q1, None])
 
     # Run the simulation - 50000 customers will be generated
     # before the simulation stops
     qs.run(50000)
 
-    # Get the simulation data
-    Shape1, Shape2 = q1.get_metrics()
-
-
+    Shape1, Shape2 = section.get_metrics()
     # Save the simulation data as a CSV file
-    save_csv("Sample_1",Shape1, Shape2)
+    save_csv("02_network_with_one_queue",Shape1, Shape2)
 
     # Plot a Graphe
-    title = r'$M/M/1\ \ queue\ \ (\lambda=$'+ str(lambda_rate) + r'$,\  \mu=$' +str(mu_rate) + ')'
+    title = r'A simple queue network with only one M/M/1 queue'
     plot_data (title, Shape1, Shape2)
+
+
+ 

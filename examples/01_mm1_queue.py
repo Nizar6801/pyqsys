@@ -1,3 +1,4 @@
+import os
 # for plotting
 from matplotlib import pyplot as plt 
 from matplotlib import ticker as tik 
@@ -10,6 +11,8 @@ from pyqsys.node.pqs_generator import generator, distribution
 from pyqsys.node.pqs_queue import queue
 from pyqsys.pqs_queue_system import queue_system
 from pyqsys.pqs_discipline import discipline
+
+from pyqsys.utilities.pqs_mermaind_diagram import draw_network
 
 def plot_data (title, shape_numbers, shape_times):
     shape1_indice = 6  # index of the column "average number of customers in system"
@@ -45,10 +48,12 @@ def plot_data (title, shape_numbers, shape_times):
 
     plt.show()        
 
-def save_csv(name,shape_numbers, shape_times):
-    np.savetxt("./Data/"+name+'_metrics.csv', shape_numbers[1:], fmt='%f', delimiter=',')
-    np.savetxt("./Data/"+name+'_metrics_time.csv', shape_times[1:], fmt='%f', delimiter=',')
+# CSV files go to the Data/ folder of the repository, wherever the script is run from
+DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "Data", "")
 
+def save_csv(name,shape_numbers, shape_times):
+    np.savetxt(DATA_DIR+name+'_metrics.csv', shape_numbers[1:], fmt='%f', delimiter=',')
+    np.savetxt(DATA_DIR+name+'_metrics_time.csv', shape_times[1:], fmt='%f', delimiter=',')
 
 if __name__ == '__main__':
 
@@ -60,24 +65,26 @@ if __name__ == '__main__':
     mu_rate = 4
 
     # Instantiate a generator
-    arrival_param = {"scale": 1/lambda_rate, "seed": 12347, "shape":2}
-    source = generator("GEN1", distribution.Ek ,distribution_param=arrival_param)
+    arrival_param = {"scale": 1/lambda_rate, "seed": 12347}
+    source = generator("GEN1",distribution.M ,distribution_param=arrival_param)
 
     # Instantiate a queue
     service_param = {"scale": 1/mu_rate, "seed": 23456}
     q1 = queue("QUEUE1",
                server_capacity = 1,
-               service_process= distribution.M,
-               distribution_param=service_param,
+               service_process = distribution.M,
+               distribution_param = service_param,
                service_dicipline= discipline.FIFO,
                stat_indicator= True )
-
 
     # Add the generator to the system
     qs.add_generator(source, q1)
 
     # Add the queue to the system
     qs.add_queue(q1)
+
+    # Draw the system diagram
+    draw_network(qs.queue_network.queue_network)
 
     # Run the simulation - 50000 customers will be generated
     # before the simulation stops
@@ -86,9 +93,10 @@ if __name__ == '__main__':
     # Get the simulation data
     Shape1, Shape2 = q1.get_metrics()
 
+
     # Save the simulation data as a CSV file
-    save_csv("Sample_1",Shape1, Shape2)
+    save_csv("01_mm1_queue",Shape1, Shape2)
 
     # Plot a Graphe
-    title = r'$E2/M/1\ \ queue\ \ (\lambda=$'+ str(lambda_rate) + r'$,\  \mu=$' +str(mu_rate) + ')'
+    title = r'$M/M/1\ \ queue\ \ (\lambda=$'+ str(lambda_rate) + r'$,\  \mu=$' +str(mu_rate) + ')'
     plot_data (title, Shape1, Shape2)

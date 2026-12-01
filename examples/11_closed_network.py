@@ -1,3 +1,4 @@
+import os
 
 from pyqsys.node.pqs_generator import generator, distribution
 from pyqsys.node.pqs_queue import queue
@@ -49,9 +50,12 @@ def plot_data (title, shape_numbers, shape_times):
 
     plt.show()        
 
+# CSV files go to the Data/ folder of the repository, wherever the script is run from
+DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "Data", "")
+
 def save_csv(name,shape_numbers, shape_times):
-    np.savetxt("./Data/"+name+'_metrics.csv', shape_numbers[1:], fmt='%f', delimiter=',')
-    np.savetxt("./Data/"+name+'_metrics_time.csv', shape_times[1:], fmt='%f', delimiter=',')
+    np.savetxt(DATA_DIR+name+'_metrics.csv', shape_numbers[1:], fmt='%f', delimiter=',')
+    np.savetxt(DATA_DIR+name+'_metrics_time.csv', shape_times[1:], fmt='%f', delimiter=',')
 
 
 def plot_data_2 (title, shape1, shape2, shape3):

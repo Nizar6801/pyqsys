@@ -1,3 +1,4 @@
+import os
 from pyqsys.node.pqs_generator import generator, distribution
 from pyqsys.node.pqs_queue import queue
 from pyqsys.node.pqs_flow_splitter import flow_splitter
@@ -12,8 +13,10 @@ from matplotlib import ticker as tik
 import  numpy as np
 
 def plot_data (title, shape_numbers, shape_times):
-    shape1_indice = 6  # index of the column "average number of customers in system"
-    shape2_indice = 4  # index of the column "mean time in system"
+    # section metrics: column 3 = average number of customers in the section,
+    # column 2 = mean time in the section
+    shape1_indice = 3
+    shape2_indice = 2
 
     x1= np.array(shape_numbers[1:])[:,0]
     y1= np.array(shape_numbers[1:])[:,shape1_indice]  
@@ -45,9 +48,12 @@ def plot_data (title, shape_numbers, shape_times):
 
     plt.show()        
 
+# CSV files go to the Data/ folder of the repository, wherever the script is run from
+DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "Data", "")
+
 def save_csv(name,shape_numbers, shape_times):
-    np.savetxt("./Data/"+name+'_metrics.csv', shape_numbers[1:], fmt='%f', delimiter=',')
-    np.savetxt("./Data/"+name+'_metrics_time.csv', shape_times[1:], fmt='%f', delimiter=',')
+    np.savetxt(DATA_DIR+name+'_metrics.csv', shape_numbers[1:], fmt='%f', delimiter=',')
+    np.savetxt(DATA_DIR+name+'_metrics_time.csv', shape_times[1:], fmt='%f', delimiter=',')
 
 
 if __name__ == '__main__':
@@ -124,10 +130,10 @@ if __name__ == '__main__':
     Shape1, Shape2 = section.get_metrics()
 
     # Save the simulation data as a CSV file
-    save_csv("Sample_1",Shape1, Shape2)
+    save_csv("06b_jackson_network_multiple_arrivals",Shape1, Shape2)
 
     # Plot a Graphe
-    title = r'$M/M/1\ \ queue\ \ (\lambda=$'+ str(lambda_rate) + r'$,\  \mu=$' +str(mu_rate) + ')'
+    title = 'Jackson network with three arrival streams'
     plot_data (title, Shape1, Shape2)
 
     # x1= np.array(Shape1[1:])[:,0]

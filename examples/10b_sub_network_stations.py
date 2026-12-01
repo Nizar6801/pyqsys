@@ -1,3 +1,4 @@
+import os
 from pyqsys.node.pqs_generator import generator, distribution
 from pyqsys.node.pqs_queue import queue
 from pyqsys.pqs_queue_system import queue_system
@@ -11,9 +12,12 @@ from matplotlib import ticker as tik
 import  numpy as np
 
 
+# CSV files go to the Data/ folder of the repository, wherever the script is run from
+DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "Data", "")
+
 def save_csv(name,shape_numbers, shape_times):
-    np.savetxt("./Data/"+name+'_metrics.csv', shape_numbers[1:], fmt='%f', delimiter=',')
-    np.savetxt("./Data/"+name+'_metrics_time.csv', shape_times[1:], fmt='%f', delimiter=',')
+    np.savetxt(DATA_DIR+name+'_metrics.csv', shape_numbers[1:], fmt='%f', delimiter=',')
+    np.savetxt(DATA_DIR+name+'_metrics_time.csv', shape_times[1:], fmt='%f', delimiter=',')
 
 def plot_data (title, shape_numbers, shape_times):
     shape1_indice = 6  # index of the column "average number of customers in system"
@@ -96,7 +100,7 @@ if __name__ == '__main__':
     Shape1, Shape2 = station1.get_metrics()
 
     # Save the simulation data as a CSV file
-    save_csv("Sample_subnet",Shape1, Shape2)
+    save_csv("10b_sub_network_stations",Shape1, Shape2)
 
 
     # Plot a Graphe
