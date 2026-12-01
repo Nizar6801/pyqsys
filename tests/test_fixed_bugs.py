@@ -10,6 +10,7 @@ from helpers import ExitSpy, make_generator, make_queue, summary
 from pyqsys.node.pqs_sub_queue_network import sub_network
 from pyqsys.node.pqs_timeshare_queue import ps_queue
 from pyqsys.pqs_discipline import discipline
+from pyqsys.pqs_distribution import distribution, random_generator
 from pyqsys.pqs_queue_system import queue_system
 
 
@@ -90,3 +91,44 @@ def test_c17_ps_queue_with_limited_waiting_room_can_reject():
     rejected = sum(1 for r in spy.records if r[2])
     assert rejected > 0
     assert summary(q)["rejected"] == rejected
+
+
+def test_c7_general_distribution_has_the_requested_moments():
+    import numpy as np
+    g = random_generator(distribution.G, mean=0.25, variance=0.125, seed=1)
+    x = np.array([g.get_random() for _ in range(100_000)])
+    assert abs(x.mean() - 0.25) < 0.005
+    assert abs(x.var() - 0.125) < 0.006
+
+
+@pytest.mark.parametrize("kwargs", [dict(mean=1.0), dict(mean=0.0, variance=1.0), dict(mean=1.0, variance=-1.0)])
+def test_c7_general_distribution_validates_parameters(kwargs):
+    with pytest.raises(ValueError):
+        random_generator(distribution.G, **kwargs)
+
+
+def test_c7_distribution_accepts_its_name():
+    assert random_generator("M", scale=1.0, seed=1).distribution == distribution.M
+    assert random_generator("G", mean=1.0, variance=1.0, seed=1).distribution == distribution.G
+    with pytest.raises(ValueError, match="Unknown distribution"):
+        random_generator("X", scale=1.0)
+    with pytest.raises(TypeError):
+        random_generator(3, scale=1.0)
+
+
+def test_c8_rejection_has_its_own_event_type():
+    for make in (lambda: make_queue(1, waiting_room=1),
+                 lambda: ps_queue("PS", waiting_room_capacity=1, quantum=0.01,
+                                  distribution_param={"scale": 1.0, "seed": 1})):
+        q = make()
+        qs = queue_system()
+        if isinstance(q, ps_queue):
+            qs.add_ps_queue(q, None)
+        else:
+            qs.add_queue(q, None)
+        qs.add_generator(make_generator(10), q)
+        spy = ExitSpy(q)
+        qs.run(200)
+        rejected = [c for _, c, rej, _ in spy.records if rej]
+        assert rejected
+        assert rejected[0].events[-1]["type"] == "EVENT_REJECT"

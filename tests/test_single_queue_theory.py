@@ -11,6 +11,7 @@ from helpers import ExitSpy, assert_close, make_generator, make_queue, single_qu
 from pyqsys.pqs_discipline import discipline
 from pyqsys.pqs_distribution import distribution
 from pyqsys.pqs_queue_system import queue_system
+from pyqsys.node.pqs_queue import queue
 
 N = 60_000  # customers per run
 
@@ -40,6 +41,22 @@ def test_mek1_pollaczek_khinchine():
     s, th = summary(q), theory.mek1(lam, mu, k)
     for key in ("L", "W", "Wq"):
         assert_close(s[key], th[key], 0.05, f"M/E3/1 {key}")
+
+
+@pytest.mark.slow
+def test_mg1_high_variability_pollaczek_khinchine():
+    """G service with mean 1/mu and squared coefficient of variation 2."""
+    lam, mean_s = 2, 0.25
+    var_s = 2 * mean_s**2
+    qs = queue_system()
+    q = queue("Q", service_process=distribution.G, stat_indicator=True,
+              distribution_param={"mean": mean_s, "variance": var_s, "seed": 2})
+    qs.add_queue(q, None)
+    qs.add_generator(make_generator(lam), q)
+    qs.run(N)
+    s, th = summary(q), theory.mg1(lam, mean_s, var_s)
+    for key in ("L", "W"):
+        assert_close(s[key], th[key], 0.06, f"M/G/1 {key}")
 
 
 @pytest.mark.slow

@@ -350,6 +350,9 @@ class ps_queue(qn_abstract_object):
         if not isinstance(the_customer, customer ):
             raise TypeError
         
+        # log the customer event
+        the_customer.add_event(self, "EVENT_REJECT", time)
+
         self.update_metrics("REJECT",time)
         self.send_to_next ( time, self, the_customer, rejection_indicator = True)
 

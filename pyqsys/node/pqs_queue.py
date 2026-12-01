@@ -316,7 +316,7 @@ class queue(qn_abstract_object):
             raise TypeError
 
         # log the customer event
-        the_customer.add_event(self, "EVENT_END_PROC", time)
+        the_customer.add_event(self, "EVENT_REJECT", time)
 
         self._update_metrics("REJECT",time)
         self.send_to_next ( time, self, the_customer, rejection_indicator = True)

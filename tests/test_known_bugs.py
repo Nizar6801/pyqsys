@@ -7,35 +7,9 @@ can't silently come back.
 """
 import pytest
 
-from helpers import ExitSpy, make_generator, make_queue, summary
+from helpers import make_generator, make_queue, summary
 from pyqsys.node.pqs_flow_splitter import flow_splitter
-from pyqsys.pqs_distribution import distribution, random_generator
 from pyqsys.pqs_queue_system import queue_system
-
-
-@pytest.mark.xfail(raises=ValueError, reason="C7: distribution.G is declared but not implemented")
-def test_c7_general_distribution():
-    g = random_generator(distribution.G, mean=1.0, variance=0.5, seed=1)
-    assert g.get_random() > 0
-
-
-@pytest.mark.xfail(raises=TypeError, reason="C7: a distribution given as a string ('M') is rejected")
-def test_c7_distribution_accepts_string():
-    random_generator("M", scale=1.0, seed=1)
-
-
-@pytest.mark.xfail(reason="C8: rejections are logged as EVENT_END_PROC")
-def test_c8_rejection_has_its_own_event_type():
-    qs = queue_system()
-    q = make_queue(1, waiting_room=1)
-    qs.add_queue(q, None)
-    qs.add_generator(make_generator(10), q)
-    spy = ExitSpy(q)
-    qs.run(200)
-    rejected = [c for _, c, rej, _ in spy.records if rej]
-    assert rejected
-    last_event = rejected[0].events[-1]["type"]
-    assert last_event != "EVENT_END_PROC"
 
 
 @pytest.mark.xfail(reason="R2: flow_splitter draws from the global numpy RNG, so seeded runs differ")

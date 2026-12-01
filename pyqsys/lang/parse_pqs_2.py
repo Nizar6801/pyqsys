@@ -448,6 +448,7 @@ class builder():
 
         self.global_idmap['M'] = distribution.M
         self.global_idmap['Ek'] = distribution.Ek
+        self.global_idmap['G'] = distribution.G
 
     def _get_all_modules(self):
         mypath = os.path.dirname(pyqsys.node.__file__)
