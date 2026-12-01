@@ -76,3 +76,7 @@ GitHub Actions runs the suite on every push to `main` and every pull request: Py
 ## Project status
 
 The code was reviewed in [`Analysis/`](Analysis/README.md), with a prioritised improvement plan. The confirmed bugs are fixed, and packaging and CI are in place. Next steps: repository clean-up, internal refactors (scheduler, metrics, parser), and statistical features (warm-up removal, replications, confidence intervals).
+
+## License
+
+PyQSys is released under the [MIT License](LICENSE).
