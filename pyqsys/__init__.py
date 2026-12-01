@@ -1,3 +1,5 @@
+__version__ = "0.1.0"
+
 from  pyqsys.pqs_scheduler import scheduler
 from  pyqsys.node.pqs_generator import generator
 from  pyqsys.node.pqs_queue import queue
