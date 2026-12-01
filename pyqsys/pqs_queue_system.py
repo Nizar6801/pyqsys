@@ -153,27 +153,29 @@ class queue_system():
         my_builder.build()       
 
     def load_file(self, file_name):
-        try:
-            fhand = open(file_name)
-        except:
-            return
-        
-        content_string = fhand.read()
+        """Load a model from a .pqs file.
+
+        Raises:
+            OSError (e.g. FileNotFoundError): if the file cannot be read. It used to
+                be ignored silently, leaving an empty model (E2).
+        """
+        with open(file_name, encoding="utf-8") as fhand:
+            content_string = fhand.read()
         self.load_string(content_string)
 
     def run_CQN(self, initial_customer_number: int, execution_time : float):
 
-        if type(initial_customer_number) != int:
-            raise TypeError
+        if isinstance(initial_customer_number, bool) or not isinstance(initial_customer_number, int):
+            raise TypeError("initial_customer_number must be an int, got %s" % type(initial_customer_number).__name__)
         
         if initial_customer_number < 1 :
-            raise ValueError
+            raise ValueError("initial_customer_number must be >= 1, got %r" % (initial_customer_number,))
         
-        if type(execution_time) != float:
-            raise TypeError
+        if isinstance(execution_time, bool) or not isinstance(execution_time, (int, float)):
+            raise TypeError("execution_time must be a number, got %s" % type(execution_time).__name__)
         
-        if execution_time < 1 :
-            raise ValueError
+        if execution_time <= 0 :
+            raise ValueError("execution_time must be > 0, got %r" % (execution_time,))
         
         # set the first event
         queue_list=[]
@@ -223,9 +225,10 @@ class queue_system():
             elif ev.type == "EVENT_REJECT_ENTER":
                 ev.queue.event_reject(ev.customer, ev.time)   
             elif ev.type == "EVENT_DISPATCH_SUB_NT":
-                ev.queue.event_dispatch(ev.customer, ev.time, ev.additional_data)             
+                ev.queue.event_dispatch(ev.customer, ev.time, ev.additional_data)
             else:
-                pass
+                raise ValueError("Unknown event type %r for node '%s'"
+                                 % (ev.type, ev.queue.get_queue_name()))
 
 
 
@@ -241,11 +244,11 @@ class queue_system():
             ValueError: If the customer_number is not positif or egal to 0.
         """
 
-        if type(customer_number) != int:
-            raise TypeError
+        if isinstance(customer_number, bool) or not isinstance(customer_number, int):
+            raise TypeError("customer_number must be an int, got %s" % type(customer_number).__name__)
         
         if customer_number < 1 :
-            raise ValueError
+            raise ValueError("customer_number must be >= 1, got %r" % (customer_number,))
 
         i = 1
 
@@ -281,9 +284,10 @@ class queue_system():
             elif ev.type == "EVENT_REJECT_ENTER":
                 ev.queue.event_reject(ev.customer, ev.time)   
             elif ev.type == "EVENT_DISPATCH_SUB_NT":
-                ev.queue.event_dispatch(ev.customer, ev.time, ev.additional_data)             
+                ev.queue.event_dispatch(ev.customer, ev.time, ev.additional_data)
             else:
-                pass
+                raise ValueError("Unknown event type %r for node '%s'"
+                                 % (ev.type, ev.queue.get_queue_name()))
 
     def get_queue_by_name(self, queue_name):
         return self.queue_network.get_queue_by_name(queue_name)

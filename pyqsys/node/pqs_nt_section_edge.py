@@ -110,7 +110,7 @@ class section_edge(qn_abstract_object):
         """
         # Check if the the_customer variable is an instance of customer class
         if not isinstance(the_customer, customer ):
-            raise TypeError
+            raise TypeError("expected a customer, got %s" % type(the_customer).__name__)
 
         # Entering or leaving? The section keeps track of the customers inside it,
         # so a customer can pass through the same section several times (C18).

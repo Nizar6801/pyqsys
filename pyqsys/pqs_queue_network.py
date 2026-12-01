@@ -43,13 +43,13 @@ class queue_network():
         """
         
         if not isinstance(node,generator ):
-            raise TypeError
+            raise TypeError("expected a generator node, got %s" % type(node).__name__)
         
         if destination == None:
-            raise ValueError
+            raise ValueError("a generator needs a destination node")
         
         if  not isinstance(destination,qn_abstract_object ):
-            raise TypeError
+            raise TypeError("a generator destination must be a node, got %s" % type(destination).__name__)
                
         destination_list=[]
         destination_list.append(destination)
@@ -78,13 +78,13 @@ class queue_network():
         """
 
         if not isinstance(node,sub_network ):
-            raise TypeError
+            raise TypeError("expected a sub_network node, got %s" % type(node).__name__)
         
         if destination != None and not isinstance(destination,qn_abstract_object ):
-            raise TypeError
+            raise TypeError("destination must be a node or None, got %s" % type(destination).__name__)
         
         if rejection_destination != None and not isinstance(rejection_destination,qn_abstract_object ):
-            raise TypeError
+            raise TypeError("rejection_destination must be a node or None, got %s" % type(rejection_destination).__name__)
         
         destination_list=[]
         destination_list.append(destination)
@@ -114,13 +114,13 @@ class queue_network():
         """
 
         if not isinstance(node,queue ):
-            raise TypeError
+            raise TypeError("expected a queue node, got %s" % type(node).__name__)
         
         if destination != None and not isinstance(destination,qn_abstract_object ):
-            raise TypeError
+            raise TypeError("destination must be a node or None, got %s" % type(destination).__name__)
         
         if rejection_destination != None and not isinstance(rejection_destination,qn_abstract_object ):
-            raise TypeError
+            raise TypeError("rejection_destination must be a node or None, got %s" % type(rejection_destination).__name__)
         
         destination_list=[]
         destination_list.append(destination)
@@ -149,13 +149,13 @@ class queue_network():
         """
 
         if not isinstance(node,ps_queue ):
-            raise TypeError
+            raise TypeError("expected a ps_queue node, got %s" % type(node).__name__)
         
         if destination != None and not isinstance(destination,qn_abstract_object ):
-            raise TypeError
+            raise TypeError("destination must be a node or None, got %s" % type(destination).__name__)
         
         if rejection_destination != None and not isinstance(rejection_destination,qn_abstract_object ):
-            raise TypeError
+            raise TypeError("rejection_destination must be a node or None, got %s" % type(rejection_destination).__name__)
         
         destination_list=[]
         destination_list.append(destination)
@@ -182,17 +182,17 @@ class queue_network():
         """
 
         if not isinstance(node,flow_splitter ):
-            raise TypeError
+            raise TypeError("expected a flow_splitter node, got %s" % type(node).__name__)
         
         if type(destination) != list:
-            raise TypeError
+            raise TypeError("the destinations must be given as a list of nodes, got %s" % type(destination).__name__)
         
         if len(destination) != 0 :
             for x in destination:
                 if not isinstance(x,qn_abstract_object ):
-                    raise TypeError
+                    raise TypeError("every destination must be a node, got %s" % type(x).__name__)
         else:
-            raise ValueError
+            raise ValueError("the destination list is empty")
 
 
         for x in destination:
@@ -200,7 +200,7 @@ class queue_network():
                 if y[1] == x :
                     break
             else:
-                raise ValueError
+                raise ValueError("destination '%s' must be added to the network before the node that sends customers to it" % x.get_queue_name())
             
         node.set_environment ( self.schedule, self.send_to_next)
         self.queue_network.append(("SPLITTER",node, destination, None))
@@ -225,18 +225,18 @@ class queue_network():
         """
 
         if not isinstance(node,section_edge ):
-            raise TypeError
+            raise TypeError("expected a section_edge node, got %s" % type(node).__name__)
         
         if type(destination) != list:
-            raise TypeError
+            raise TypeError("the destinations must be given as a list of nodes, got %s" % type(destination).__name__)
         
         if  len(destination) == 2 :
             if destination[0] == None or not isinstance(destination[0],qn_abstract_object ):
-                raise TypeError
+                raise TypeError("the first destination of a section (the first node inside it) must be a node")
             if destination[1] is not None and not isinstance(destination[1],qn_abstract_object ):
-                raise TypeError
+                raise TypeError("the second destination of a section (the first node after it) must be a node or None")
         else:
-            raise ValueError
+            raise ValueError("a section needs exactly 2 destinations: [first node inside it, first node after it or None]")
  
 
         for x in destination:
@@ -245,7 +245,7 @@ class queue_network():
                     if y[1] == x :
                         break
                 else:
-                    raise ValueError
+                    raise ValueError("destination '%s' must be added to the network before the node that sends customers to it" % x.get_queue_name())
             
         node.set_environment ( self.schedule, self.send_to_next)
         self.queue_network.append(("SECTION",node, destination, None))
@@ -273,13 +273,13 @@ class queue_network():
         """
         
         if not isinstance(current_queue, qn_abstract_object) :
-            raise TypeError
+            raise TypeError("the current node must be a pyqsys node, got %s" % type(current_queue).__name__)
         
         if not isinstance(customer_leaving, customer):
-            raise TypeError
+            raise TypeError("expected a customer, got %s" % type(customer_leaving).__name__)
         
         if not isinstance(destination_queue_index, numbers.Integral) :
-            raise TypeError
+            raise TypeError("destination_queue_index must be an int, got %s" % type(destination_queue_index).__name__)
         
         for x in self.queue_network :
             if x[1] == current_queue :
@@ -299,18 +299,14 @@ class queue_network():
                     and x[2][destination_queue_index] is not None :
 
                     # the current queue has one or multiple successor and the destination queue exist
-                    try :
-                        self.schedule ("EVENT_ENTER_QUEUE", \
-                                x[2][destination_queue_index], \
-                                customer_leaving, \
-                                time)
-                                #self.scheduler.get_current_time())
-                    except:
-                        pass
+                    self.schedule ("EVENT_ENTER_QUEUE", \
+                            x[2][destination_queue_index], \
+                            customer_leaving, \
+                            time)
 
                     break
                 elif x[2]  != None and destination_queue_index >= len(x[2]) :
-                    raise ValueError
+                    raise ValueError("node '%s' has no destination number %d" % (current_queue.get_queue_name(), destination_queue_index))
         else:
             # the customer is leaving the system
             pass

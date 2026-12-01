@@ -126,6 +126,9 @@ class _queue_metrics_2():
 
 
 class queue(qn_abstract_object):
+    SUPPORTED_DISCIPLINES = (discipline.FIFO, discipline.FILO, discipline.SIRO,
+                             discipline.SPT, discipline.BIFS)
+
     def __init__(self,
                  name:str,
                  waiting_room_capacity: int = None,
@@ -145,7 +148,10 @@ class queue(qn_abstract_object):
         self.server_capacity = server_capacity
 
         # Service discipline
-        # example : FIFO, LIFO 
+        if service_dicipline not in queue.SUPPORTED_DISCIPLINES:
+            raise ValueError("queue does not support the %s discipline (supported: %s). "
+                             "Use ps_queue for processor sharing."
+                             % (service_dicipline, ", ".join(str(d) for d in queue.SUPPORTED_DISCIPLINES)))
         self.service_discipline = service_dicipline
 
         self.list_waiting_customers=[]
@@ -170,57 +176,31 @@ class queue(qn_abstract_object):
             object: the customer object or 'None' if no customer is waiting
         """
         customer = None
-        try:
-            if self.service_discipline == discipline.FIFO :
-                customer = self.list_waiting_customers.pop(0)
-            
-            elif self.service_discipline == discipline.FILO :
-                customer = self.list_waiting_customers.pop(-1)
-            
-            elif self.service_discipline == discipline.SIRO :
-                index = int(self.selection_rng.integers(len(self.list_waiting_customers)))
-                # log 
-                #print ("customer:",index,"choosen from:",len(self.list_waiting_customers))
-                customer = self.list_waiting_customers.pop(index)
-            
-            elif self.service_discipline == discipline.SPT :
-                min = self.list_waiting_customers[0].get_processing_time()[0]
-                index = 0
-                str_log = str(min)+","
-                for i in range( 1, len(self.list_waiting_customers)):
-                    if self.list_waiting_customers[i].get_processing_time()[0] < min:
-                        index = i
-                        min = self.list_waiting_customers[i].get_processing_time()[0]
-                    
-                    str_log = str_log + str(self.list_waiting_customers[i].get_processing_time()[0]) + ","
-                # log 
-                # print ("customer:",min,"list:",str_log)                
-                
-                if index != None :
-                    customer = self.list_waiting_customers.pop(index)
-            
-            elif self.service_discipline == discipline.BIFS :
-                max = self.list_waiting_customers[0].get_processing_time()[0]
-                index = 0
-                str_log = str(max)+","
-                for i in range( 1, len(self.list_waiting_customers)):
-                    if max < self.list_waiting_customers[i].get_processing_time()[0] :
-                        index = i
-                        max = self.list_waiting_customers[i].get_processing_time()[0]
-                    
-                    str_log = str_log + str(self.list_waiting_customers[i].get_processing_time()[0]) + ","
+        if not self.list_waiting_customers:
+            return None
 
-                # log 
-                
-                #print ("customer:",max,"list:",str_log)                
-                
-                if index != None :
-                    customer = self.list_waiting_customers.pop(index)
-
-        except:
-            # case the waiting list is empty
-            pass
+        if self.service_discipline == discipline.FIFO :
+            customer = self.list_waiting_customers.pop(0)
         
+        elif self.service_discipline == discipline.FILO :
+            customer = self.list_waiting_customers.pop(-1)
+        
+        elif self.service_discipline == discipline.SIRO :
+            index = int(self.selection_rng.integers(len(self.list_waiting_customers)))
+            customer = self.list_waiting_customers.pop(index)
+
+        elif self.service_discipline == discipline.SPT :
+            # shortest processing time first (the first one in case of a tie)
+            waiting = self.list_waiting_customers
+            index = min(range(len(waiting)), key=lambda i: waiting[i].get_processing_time()[0])
+            customer = waiting.pop(index)
+
+        elif self.service_discipline == discipline.BIFS :
+            # biggest processing time first (the first one in case of a tie)
+            waiting = self.list_waiting_customers
+            index = max(range(len(waiting)), key=lambda i: waiting[i].get_processing_time()[0])
+            customer = waiting.pop(index)
+
         return customer
 
     def event_enter(self, the_customer, time):
@@ -232,7 +212,7 @@ class queue(qn_abstract_object):
         """
         # Check if the the_customer variable is an instance of customer class
         if not isinstance(the_customer, customer ):
-            raise TypeError
+            raise TypeError("expected a customer, got %s" % type(the_customer).__name__)
 
         # log the customer event 
         the_customer.add_event(self, "EVENT_ENTER_QUEUE", time)
@@ -268,7 +248,7 @@ class queue(qn_abstract_object):
         """
         # Check if the the_customer variable is an instance of customer class
         if not isinstance(the_customer, customer ):
-            raise TypeError
+            raise TypeError("expected a customer, got %s" % type(the_customer).__name__)
         
         # log the customer event 
         the_customer.add_event(self, "EVENT_START_PROC", time)
@@ -296,7 +276,7 @@ class queue(qn_abstract_object):
         """
         # Check if the the_customer variable is an instance of customer class
         if not isinstance(the_customer, customer ):
-            raise TypeError
+            raise TypeError("expected a customer, got %s" % type(the_customer).__name__)
 
         # log the customer event
         the_customer.add_event(self, "EVENT_END_PROC", time)
@@ -332,7 +312,7 @@ class queue(qn_abstract_object):
         """        
         # Check if the the_customer variable is an instance of customer class
         if not isinstance(the_customer, customer ):
-            raise TypeError
+            raise TypeError("expected a customer, got %s" % type(the_customer).__name__)
 
         # log the customer event
         the_customer.add_event(self, "EVENT_REJECT", time)
