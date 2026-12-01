@@ -52,8 +52,6 @@ def test_mm1k_blocking_probability():
 
 
 @pytest.mark.slow
-@pytest.mark.xfail(reason="C14: a rejection appends a metrics row that re-counts the previous "
-                          "interval, so the time-average L is overestimated when customers are rejected")
 def test_mm1k_mean_number_in_system():
     lam, mu, K = 3, 4, 3
     _, q = single_queue(lam, mu, N, waiting_room=K - 1)
@@ -105,8 +103,6 @@ def test_ps_queue_true_sojourn_matches_mm1_ps():
 
 
 @pytest.mark.slow
-@pytest.mark.xfail(reason="C12: ps_queue metrics drop every customer that needed more than one "
-                          "quantum, so W and L are wrong")
 def test_ps_queue_metrics_match_theory():
     lam, mu = 2, 4
     q, _ = _ps_system(lam, mu, servers=1)

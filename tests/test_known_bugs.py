@@ -13,26 +13,6 @@ from pyqsys.pqs_distribution import distribution, random_generator
 from pyqsys.pqs_queue_system import queue_system
 
 
-@pytest.mark.xfail(raises=TypeError, reason="C5: get_metrics crashes when stat_indicator=False")
-def test_c5_get_metrics_without_stats_gives_a_clear_error():
-    from pyqsys.node.pqs_queue import queue
-    q = queue("Q", distribution_param={"scale": 1.0})
-    with pytest.raises(RuntimeError):
-        q.get_metrics()
-
-
-@pytest.mark.xfail(reason="C6: get_metrics('Full') appends its computed columns again on each call")
-def test_c6_get_metrics_is_idempotent():
-    qs = queue_system()
-    q = make_queue(4)
-    qs.add_queue(q, None)
-    qs.add_generator(make_generator(2), q)
-    qs.run(200)
-    first = [list(r) for r in q.get_metrics("Full")[0]]
-    second = q.get_metrics("Full")[0]
-    assert first == second
-
-
 @pytest.mark.xfail(raises=ValueError, reason="C7: distribution.G is declared but not implemented")
 def test_c7_general_distribution():
     g = random_generator(distribution.G, mean=1.0, variance=0.5, seed=1)

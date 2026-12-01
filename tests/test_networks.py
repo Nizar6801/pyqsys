@@ -72,9 +72,7 @@ ROUTING = [[0, 0.6, 0.4],
            [0.4, 0, 0.6],
            [0.5, 0.5, 0]]
 POPULATION = 5
-# Kept short on purpose: closed-network runs are quadratic in the number of visits
-# per customer today (issue C10: each departure scans the customer's whole history).
-HORIZON = 800.0
+HORIZON = 3000.0
 
 
 def _closed_network():
@@ -108,8 +106,6 @@ def test_closed_network_matches_mva():
 
 
 @pytest.mark.slow
-@pytest.mark.xfail(reason="C16: run_CQN logs EVENT_GENERATE at the starting queue; the departure "
-                          "metrics stop at that unknown event, so most departures are never recorded")
 def test_closed_network_metrics_match_mva():
     queues, _ = _closed_network()
     th = theory.mva(MUS, ROUTING, POPULATION)

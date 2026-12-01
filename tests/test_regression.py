@@ -4,11 +4,12 @@ commit 4caf49d.
 Purpose: a pure refactor (heap scheduler, new dispatcher, routing table, ...) must
 not change a single number. If one of these fails:
   * after a refactor that should not change behaviour -> the refactor has a bug;
-  * after an intentional fix (e.g. C14 changes the M/M/1/K "L", R1 changes SIRO,
-    a single seeded RNG changes everything) -> check that the theory tests still
+  * after an intentional fix (e.g. R1 changes SIRO, a single seeded RNG
+    changes everything) -> check that the theory tests still
     pass, then re-record the values and say so in the commit message.
 
-The values include today's known bugs on purpose (e.g. "mm1k" L is affected by C14).
+History of intentional changes:
+  * C14 fix: "mm1k" L and Lq re-recorded (1.2373 -> 1.1290, theory 1.1486).
 """
 import pytest
 
@@ -29,7 +30,7 @@ CASES = {
     "me31": (dict(lam=2, mu=4, dist=distribution.Ek, k=3),
              {'T': 989.8179954094126, 'rejected': 0, 'served': 1998, 'L': 0.8348959744755619, 'Lq': 0.3383523408899452, 'W': 0.4136111410564508, 'Wq': 0.16762123914002391}),
     "mm1k": (dict(lam=3, mu=4, waiting_room=2),
-             {'T': 659.9758832332517, 'rejected': 289, 'served': 1710, 'L': 1.237276725529832, 'Lq': 0.5532794773767025, 'W': 0.4357568097187235, 'Wq': 0.1926530901744337}),
+             {'T': 659.9758832332517, 'rejected': 289, 'served': 1710, 'L': 1.1290475357501273, 'Lq': 0.4991648824868507, 'W': 0.4357568097187235, 'Wq': 0.1926530901744337}),
     "spt": (dict(lam=3, mu=4, disc=discipline.SPT),
             {'T': 659.9653618618206, 'rejected': 0, 'served': 1997, 'L': 1.7055174843477003, 'Lq': 0.9651936922408165, 'W': 0.5633617004866603, 'Wq': 0.3187006792784788}),
     "siro": (dict(lam=3, mu=4, disc=discipline.SIRO),

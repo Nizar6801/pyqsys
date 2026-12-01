@@ -5,260 +5,111 @@ from pyqsys.pqs_discipline import discipline
 from pyqsys.pqs_customer import customer
 from pyqsys.node.pqs_queue_network_abstract_object import qn_abstract_object
 
-class _queue_metrics():
-    def __init__(self,queue_name):
-        self.queue_name = queue_name
-        # self.nb_in_out = 0 # to be deleted
+def _current_visit_times(event_list, node):
+    """Return (enter_time, start_time) of the customer's current visit to `node`.
 
-        self.total_number_of_customers_entred = 0
-        self.total_number_of_customers_left = 0
-        self.average_number_of_customers = 0
-        self.average_number_of_waiting_customers = 0
-
-        self.number_of_customer_in = 0
-        self.number_of_wiating_customer =0
-
-        self.mean_time_spent_in_queue =0
-        self.mean_waiting_time = 0
-        self.mean_service_time = 0
-
-        self.last_transition_time = 0
-        self.somme_number_of_customer = 0
-        self.somme_waiting_customer_number = 0
-        self.last_waiting_customer_number =0
-        self.last_in_queue_number = 0
-
-        self.total_number_of_customer_rejected =0
-        self.average_number_of_rejected_customers =0
-        self.somme_number_of_customer_rejected =0
-        self.last_rejected_time =0
-        self.first_customer_time = 0
-
-    def customer_rejection(self,time):
-        self.total_number_of_customer_rejected += 1
-
-        self.last_rejected_time = time
-
-    def customer_arrival_new(self, waiting_number, service_number, time):
-        if self.total_number_of_customers_entred == 0:
-            self.first_customer_time = time
-
-        self.total_number_of_customers_entred += 1
-
-        system_number = self.last_waiting_customer_number+  self.last_in_queue_number
-
-        if time > 0 :
-            self.somme_number_of_customer = self.somme_number_of_customer + (self.last_waiting_customer_number+  self.last_in_queue_number) * (time - self.last_transition_time)
-            self.somme_waiting_customer_number = self.somme_waiting_customer_number + self.last_waiting_customer_number * (time - self.last_transition_time)
-
-            self.average_number_of_customers = self.somme_number_of_customer / (time - self.first_customer_time )
-            self.average_number_of_waiting_customers = self.somme_waiting_customer_number / (time - self.first_customer_time )
-
-            self.number_of_customer_in = system_number
-            self.number_of_wiating_customer = self.last_waiting_customer_number
-
-        self.last_transition_time = time
-        self.last_waiting_customer_number = waiting_number
-        self.last_in_queue_number = service_number        
-        
-        self.print_metrics("In ", waiting_number, service_number)
-
-    def customer_departure_new(self, waiting_number, service_number, time):
-        self.total_number_of_customers_left +=1
-
-        system_number = self.last_waiting_customer_number+  self.last_in_queue_number
-
-        if time > 0 :
-            self.somme_number_of_customer = self.somme_number_of_customer + (self.last_waiting_customer_number+  self.last_in_queue_number) * (time - self.last_transition_time)
-            self.somme_waiting_customer_number = self.somme_waiting_customer_number + self.last_waiting_customer_number * (time - self.last_transition_time)
-
-
-            self.average_number_of_customers = self.somme_number_of_customer / (time - self.first_customer_time )
-            self.average_number_of_waiting_customers = self.somme_waiting_customer_number / (time - self.first_customer_time )
-
-            self.number_of_customer_in = system_number
-            self.number_of_wiating_customer = self.last_waiting_customer_number
-
-        self.last_transition_time = time
-        self.last_waiting_customer_number = waiting_number
-        self.last_in_queue_number = service_number 
-        self.print_metrics("Out", waiting_number, service_number)
-
-    def customer_departure_2(self,event_list, queue):
-        if len(event_list) < 4:
-            return
-
-        for x in event_list:
-            if x["queue"] == queue:
-                if x["type"] == "EVENT_ENTER_QUEUE":
-                    enter_time= x["time"]
-                elif x["type"] == "EVENT_START_PROC":
-                    start_processing_time = x["time"]
-                elif x["type"] == "EVENT_END_PROC":
-                    end_processing_time = x["time"]
-                else:
-                    return
-                
-        waiting_time = start_processing_time - enter_time
-        service_time = end_processing_time - start_processing_time
-
-        self.mean_time_spent_in_queue = (self.mean_time_spent_in_queue * (self.total_number_of_customers_left-1) + waiting_time + service_time) / self.total_number_of_customers_left
-        self.mean_waiting_time = (self.mean_waiting_time * (self.total_number_of_customers_left-1) + waiting_time) / self.total_number_of_customers_left
-        self.mean_service_time = (self.mean_service_time * (self.total_number_of_customers_left-1) + service_time) / self.total_number_of_customers_left
-
-        self.print_metrics_times()
-
-
-                    
-    def print_metrics_times(self):
-        return 
-        print(  "Mean time in queue:",self.mean_time_spent_in_queue,\
-                "/ Mean waiting time:",self.mean_waiting_time,\
-                "/ Mean service time:",self.mean_service_time)
-
-
-    def print_metrics(self, action,waiting_number, service_number):
-        return
-        print(self.queue_name, "/", action,"/ Waiting: ", waiting_number, \
-            "/ Service: ", service_number, \
-            "/ Average waiting room length: ", self.average_number_of_waiting_customers, \
-            "/ Average customer nb in system: ", self.average_number_of_customers )
+    Walks the event log backwards and stops at the visit's EVENT_ENTER_QUEUE, so the
+    cost depends on the length of this visit, not on the customer's whole history
+    (C10). Events of other types (EVENT_QUANTUM_END, EVENT_GENERATE, ...) and events
+    logged by other nodes are skipped instead of aborting the measurement (C12, C16).
+    """
+    enter_time = start_time = None
+    for event in reversed(event_list):
+        if event["queue"] is not node:
+            continue
+        if event["type"] == "EVENT_START_PROC" and start_time is None:
+            start_time = event["time"]
+        elif event["type"] == "EVENT_ENTER_QUEUE":
+            enter_time = event["time"]
+            break
+    return enter_time, start_time
 
 
 class _queue_metrics_2():
-    def __init__(self,queue_name, collect_data= False):
+    """Metrics of one queue (shared by `queue` and `ps_queue`).
+
+    customers table: one row per event, describing the interval that ENDS at the
+    event: [time, interval length, waiting, in service, in system, rejected so far].
+    times table: one row per departure: [time, waiting time, service time, total].
+    """
+    NUMBERS_HEADER = ["Time", "Delta-time", "customers in queue", "customers in service",
+                      "customers in system", "customers rejected"]
+    TIMES_HEADER = ["Time", "Waiting time", "Service time", "Total time"]
+
+    def __init__(self, queue_name, collect_data=False):
         self.queue_name = queue_name
 
         self.last_event_time = 0
         self.last_customer_number_in_waiting_room = 0
         self.last_customer_number_in_service = 0
-
-        self.delta_time = 0
-        self.customer_number_in_waiting_room = 0
-        self.customer_number_in_service = 0
-
         self.customer_rejected = 0
-        self.last_rejected_time = 0
 
-        # data collection
         self.collect_data = collect_data
-        if self.collect_data == True:
-            self.schape_customer_number=[["Time","Delta-time","customers in queue","customers in service", "customers in system","customers rejected"]]
-            self.schape_times=[["Time","Waiting time","Service time","Total time"]]
-        else:
-            self.schape_customer_number=None
-            self.schape_times=None
+        self.schape_customer_number = [list(self.NUMBERS_HEADER)] if collect_data else None
+        self.schape_times = [list(self.TIMES_HEADER)] if collect_data else None
+
+    def _close_interval(self, time):
+        """Record the interval [last event, time] with the state it had."""
+        if self.collect_data:
+            waiting = self.last_customer_number_in_waiting_room
+            in_service = self.last_customer_number_in_service
+            self.schape_customer_number.append([
+                time, time - self.last_event_time, waiting, in_service,
+                waiting + in_service, self.customer_rejected])
+        self.last_event_time = time
 
     def customer_arrival(self, waiting_number, service_number, time):
-        self.delta_time = time -   self.last_event_time
-        self.customer_number_in_waiting_room = self.last_customer_number_in_waiting_room
-        self.customer_number_in_service = self.last_customer_number_in_service
-
-        self.last_event_time = time
+        self._close_interval(time)
         self.last_customer_number_in_waiting_room = waiting_number
         self.last_customer_number_in_service = service_number
-        
-        self.collect_metrics("IN")
-
 
     def customer_departure(self, waiting_number, service_number, time, event_list, queue):
-        self.delta_time = time -   self.last_event_time
-        self.customer_number_in_waiting_room = self.last_customer_number_in_waiting_room
-        self.customer_number_in_service = self.last_customer_number_in_service
-
-        self.last_event_time = time
+        self._close_interval(time)
         self.last_customer_number_in_waiting_room = waiting_number
         self.last_customer_number_in_service = service_number
-        
-        for x in event_list:
-            if x["queue"] == queue:
-                if x["type"] == "EVENT_ENTER_QUEUE":
-                    enter_time= x["time"]
-                elif x["type"] == "EVENT_START_PROC":
-                    start_processing_time = x["time"]
-                elif x["type"] == "EVENT_END_PROC":
-                    end_processing_time = x["time"]
-                else:
-                    return
-                
-        self.waiting_time = start_processing_time - enter_time
-        self.service_time = end_processing_time - start_processing_time
-        self.queue_time = end_processing_time - enter_time
 
-        self.collect_metrics("OUT")
+        if self.collect_data:
+            enter_time, start_time = _current_visit_times(event_list, queue)
+            if enter_time is not None and start_time is not None:
+                self.schape_times.append([time, start_time - enter_time,
+                                          time - start_time, time - enter_time])
 
-    def customer_rejection(self,time):
+    def customer_rejection(self, time):
+        # The state does not change, but the interval up to now must be counted
+        # exactly once (C14: it used to repeat the previous interval).
         self.customer_rejected += 1
+        self._close_interval(time)
 
-        self.last_rejected_time = time
-
-        self.collect_metrics("REJECT")
-    
-    def collect_metrics(self, event_type):
-        if self.collect_data == True:
-            self.schape_customer_number.append ([
-                self.last_event_time,
-                self.delta_time,
-                self.customer_number_in_waiting_room ,
-                self.customer_number_in_service,
-                self.customer_number_in_waiting_room + self.customer_number_in_service,
-                self.customer_rejected
-            ]
-            )
-            if event_type == "OUT":
-                self.schape_times.append([
-                    self.last_event_time,
-                    self.waiting_time,
-                    self.service_time,
-                    self.queue_time               
-                ])            
-    def _compute_average_numbers(self):
-        S = 0
-        Sq =0
-
-        self.schape_customer_number[0].append("Average customer number in system")
-        self.schape_customer_number[0].append("Average customer number in queue")
-
-        for x in self.schape_customer_number[1:]:
-            S = S + x[1] * x[4]
-            Sq = Sq + x[1] * x[2]
-            if x[0] != 0 :
-                x.append (S/x[0])
-                x.append (Sq/x[0])            
-            else :
-                x.append (0)
-                x.append (0)
-
-    def _compute_mean_times(self):
-        Wq = 0
-        Ws = 0
-        N = 0
-
-        self.schape_times[0].append("Mean time in system")
-        self.schape_times[0].append("Mean time in queue")
-
-        for x in self.schape_times[1:]:
-            Wq += x[1]
-            Ws += x[3]
-            N += 1
-
-            if N != 0:
-                x.append (Ws/N)  
-                x.append (Wq/N)
-            else :
-                x.append (0)
-                x.append (0)
+    def _check_collected(self):
+        if not self.collect_data:
+            raise RuntimeError("No metrics were collected for '%s': create it with "
+                               "stat_indicator=True" % self.queue_name)
 
     def get_metrics(self, type="Basic"):   # Basic or Full
-        
-        if type == "Full":
-            self._compute_average_numbers()
-            self._compute_mean_times()  
-        else:
-            # considered as Basic
-            pass    
-        return  self.schape_customer_number,  self.schape_times
+        """Return (customers table, times table) as new lists.
 
+        "Full" adds the running time-average number in system / in queue and the
+        running mean time in system / in queue. The stored data is never modified,
+        so calling this several times gives the same result (C6).
+        """
+        self._check_collected()
+        numbers = [list(row) for row in self.schape_customer_number]
+        times = [list(row) for row in self.schape_times]
+        if type == "Full":
+            numbers[0] += ["Average customer number in system", "Average customer number in queue"]
+            area_system = area_queue = 0
+            for row in numbers[1:]:
+                area_system += row[1] * row[4]
+                area_queue += row[1] * row[2]
+                row += [area_system / row[0], area_queue / row[0]] if row[0] != 0 else [0, 0]
+
+            times[0] += ["Mean time in system", "Mean time in queue"]
+            total_system = total_queue = 0
+            for n, row in enumerate(times[1:], start=1):
+                total_queue += row[1]
+                total_system += row[3]
+                row += [total_system / n, total_queue / n]
+        return numbers, times
 
 
 class queue(qn_abstract_object):

@@ -65,40 +65,31 @@ class _section_metrics_2():
                     self.time_in_section  #1              
                 ])        
     
-    def _compute_average_numbers(self):
-        S = 0
-        self.schape_customer_number[0].append("Average customer number in system")
-
-        for x in self.schape_customer_number[1:]:
-            S = S + x[1] * x[2]
-            if x[0] != 0 :
-                x.append (S/x[0])        
-            else :
-                x.append (0)
-
-    def _compute_mean_times(self):
-        Ws = 0
-        N = 0
-
-        self.schape_times[0].append("Mean time in system")
-
-        for x in self.schape_times[1:]:
-            Ws += x[1]
-            N += 1
-
-            if N != 0:
-                x.append (Ws/N)  
-            else :
-                x.append (0)
-
     def get_metrics(self, type="Basic"):   # Basic or Full
+        """Return (customers table, times table) as new lists.
+
+        "Full" adds the running time-average number in the section and the running
+        mean time in the section. The stored data is never modified, so calling
+        this several times gives the same result (C6).
+        """
+        if not self.collect_data:
+            raise RuntimeError("No metrics were collected for '%s': create it with "
+                               "stat_indicator=True" % self.queue_name)
+        numbers = [list(row) for row in self.schape_customer_number]
+        times = [list(row) for row in self.schape_times]
         if type == "Full":
-            self._compute_average_numbers()
-            self._compute_mean_times()  
-        else:
-            # considered as Basic
-            pass    
-        return  self.schape_customer_number,  self.schape_times
+            numbers[0].append("Average customer number in system")
+            area = 0
+            for row in numbers[1:]:
+                area += row[1] * row[2]
+                row.append(area / row[0] if row[0] != 0 else 0)
+
+            times[0].append("Mean time in system")
+            total = 0
+            for n, row in enumerate(times[1:], start=1):
+                total += row[1]
+                row.append(total / n)
+        return numbers, times
 
 
 class section_edge(qn_abstract_object):
