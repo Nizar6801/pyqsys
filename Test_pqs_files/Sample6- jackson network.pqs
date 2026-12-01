@@ -78,5 +78,3 @@
         destination: "q1", "q2", 0
     Split_3:
         destination: "q1", "q3", 0
-    Split_0:
-        destination: "q1", "q2", "q3"
