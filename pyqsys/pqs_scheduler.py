@@ -1,21 +1,40 @@
+import heapq
+import itertools
 from collections import namedtuple
-from operator import attrgetter
-from bisect import bisect, insort
+
 from pyqsys.pqs_customer import customer
 from pyqsys.node.pqs_queue_network_abstract_object import qn_abstract_object
 
+
+Event = namedtuple('event_tuple', ('time', 'type', 'queue', 'customer', 'additional_data'))
+
+
 class scheduler():
+    """The future event list of a simulation.
+
+    A binary heap: scheduling and taking the next event cost O(log n), whatever
+    the number of pending events (the sorted list used before cost O(n)).
+    Events with the same time come out in the order they were scheduled.
+    """
+
     def __init__(self):
-        self.event_tuple = namedtuple ('event_tuple', ('time','type','queue', 'customer','additional_data'))
-        self.event_list =[]
-        self.critairia = attrgetter('time')
+        self.event_tuple = Event
+        # heap of (time, sequence number, event); the sequence number keeps
+        # first-scheduled-first order between events with the same time
+        self._heap = []
+        self._sequence = itertools.count()
         self.time = 0
+
+    @property
+    def event_list(self):
+        """The pending events in the order they will be processed (a copy)."""
+        return [entry[2] for entry in sorted(self._heap)]
 
     def schedule( self, event_type: str, queue :qn_abstract_object , customer_event : customer, time :float, additional_data :dict = None):
         """ Add a new event in the scheduler
 
         Args:
-            event_type (STR): the event type 
+            event_type (STR): the event type
             queue (OBJ): the queue that will receive the event
             customer (OBJ): the customer involved by the event or 'None'
             time (Float): the time when the event will be triggred
@@ -27,26 +46,25 @@ class scheduler():
             raise TypeError("expected a customer or None, got %s" % type(customer_event).__name__)
         if time < 0 :
             raise ValueError("cannot schedule an event at a negative time (%r)" % (time,))
-         
-        new_event = self.event_tuple(time, event_type, queue, customer_event,additional_data  )
-        insort(self.event_list,new_event, key=self.critairia )
+
+        event = Event(time, event_type, queue, customer_event, additional_data)
+        heapq.heappush(self._heap, (time, next(self._sequence), event))
 
     def get_next_event(self):
         """Pull the next event to be triggered
 
         Returns:
-            OBJ: the event to be triggred
+            OBJ: the event to be triggred, or None if there is none
         """
-        if len(self.event_list)== 0:
+        if not self._heap:
             return None
-        else:
-            ev = self.event_list.pop(0)
-            self.time =  ev.time
-            return ev
-        
+        event = heapq.heappop(self._heap)[2]
+        self.time = event.time
+        return event
+
     def next_event_time(self):
         """Time of the next event, without removing it (None if there is none)."""
-        return self.event_list[0].time if self.event_list else None
+        return self._heap[0][0] if self._heap else None
 
     def get_event_count(self):
         """returns the number of event in the scheduler
@@ -54,22 +72,17 @@ class scheduler():
         Returns:
             int: the number of events in the scheduler, 0 if there is no event
         """
-        return len(self.event_list)
-    
+        return len(self._heap)
+
     def get_current_time(self):
         """returns the time of the system, T0 = 0 when it start running
 
         Returns:
-            int: the time of the last event pulled 
+            float: the time of the last event pulled
         """
         return self.time
-        
+
     def get_event_list_printable(self):
-        event_list_str=""
-        for ev in self.event_list : 
-            ev_str= "Time: "+str( ev.time) + \
-                " Type: "+str(ev.type) + \
-                " Queue: "+str(ev.queue) +\
-                " customer: "+str(ev.customer) + "\n"
-            event_list_str = event_list_str + ev_str
-        return event_list_str
+        return "".join("Time: %s Type: %s Queue: %s customer: %s\n"
+                       % (ev.time, ev.type, ev.queue, ev.customer)
+                       for ev in self.event_list)
