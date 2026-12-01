@@ -29,13 +29,31 @@ jobs:
           # other operating systems too.
           - os: windows-latest
             python: "3.12"
-          - os: macos-latest
-            python: "3.12"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install pyqsys with the test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Run the test suite
+        run: python -m pytest -p no:cacheprovider
+
+  # GitHub's macOS runners are often short of capacity: on pull requests the job
+  # sat in the queue until GitHub cancelled it. macOS is therefore tested only
+  # after a merge (push to main) or on demand (Actions tab > Run workflow), so it
+  # never blocks a pull request.
+  test-macos:
+    name: pytest (Python 3.12, macos-latest)
+    if: github.event_name != 'pull_request'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
           cache: pip
           cache-dependency-path: pyproject.toml
       - name: Install pyqsys with the test dependencies
