@@ -1,3 +1,4 @@
+import weakref
 #from pqs_distribution import distribution_type, exponential
 #from pyqsys.pqs_discipline import pqs_discipline
 from pyqsys.pqs_customer import customer
@@ -39,16 +40,10 @@ class _section_metrics_2():
         self.nb_customer_in_section = self.last_nb_customer_in_section
         self.last_nb_customer_in_section -= 1 
 
-        for x in event_list:
-            if x["queue"] == section:
-                if x["type"] == "EVENT_ENTER_SECTION":
-                    enter_time= x["time"]
-                elif x["type"] == "EVENT_EXIT_SECTION":
-                    end_processing_time = x["time"]
-                else:
-                    return
-                
-        self.time_in_section = end_processing_time - enter_time
+        # time of the matching entry: the most recent EVENT_ENTER_SECTION here
+        enter_time = next(x["time"] for x in reversed(event_list)
+                          if x["queue"] is section and x["type"] == "EVENT_ENTER_SECTION")
+        self.time_in_section = time - enter_time
 
         self.collect_metrics ("EVENT_EXIT_SECTION")
 
@@ -102,6 +97,10 @@ class section_edge(qn_abstract_object):
         #metrics
         self.metrics_2 = _section_metrics_2(self.queue_name, stat_indicator)
 
+        # customers currently inside the section. A WeakSet compares by identity
+        # and forgets customers that left the system without leaving the section.
+        self._inside = weakref.WeakSet()
+
     def event_enter(self, the_customer, time):
         """Trigeres the 'Enter' event
 
@@ -113,15 +112,14 @@ class section_edge(qn_abstract_object):
         if not isinstance(the_customer, customer ):
             raise TypeError
 
-        # Check if we are entering or leaving the section
-        # If "EVENT_ENTER_SECTION" for the same queue is in event log of the customer
-        # then the event it is "EVENT_EXIT_SECTION" otherwise it is "EVENT_ENTER_SECTION"
-        for x in the_customer.events:
-            if x["type"] == "EVENT_ENTER_SECTION" and x["queue"] == self:
-                event_type =  "EVENT_EXIT_SECTION"
-                break
+        # Entering or leaving? The section keeps track of the customers inside it,
+        # so a customer can pass through the same section several times (C18).
+        if the_customer in self._inside:
+            self._inside.discard(the_customer)
+            event_type = "EVENT_EXIT_SECTION"
         else:
-            event_type =  "EVENT_ENTER_SECTION"
+            self._inside.add(the_customer)
+            event_type = "EVENT_ENTER_SECTION"
 
         # log the event in the event_log of the customer
         the_customer.add_event(self, event_type, time)

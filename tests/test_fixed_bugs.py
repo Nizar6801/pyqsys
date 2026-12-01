@@ -132,3 +132,18 @@ def test_c8_rejection_has_its_own_event_type():
         rejected = [c for _, c, rej, _ in spy.records if rej]
         assert rejected
         assert rejected[0].events[-1]["type"] == "EVENT_REJECT"
+
+
+def test_c18_customer_can_pass_through_a_section_twice():
+    from pyqsys.node.pqs_nt_section_edge import section_edge
+    from pyqsys.pqs_customer import customer
+    section = section_edge("SECTION", stat_indicator=True)
+    routed = []  # destination index chosen at each pass: 0 = inside, 1 = after the section
+    section.set_environment(lambda *a, **k: None,
+                            lambda time, node, cust, index=0, **k: routed.append(index))
+    c = customer(1)
+    for t in (1.0, 3.0, 10.0, 14.0):  # enter, exit, enter again, exit again
+        section.event_enter(c, t)
+    assert routed == [0, 1, 0, 1]
+    _, times = section.get_metrics("Basic")
+    assert [row[1] for row in times[1:]] == [2.0, 4.0]  # time spent in each pass
