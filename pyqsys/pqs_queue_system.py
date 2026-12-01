@@ -11,10 +11,18 @@ from pyqsys.lang.parse_pqs_2 import builder, Parser
 from pyqsys.pqs_queue_network import queue_network
 
 import numbers
-import random
+
+from numpy import random
 
 class queue_system():
-    def __init__(self):
+    def __init__(self, seed=None):
+        """
+        Args:
+            seed (int, optional): seed of the random choices the system itself
+                makes: where run_CQN places the initial customers (R3). The
+                nodes have their own seeds. None means unseeded.
+        """
+        self.rng = random.default_rng(seed)
         self.scheduler = scheduler()
         self.queue_network= queue_network(self.scheduler.schedule)
 
@@ -177,7 +185,7 @@ class queue_system():
 
         for i in range ( 0, initial_customer_number) :
             # create a customer
-            ref_queue = random.choice(queue_list)
+            ref_queue = queue_list[int(self.rng.integers(len(queue_list)))]
 
             consummmer_obj = customer(i)
             

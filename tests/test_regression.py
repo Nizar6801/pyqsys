@@ -4,12 +4,13 @@ commit 4caf49d.
 Purpose: a pure refactor (heap scheduler, new dispatcher, routing table, ...) must
 not change a single number. If one of these fails:
   * after a refactor that should not change behaviour -> the refactor has a bug;
-  * after an intentional fix (e.g. R1 changes SIRO, a single seeded RNG
-    changes everything) -> check that the theory tests still
+  * after an intentional fix -> check that the theory tests still
     pass, then re-record the values and say so in the commit message.
 
 History of intentional changes:
   * C14 fix: "mm1k" L and Lq re-recorded (1.2373 -> 1.1290, theory 1.1486).
+  * R1, R2 fix: "siro" and the Jackson case re-recorded. SIRO and the splitter
+    now draw from their own seeded streams instead of numpy's global generator.
 """
 import pytest
 
@@ -34,7 +35,7 @@ CASES = {
     "spt": (dict(lam=3, mu=4, disc=discipline.SPT),
             {'T': 659.9653618618206, 'rejected': 0, 'served': 1997, 'L': 1.7055174843477003, 'Lq': 0.9651936922408165, 'W': 0.5633617004866603, 'Wq': 0.3187006792784788}),
     "siro": (dict(lam=3, mu=4, disc=discipline.SIRO),
-             {'T': 659.9151077706932, 'rejected': 0, 'served': 1996, 'L': 2.380289968720085, 'Lq': 1.6399859515685864, 'W': 0.7848510162442056, 'Wq': 0.5400925967744612}),
+             {'T': 659.8786636062734, 'rejected': 0, 'served': 1994, 'L': 2.4542998840719004, 'Lq': 1.714010209561892, 'W': 0.8079325795028278, 'Wq': 0.5630162476561329}),
 }
 
 
@@ -50,7 +51,7 @@ def test_jackson_with_section_golden():
     qs = queue_system()
     section = section_edge("SECTION", stat_indicator=True)
     q1 = make_queue(6, name="Q1")
-    split = flow_splitter("SPLIT", [0.25, 0.75])
+    split = flow_splitter("SPLIT", [0.25, 0.75], seed=7)
     qs.add_generator(make_generator(2), section)
     qs.add_queue(q1, split)
     qs.add_section_edge(section, [q1, None])
@@ -58,6 +59,6 @@ def test_jackson_with_section_golden():
     qs.run(CUSTOMERS)
 
     assert summary(q1) == pytest.approx(
-        {'T': 989.8179954094126, 'rejected': 0, 'served': 2636, 'L': 0.7708859900025221, 'Lq': 0.33547330513532464, 'W': 0.289467687903451, 'Wq': 0.12597022549408848},
+        {'T': 989.8179954094126, 'rejected': 0, 'served': 2631, 'L': 0.7470438708431077, 'Lq': 0.31308851669815707, 'W': 0.27911197813091787, 'Wq': 0.11592742883590638},
         rel=1e-12)
-    assert section.get_metrics("Full")[1][-1][2] == pytest.approx(0.38190031296971816, rel=1e-12)
+    assert section.get_metrics("Full")[1][-1][2] == pytest.approx(0.3661847050003223, rel=1e-12)

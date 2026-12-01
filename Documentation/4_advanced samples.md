@@ -269,6 +269,7 @@ split = flow_splitter("split",[0.5, 0.5])
 > Let’s discuss the *flow_splitter* object and its parameters:
 > * *name**: In this example, we’ll name it split. This identifier allows us to refer to the flow splitter within our model.
 > * Transition Probability List: The list contains probabilities for routing to different nodes. Specifically, the i-th item in the list represents the probability of routing to the i-th node.
+> * *seed* (optional): the seed of the routing choices, like the *seed* of generators and queues. With the same seed, a run makes the same routing choices. Without it (*None*), the routing differs from run to run.
 
 
 

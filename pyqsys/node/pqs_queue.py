@@ -1,6 +1,5 @@
-from numpy import random
 
-from pyqsys.pqs_distribution import distribution, random_generator
+from pyqsys.pqs_distribution import derived_rng, distribution, random_generator
 from pyqsys.pqs_discipline import discipline
 from pyqsys.pqs_customer import customer
 from pyqsys.node.pqs_queue_network_abstract_object import qn_abstract_object
@@ -142,6 +141,11 @@ class queue(qn_abstract_object):
         self.service_process = service_process
         self.rnd_generator = random_generator(service_process, **distribution_param)
 
+        # SIRO picks the next customer from its own stream, derived from the
+        # service seed, so seeded runs are reproducible (R1) and the service
+        # times stay the same whatever the discipline.
+        self.selection_rng = derived_rng(self.rnd_generator.seed, stream=1)
+
         #metrics
         self.metrics_2 = _queue_metrics_2(self.queue_name, stat_indicator)
 
@@ -160,7 +164,7 @@ class queue(qn_abstract_object):
                 customer = self.list_waiting_customers.pop(-1)
             
             elif self.service_discipline == discipline.SIRO :
-                index = random.randint(0, len(self.list_waiting_customers) )
+                index = int(self.selection_rng.integers(len(self.list_waiting_customers)))
                 # log 
                 #print ("customer:",index,"choosen from:",len(self.list_waiting_customers))
                 customer = self.list_waiting_customers.pop(index)

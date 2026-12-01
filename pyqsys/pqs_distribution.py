@@ -2,6 +2,19 @@ from enum import Enum
 from numpy import random
 import numpy as np
 
+def derived_rng(seed, stream):
+    """Return a numpy Generator for an extra random stream of a seeded object.
+
+    Each stream number gives an independent sequence that depends only on `seed`,
+    so a node can make several kinds of random choices (service times, SIRO
+    selection, ...) without one shifting the other. With seed=None the
+    generator is unseeded, like the other generators.
+    """
+    if seed is None:
+        return random.default_rng()
+    return random.default_rng(np.random.SeedSequence(seed, spawn_key=(stream,)))
+
+
 class distribution(str,Enum):
     M = 1  # M for a Poisson arrival distribution
     Ek = 2  # erlang distribution with shape = k
@@ -31,10 +44,9 @@ class random_generator ():
             raise TypeError("dist must be a distribution (or its name), got %r" % (dist,))
         self.distribution = dist
 
-        if "seed" in kwargs:
-            self.rng = random.default_rng(kwargs["seed"])
-        else:
-            self.rng = random.default_rng()
+        # Kept so that nodes can derive other seeded streams from it (derived_rng).
+        self.seed = kwargs.get("seed")
+        self.rng = random.default_rng(self.seed)
 
         missing = [p for p in _REQUIRED_PARAMETERS[dist.name] if p not in kwargs]
         if missing:
