@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from helpers import make_generator, make_queue, summary
+from pyqsys.lang.parse_pqs_2 import ParserException, safe_eval
 from pyqsys.pqs_queue_system import queue_system
 
 PQS_DIR = Path(__file__).resolve().parent.parent / "Test_pqs_files"
@@ -80,3 +81,81 @@ def test_load_string_builds_a_model():
     qs = queue_system()
     qs.load_string(text)
     assert qs.get_queue_by_name("queue1") is not None
+
+
+# --- security: .pqs values are data, never code (issue S1, fixed) ---------------
+
+@pytest.mark.parametrize("text, expected", [
+    ("12", 12),
+    ("1/2", 0.5),
+    ("-3 + 2*4", 5),
+    ('"FIFO"', "FIFO"),
+    ("True", True),
+    ("None", None),
+    ("2, None", (2, None)),
+    ('"q2", "q3"', ("q2", "q3")),
+    ("0.6, 0.4", (0.6, 0.4)),
+    ('{ "scale": 1/4, "seed": 23456}', {"scale": 0.25, "seed": 23456}),
+    ("[1, 2]", [1, 2]),
+])
+def test_safe_eval_accepts_literals_and_arithmetic(text, expected):
+    assert safe_eval(text) == expected
+
+
+@pytest.mark.parametrize("text", [
+    "__import__('os').system('echo hacked')",
+    "open('/etc/passwd')",
+    "os.getpid()",
+    "some_name",
+    "().__class__",
+    "[x for x in range(3)]",
+    "lambda: 1",
+    "2 ** 10",
+    '"a" * 3',
+    "{**{}}",
+])
+def test_safe_eval_refuses_code(text):
+    with pytest.raises(ValueError):
+        safe_eval(text)
+
+
+def test_pqs_values_are_not_executed(tmp_path):
+    marker = tmp_path / "executed"
+    model = (
+        "<My_generator@Generator>:\n"
+        "    id: 1\n"
+        "    name: \"source\"\n"
+        "    generation_process: \"M\"\n"
+        f"    distribution_param: {{ \"scale\": 1, \"x\": open(r'{marker}', 'w').close() }}\n"
+    )
+    with pytest.raises(ParserException, match="only literals"):
+        queue_system().load_string(model)
+    assert not marker.exists(), "code inside the .pqs file was executed"
+
+
+def test_pqs_node_type_is_not_evaluated():
+    model = (
+        "<X@__import__('os').getcwd>:\n"
+        "    id: 1\n"
+        "    name: \"x\"\n"
+        "<Network>:\n"
+        "    X:\n"
+        "        destination:None\n"
+    )
+    with pytest.raises(ValueError, match="Unknown node type"):
+        queue_system().load_string(model)
+
+
+def test_pqs_class_can_only_extend_sub_network():
+    model = (
+        "<My_queue@Queue>:\n"
+        "    id: 1\n"
+        "    name: \"queue1\"\n"
+        "    distribution_param: { \"scale\": 1/4, \"seed\": 1}\n"
+        "\n"
+        "<Station@@os>\n"
+        "    My_queue:\n"
+        "        destination:None\n"
+    )
+    with pytest.raises(ParserException, match="cannot be extended"):
+        queue_system().load_string(model)

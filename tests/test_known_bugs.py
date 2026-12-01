@@ -96,21 +96,3 @@ def test_r2_seeded_network_runs_are_reproducible():
         return summary(qa)["served"], summary(qb)["served"]
 
     assert run() == run()  # no reseeding of the global RNG in between
-
-
-@pytest.mark.xfail(reason="S1: .pqs property values are executed with eval()")
-def test_s1_pqs_values_are_not_executed(tmp_path):
-    marker = tmp_path / "executed"
-    model = (
-        "<My_generator@Generator>:\n"
-        "    id: 1\n"
-        "    name: \"source\"\n"
-        "    generation_process: \"M\"\n"
-        f"    distribution_param: {{ \"scale\": 1, \"x\": open(r'{marker}', 'w').close() }}\n"
-    )
-    qs = queue_system()
-    try:
-        qs.load_string(model)
-    except Exception:
-        pass
-    assert not marker.exists(), "code inside the .pqs file was executed"
