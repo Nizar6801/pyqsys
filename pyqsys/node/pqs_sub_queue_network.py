@@ -238,7 +238,3 @@ class sub_network(qn_abstract_object):
         print("........queue    :", event.queue)
         print("........customer:", event.customer)
         print("\n")
-
-
-if __name__ == '__main__':
-   pass

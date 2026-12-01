@@ -69,23 +69,3 @@ class scheduler():
                 " customer: "+str(ev.customer) + "\n"
             event_list_str = event_list_str + ev_str
         return event_list_str
-
-
-if __name__ == '__main__':
-    sche = scheduler()
-    sche.schedule("TYPE1", "queue1", "customer1", 0)
-    sche.schedule("TYPE2", "queue1", "customer1", 10)
-    sche.schedule("TYPE3", "queue1", "customer1", 5)
-
-    ev = sche.get_next_event()
-    print(ev)
-    print("........time     :", ev.time)
-    print("........type     :", ev.type)
-    print("........queue    :", ev.queue)
-    print("........customer:", ev.customer)
-    print(sche.get_next_event())
-    print(sche.get_next_event())
-    print(sche.get_next_event())
-
-
-        

@@ -298,27 +298,3 @@ class queue_system():
         print("........queue    :", event.queue)
         print("........customer:", event.customer)
         print("\n")
-
-
-if __name__ == '__main__':
-    qs= queue_system()
-
-    section = section_edge("SECTION_1")
-
-    arrival_param = {"scale": 1/2, "seed": 12347}
-    source = generator("GEN1","M",distribution_param=arrival_param)
-    qs.add_generator(source, section)
-
-    service_param = {"scale": 1/4, "seed": 23456}
-    q1 = queue("QUEUE1",server_capacity = 1,service_process="M",distribution_param=service_param,stat_indicator= True)
-    qs.add_queue(q1,section )
-
-    qs.add_section_edge(section, [q1, None])
-
-    qs.run(100)
-
-    Shape1, shape2 = q1.get_stat()
-    print(qs.scheduler.event_list)
-    pass
-
- 
