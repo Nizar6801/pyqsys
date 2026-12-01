@@ -60,6 +60,41 @@ class _section_metrics_2():
                     self.time_in_section  #1              
                 ])        
     
+    def summary(self, warmup=0.0, end_time=None):
+        """L (mean number in the section), W (mean time in the section, customers
+        who entered after the warm-up) and throughput (exits per unit of time)
+        over [warmup, end_time]."""
+        from pyqsys.node.pqs_queue import _check_window, _mean
+        if not self.collect_data:
+            raise RuntimeError("No metrics were collected for '%s': create it with "
+                               "stat_indicator=True" % self.queue_name)
+        if end_time is None:
+            end_time = self.last_transition_time
+        _check_window(warmup, end_time)
+        duration = end_time - warmup
+
+        intervals = [(row[0] - row[1], row[0], row[2]) for row in self.schape_customer_number[1:]]
+        if end_time > self.last_transition_time:
+            intervals.append((self.last_transition_time, end_time, self.last_nb_customer_in_section))
+        area = 0.0
+        for start, end, number in intervals:
+            overlap = min(end, end_time) - max(start, warmup)
+            if overlap > 0:
+                area += overlap * number
+
+        # times rows: [exit time, time in the section]
+        measured = [row for row in self.schape_times[1:]
+                    if row[0] - row[1] >= warmup and row[0] <= end_time]
+        exits = sum(1 for row in self.schape_times[1:] if warmup <= row[0] <= end_time)
+        return {
+            "L": area / duration,
+            "W": _mean(row[1] for row in measured),
+            "throughput": exits / duration,
+            "customers_measured": len(measured),
+            "warmup": warmup,
+            "end_time": end_time,
+        }
+
     def get_metrics(self, type="Basic"):   # Basic or Full
         """Return (customers table, times table) as new lists.
 
@@ -146,6 +181,11 @@ class section_edge(qn_abstract_object):
         elif action == "EVENT_EXIT_SECTION":
             self.metrics_2.customer_departure(time,event_list, self)   
     
+    def summary(self, warmup=0.0, end_time=None):
+        """Steady-state measures of the section over [warmup, end_time]: L, W,
+        throughput. Needs stat_indicator=True."""
+        return self.metrics_2.summary(warmup, end_time)
+
     def get_metrics(self, type="Full" ): 
         """Ruturs back the metrics 
 

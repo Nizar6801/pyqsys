@@ -18,6 +18,19 @@ def _check_waiting_room_capacity(value):
     return value
 
 
+def _check_window(warmup, end_time):
+    if warmup < 0:
+        raise ValueError("warmup must be >= 0, got %r" % (warmup,))
+    if end_time <= warmup:
+        raise ValueError("the observation window is empty: warmup (%r) must be before "
+                         "the end of the run (%r)" % (warmup, end_time))
+
+
+def _mean(values):
+    values = list(values)
+    return sum(values) / len(values) if values else None
+
+
 def _current_visit_times(event_list, node):
     """Return (enter_time, start_time) of the customer's current visit to `node`.
 
@@ -60,6 +73,9 @@ class _queue_metrics_2():
         self.collect_data = collect_data
         self.schape_customer_number = [list(self.NUMBERS_HEADER)] if collect_data else None
         self.schape_times = [list(self.TIMES_HEADER)] if collect_data else None
+        # (time, "in" | "out" | "reject") of every event, used by summary() to count
+        # arrivals and rejections inside the observation window
+        self.event_log = [] if collect_data else None
 
     def _close_interval(self, time):
         """Record the interval [last event, time] with the state it had."""
@@ -72,11 +88,15 @@ class _queue_metrics_2():
         self.last_event_time = time
 
     def customer_arrival(self, waiting_number, service_number, time):
+        if self.collect_data:
+            self.event_log.append((time, "in"))
         self._close_interval(time)
         self.last_customer_number_in_waiting_room = waiting_number
         self.last_customer_number_in_service = service_number
 
     def customer_departure(self, waiting_number, service_number, time, event_list, queue):
+        if self.collect_data:
+            self.event_log.append((time, "out"))
         self._close_interval(time)
         self.last_customer_number_in_waiting_room = waiting_number
         self.last_customer_number_in_service = service_number
@@ -91,12 +111,77 @@ class _queue_metrics_2():
         # The state does not change, but the interval up to now must be counted
         # exactly once (C14: it used to repeat the previous interval).
         self.customer_rejected += 1
+        if self.collect_data:
+            self.event_log.append((time, "reject"))
         self._close_interval(time)
 
     def _check_collected(self):
         if not self.collect_data:
             raise RuntimeError("No metrics were collected for '%s': create it with "
                                "stat_indicator=True" % self.queue_name)
+
+    def summary(self, warmup=0.0, end_time=None, servers=None):
+        """Steady-state performance measures over the window [warmup, end_time].
+
+        Args:
+            warmup: the start of the run to ignore (the transient phase).
+            end_time: end of the observation window. Defaults to the last event
+                recorded by this queue.
+            servers: number of servers, for the utilisation. None: utilisation is
+                the fraction of time the queue is not empty (processor sharing).
+
+        Time averages (L, Lq, utilisation) use the time inside the window. Times
+        (W, Wq) use the customers who arrived after the warm-up and left before
+        end_time. Throughput counts departures inside the window. Values that
+        cannot be computed (e.g. W when nobody left) are None.
+        """
+        self._check_collected()
+        if end_time is None:
+            end_time = self.last_event_time
+        _check_window(warmup, end_time)
+        duration = end_time - warmup
+
+        # every recorded interval [start, end] with its state, plus the interval
+        # from the last event to end_time
+        intervals = [(row[0] - row[1], row[0], row[2], row[3])
+                     for row in self.schape_customer_number[1:]]
+        if end_time > self.last_event_time:
+            intervals.append((self.last_event_time, end_time,
+                              self.last_customer_number_in_waiting_room,
+                              self.last_customer_number_in_service))
+        area_queue = area_service = busy_time = 0.0
+        for start, end, waiting, in_service in intervals:
+            overlap = min(end, end_time) - max(start, warmup)
+            if overlap > 0:
+                area_queue += overlap * waiting
+                area_service += overlap * in_service
+                if waiting + in_service > 0:
+                    busy_time += overlap
+
+        # times rows: [departure time, waiting time, service time, total time]
+        measured = [row for row in self.schape_times[1:]
+                    if row[0] - row[3] >= warmup and row[0] <= end_time]
+        departures = sum(1 for row in self.schape_times[1:] if warmup <= row[0] <= end_time)
+        in_window = [kind for time, kind in self.event_log if warmup <= time <= end_time]
+        rejected = in_window.count("reject")
+        arrivals = rejected + in_window.count("in")
+
+        L = (area_queue + area_service) / duration
+        return {
+            "L": L,
+            "Lq": area_queue / duration,
+            "W": _mean(row[3] for row in measured),
+            "Wq": _mean(row[1] for row in measured),
+            "utilization": (area_service / duration / servers) if servers else busy_time / duration,
+            "throughput": departures / duration,
+            "blocking_probability": rejected / arrivals if arrivals else None,
+            "arrivals": arrivals,
+            "departures": departures,
+            "rejected": rejected,
+            "customers_measured": len(measured),
+            "warmup": warmup,
+            "end_time": end_time,
+        }
 
     def get_metrics(self, type="Basic"):   # Basic or Full
         """Return (customers table, times table) as new lists.
@@ -345,6 +430,16 @@ class queue(qn_abstract_object):
 
         else:
             pass
+
+    def summary(self, warmup=0.0, end_time=None):
+        """Steady-state performance measures of this node, over [warmup, end_time].
+
+        Returns a dict: L, Lq, W, Wq, utilization, throughput,
+        blocking_probability, arrivals, departures, rejected, customers_measured,
+        warmup, end_time. Needs stat_indicator=True. queue_system.summary() calls
+        this for every node with the right end_time.
+        """
+        return self.metrics_2.summary(warmup, end_time, servers=self.server_capacity)
 
     def get_metrics(self, type="Full" ):
         """Ruturs back the metrics 

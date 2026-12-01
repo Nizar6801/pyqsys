@@ -335,6 +335,17 @@ class ps_queue(qn_abstract_object):
         else:
             pass
 
+    def summary(self, warmup=0.0, end_time=None):
+        """Steady-state performance measures of this node, over [warmup, end_time].
+
+        Returns a dict: L, Lq, W, Wq, utilization, throughput,
+        blocking_probability, arrivals, departures, rejected, customers_measured,
+        warmup, end_time. Needs stat_indicator=True. queue_system.summary() calls
+        this for every node with the right end_time.
+        """
+        # processor sharing: utilisation = fraction of time the queue is busy
+        return self.metrics_2.summary(warmup, end_time, servers=None)
+
     def get_metrics(self, type="Full" ): 
         """Ruturs back the metrics 
 

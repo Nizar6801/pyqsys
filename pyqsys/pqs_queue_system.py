@@ -14,6 +14,15 @@ import numbers
 
 from numpy import random
 
+def _check_time_limit(name, value):
+    if value is None:
+        return
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise TypeError("%s must be a number, got %s" % (name, type(value).__name__))
+    if value <= 0:
+        raise ValueError("%s must be > 0, got %r" % (name, value))
+
+
 class queue_system():
     def __init__(self, seed=None):
         """
@@ -24,6 +33,8 @@ class queue_system():
         """
         self.rng = random.default_rng(seed)
         self.scheduler = scheduler()
+        # end of the simulated period, set by run() and run_CQN()
+        self.end_time = None
         self.queue_network= queue_network(self.scheduler.schedule)
 
     def add_generator( self, node :generator , destination : qn_abstract_object):
@@ -197,97 +208,97 @@ class queue_system():
             self.scheduler.schedule("EVENT_ENTER_QUEUE", ref_queue, consummmer_obj, 0)  # to be changed
 
         # start dispatching the events
-        while self.scheduler.get_event_count() != 0 :
+        self._dispatch_until(until=execution_time)
 
-            # get the first event
-            ev = self.scheduler.get_next_event()
-            if ev.time > execution_time :
-                return
-
-            # for testing debuggibg
-            # try :
-            #     if ev.customer.UUID == 23:
-            #         pass
-            # except:
-            #     pass
-
-            if ev.type == "EVENT_GENERATE" :
-                ev.queue.event_generate(ev.time)
-                i = i+1
-            elif ev.type == "EVENT_ENTER_QUEUE":
-                ev.queue.event_enter(ev.customer, ev.time)
-            elif ev.type == "EVENT_START_PROC":
-                ev.queue.event_start(ev.customer, ev.time)
-            elif ev.type == "EVENT_QUANTUM_END":
-                ev.queue.event_quantum_t(ev.customer, ev.time)
-            elif ev.type == "EVENT_END_PROC":
-                ev.queue.event_end(ev.customer, ev.time) 
-            elif ev.type == "EVENT_REJECT_ENTER":
-                ev.queue.event_reject(ev.customer, ev.time)   
-            elif ev.type == "EVENT_DISPATCH_SUB_NT":
-                ev.queue.event_dispatch(ev.customer, ev.time, ev.additional_data)
-            else:
-                raise ValueError("Unknown event type %r for node '%s'"
-                                 % (ev.type, ev.queue.get_queue_name()))
-
-
-
-
-    def run(self, customer_number = 10):
-        """Run the simulation of the of the queue network
+    def run(self, customer_number = None, until = None):
+        """Run the simulation of the queue network.
 
         Args:
-            customer_number (int, optional): The number of customer that will be generated before the simulation stops. Defaults to 10.
+            customer_number (int, optional): stop once this many customers have
+                been generated (all generators together).
+            until (number, optional): stop at this simulated time: events after
+                it are not processed.
+            With neither, the run stops after 10 customers (the old default).
+            With both, it stops at whichever comes first.
 
-        Raises:
-            TypeError: If the customer_number is not of type int
-            ValueError: If the customer_number is not positif or egal to 0.
+        After the run, end_time holds the end of the simulated period: `until`
+        if it was given and reached, otherwise the time of the last event.
         """
+        if customer_number is None and until is None:
+            customer_number = 10
 
-        if isinstance(customer_number, bool) or not isinstance(customer_number, int):
-            raise TypeError("customer_number must be an int, got %s" % type(customer_number).__name__)
-        
-        if customer_number < 1 :
-            raise ValueError("customer_number must be >= 1, got %r" % (customer_number,))
-
-        i = 1
+        if customer_number is not None:
+            if isinstance(customer_number, bool) or not isinstance(customer_number, int):
+                raise TypeError("customer_number must be an int, got %s" % type(customer_number).__name__)
+            if customer_number < 1 :
+                raise ValueError("customer_number must be >= 1, got %r" % (customer_number,))
+        _check_time_limit("until", until)
 
         # set the first event
         for x in self.queue_network.queue_network :
             if x[0] == "GENERATOR":
                self.scheduler.schedule("EVENT_GENERATE", x[1], None, 0) 
 
-        # start dispatching the events
-        while self.scheduler.get_event_count() != 0  and i <= customer_number :
+        self._dispatch_until(until=until, customer_number=customer_number)
 
-            # get the first event
+    def _dispatch_until(self, until=None, customer_number=None):
+        """Process events in time order until the time limit, the number of
+        generated customers, or the end of the event list."""
+        generated = 0
+        last_time = self.scheduler.get_current_time()
+        reached_time_limit = False
+        while self.scheduler.get_event_count() != 0:
+            if customer_number is not None and generated >= customer_number:
+                break
+            if until is not None and self.scheduler.next_event_time() > until:
+                reached_time_limit = True
+                break
             ev = self.scheduler.get_next_event()
+            self._dispatch(ev)
+            last_time = ev.time
+            if ev.type == "EVENT_GENERATE":
+                generated += 1
+        else:
+            # no event left: with a time limit, the system just stays idle until it
+            reached_time_limit = until is not None
+        self.end_time = until if reached_time_limit else last_time
 
-            # for testing debuggibg
-            # try :
-            #     if ev.customer.UUID == 23:
-            #         pass
-            # except:
-            #     pass
+    def _dispatch(self, ev):
+        """Send one event to the node that must handle it."""
+        if ev.type == "EVENT_GENERATE" :
+            ev.queue.event_generate(ev.time)
+        elif ev.type == "EVENT_ENTER_QUEUE":
+            ev.queue.event_enter(ev.customer, ev.time)
+        elif ev.type == "EVENT_START_PROC":
+            ev.queue.event_start(ev.customer, ev.time)
+        elif ev.type == "EVENT_QUANTUM_END":
+            ev.queue.event_quantum_t(ev.customer, ev.time)
+        elif ev.type == "EVENT_END_PROC":
+            ev.queue.event_end(ev.customer, ev.time)
+        elif ev.type == "EVENT_REJECT_ENTER":
+            ev.queue.event_reject(ev.customer, ev.time)
+        elif ev.type == "EVENT_DISPATCH_SUB_NT":
+            ev.queue.event_dispatch(ev.customer, ev.time, ev.additional_data)
+        else:
+            raise ValueError("Unknown event type %r for node '%s'"
+                             % (ev.type, ev.queue.get_queue_name()))
 
-            if ev.type == "EVENT_GENERATE" :
-                ev.queue.event_generate(ev.time)
-                i = i+1
-            elif ev.type == "EVENT_ENTER_QUEUE":
-                ev.queue.event_enter(ev.customer, ev.time)
-            elif ev.type == "EVENT_START_PROC":
-                ev.queue.event_start(ev.customer, ev.time)
-            elif ev.type == "EVENT_QUANTUM_END":
-                ev.queue.event_quantum_t(ev.customer, ev.time)
-            elif ev.type == "EVENT_END_PROC":
-                ev.queue.event_end(ev.customer, ev.time) 
-            elif ev.type == "EVENT_REJECT_ENTER":
-                ev.queue.event_reject(ev.customer, ev.time)   
-            elif ev.type == "EVENT_DISPATCH_SUB_NT":
-                ev.queue.event_dispatch(ev.customer, ev.time, ev.additional_data)
-            else:
-                raise ValueError("Unknown event type %r for node '%s'"
-                                 % (ev.type, ev.queue.get_queue_name()))
+    def summary(self, warmup=0.0):
+        """Steady-state measures of every node that collects statistics
+        (stat_indicator=True), over [warmup, end of the run].
+
+        Returns {node name: dict of measures}; see queue.summary() for the
+        measures. Run the simulation first.
+        """
+        if self.end_time is None:
+            raise RuntimeError("run the simulation before asking for its summary")
+        result = {}
+        for entry in self.queue_network.queue_network:
+            node = entry[1]
+            metrics = getattr(node, "metrics_2", None)
+            if hasattr(node, "summary") and metrics is not None and metrics.collect_data:
+                result[node.get_queue_name()] = node.summary(warmup, self.end_time)
+        return result
 
     def get_queue_by_name(self, queue_name):
         return self.queue_network.get_queue_by_name(queue_name)

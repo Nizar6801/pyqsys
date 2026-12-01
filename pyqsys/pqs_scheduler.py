@@ -44,6 +44,10 @@ class scheduler():
             self.time =  ev.time
             return ev
         
+    def next_event_time(self):
+        """Time of the next event, without removing it (None if there is none)."""
+        return self.event_list[0].time if self.event_list else None
+
     def get_event_count(self):
         """returns the number of event in the scheduler
 

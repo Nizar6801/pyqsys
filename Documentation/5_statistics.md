@@ -1,0 +1,98 @@
+# Steady-state results and confidence intervals
+
+A simulation run produces *one* value for each measure, and that value is random: another seed gives another value. This chapter shows how to get results you can trust and report:
+
+1. read the measures directly with `summary()`;
+2. ignore the start of the run (warm-up);
+3. stop the run at a given time with `run(until=...)`;
+4. run several independent replications and report a confidence interval.
+
+## 1. `summary()`: the measures of a node
+
+After a run, `summary()` returns the usual performance measures of every node created with `stat_indicator=True`:
+
+```python
+qs.run(until=2000)
+s = qs.summary()                    # {node name: {measure: value}}
+print(s["QUEUE1"]["W"])
+```
+
+| Measure | Meaning |
+|---|---|
+| `L`, `Lq` | time-average number of customers in the system / waiting |
+| `W`, `Wq` | mean time in the system / waiting, per customer |
+| `utilization` | mean number of busy servers divided by the number of servers (for a `ps_queue`: fraction of time it is not empty) |
+| `throughput` | departures per unit of time |
+| `blocking_probability` | rejected arrivals / all arrivals (limited waiting room) |
+| `arrivals`, `departures`, `rejected` | counts inside the observation window |
+| `customers_measured` | number of customers used for `W` and `Wq` |
+
+A `section_edge` reports `L`, `W` (time spent inside the section) and `throughput`. You can also call `summary()` on a single node: `q1.summary(warmup=100, end_time=qs.end_time)`.
+
+## 2. Warm-up: ignore the start of the run
+
+A simulation usually starts with an empty system, which is not typical of the long-run behaviour: during the first time units the queue is shorter than usual. This *transient phase* biases the averages of short runs. For example, 10,000 customers of an M/M/1 queue with ρ = 0.5 give L = 0.938 instead of 1.
+
+`summary(warmup=t)` ignores everything before time `t`:
+
+```python
+s = qs.summary(warmup=100)
+```
+
+- Time averages (`L`, `Lq`, `utilization`) use only the time between `warmup` and the end of the run.
+- `W` and `Wq` use only the customers who arrived after `warmup`.
+- `throughput`, `arrivals`, `rejected` count only the events after `warmup`.
+
+The warm-up is applied to the recorded data, so you can compare several warm-ups after a single run. A common way to choose it: plot the running average (for example the `numbers` table of `get_metrics("Full")`), and take a time after which the curve no longer drifts.
+
+## 3. `run(until=...)`: stop at a given time
+
+```python
+qs.run(until=2000)                         # simulate 2000 time units
+qs.run(customer_number=50_000)             # as before: stop after 50,000 arrivals
+qs.run(customer_number=50_000, until=2000) # whichever comes first
+```
+
+After the run, `qs.end_time` is the end of the simulated period, and `summary()` uses it as the end of the observation window. A fixed duration is the natural choice for replications: every replication then covers the same period.
+
+## 4. Replications and confidence intervals
+
+`replicate()` runs a model several times with independent random streams and returns, for every measure, the mean with a Student-t confidence interval.
+
+The model is a function that receives a `seeds` object and builds a fresh `queue_system`. Every random element (generator, queue, flow splitter, and the `queue_system` itself for closed networks) takes its seed from `seeds.next()`:
+
+```python
+from pyqsys.statistics import replicate
+
+def model(seeds):
+    qs = queue_system()
+    q1 = queue("QUEUE1", service_process=distribution.M,
+               distribution_param={"scale": 1/4, "seed": seeds.next()},
+               stat_indicator=True)
+    source = generator("GEN1", distribution.M,
+                       distribution_param={"scale": 1/2, "seed": seeds.next()})
+    qs.add_queue(q1)
+    qs.add_generator(source, q1)
+    return qs
+
+results = replicate(model, replications=30, seed=1, warmup=100, until=2000)
+w = results["QUEUE1"]["W"]
+print("W = %.4f ± %.4f (95 %%)" % (w.mean, w.half_width))   # W = 0.4989 ± 0.0082 (95 %)
+```
+
+Each value is an `Estimate` with `mean`, `half_width`, `low`, `high`, `confidence`, `n` and the individual `values`.
+
+- **`seed`** is the master seed: the same master seed gives exactly the same results. `seeds.next()` hands out seeds that never overlap between replications. Avoid `seed`, `seed + 1`, ... for that: neighbouring replications would share streams.
+- **`confidence`** can be 0.90, 0.95 (default) or 0.99.
+- **How many replications?** The half-width shrinks like 1/√n: four times more replications halve the interval. 20 to 30 is a common starting point.
+- A measure that cannot be computed in some replication (e.g. `W` when nobody left) is left out of the results.
+
+The script [`examples/12_confidence_intervals.py`](../examples/12_confidence_intervals.py) puts all of this together and compares the intervals with the M/M/1 formulas:
+
+```
+measure      simulation           theory
+L            1.0009 ± 0.0203      1.0000
+W            0.4989 ± 0.0082      0.5000
+utilization  0.5004 ± 0.0041      0.5000
+throughput   2.0045 ± 0.0147      2.0000
+```
