@@ -82,7 +82,7 @@ mu_rate = 4
 service_param = {"scale": 1/mu_rate, "seed": 23456}
 q1 = queue("QUEUE1",
             server_capacity = 1,
-            waiting_room_capacity=  0,
+            waiting_room_capacity = None,
             service_process = distribution.M,
             distribution_param = service_param,
             service_dicipline= discipline.FIFO,
@@ -92,7 +92,12 @@ q1 = queue("QUEUE1",
 In the instructions provided, most of the parameters from Kendall’s notation are explicitly defined. However, the parameter “N” (representing the population size) is not explicitly considered and is assumed to be infinite ($\infty$). 
 
 > Note:
-> If we set the *waiting_room_capacity* to 0 , it means that the capacity is $\infty$
+> *waiting_room_capacity* is the number of customers that can wait while every server is busy:
+> * *None* (the default): unlimited, the capacity is $\infty$
+> * *0*: no waiting room. A customer who finds every server busy is rejected (loss system, M/M/c/c)
+> * *n*: at most *n* customers wait. The next ones are rejected
+>
+> Before this version, *0* meant unlimited. Models that wrote *0* for an unlimited waiting room must now use *None*, or leave the parameter out.
 
 When the *stat_indicator* is set to True, the simulation collects metrics during its execution. You can retrieve these metrics by calling the *get_metrics()* method. This feature allows you to analyze and evaluate the system’s performance based on the collected data.
 
@@ -180,7 +185,7 @@ mu_rate = 8
 service_param = {"scale": 1/mu_rate, "shape": 2, "seed": 23456}
 q1 = queue("QUEUE1",
             server_capacity = 1,
-            waiting_room_capacity=  0,
+            waiting_room_capacity = None,
             service_process = distribution.Ek,
             distribution_param = service_param,
             service_dicipline= discipline.FIFO,
@@ -219,7 +224,7 @@ mu_rate = 4
 service_param = {"scale": 1/mu_rate, "seed": 23456}
 q1 = queue("QUEUE1",
             server_capacity = 2,
-            waiting_room_capacity=  0,
+            waiting_room_capacity = None,
             service_process = distribution.M,
             distribution_param = service_param,
             service_dicipline= discipline.FIFO,
@@ -236,6 +241,7 @@ In this example, we will restrict the capacity of the waiting room and observe h
 
 > Note:  
 > M/M/1/m queues limit the total number of customers in the system (including those being served) to m. In **PYQSYS**, this translates to restricting the waiting room's capacity. Therefore, to match the M/M/1/m behavior, set the *waiting_room_capacity* parameter to *m* - the number of servers (*server_capacity*).
+> With *waiting_room_capacity* = 0, the queue has no waiting room at all: this is the M/M/c/c loss system (Erlang B).
 
 
 

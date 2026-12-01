@@ -31,6 +31,14 @@ def mmc(lam, mu, c):
     return {"L": Lq + a, "Lq": Lq, "W": Wq + 1 / mu, "Wq": Wq, "P_wait": p_wait}
 
 
+def erlang_b(lam, mu, c):
+    """M/M/c/c loss system (no waiting room): blocking probability (Erlang B)."""
+    a = lam / mu
+    terms = [a**k / factorial(k) for k in range(c + 1)]
+    p_block = terms[c] / sum(terms)
+    return {"P_block": p_block, "L": a * (1 - p_block), "W": 1 / mu}
+
+
 def mm1k(lam, mu, K):
     """M/M/1/K: K = maximum number in the system (1 in service + K-1 waiting)."""
     rho = lam / mu
