@@ -94,6 +94,10 @@ The plots need matplotlib (`pip install matplotlib`, or the `[plot]` extra).
 
 ## Documentation
 
+**Notebooks for learning** (with exercises): [a first queue](https://github.com/Nizar6801/pyqsys/blob/main/notebooks/01_first_queue.ipynb), [one queue or several?](https://github.com/Nizar6801/pyqsys/blob/main/notebooks/02_servers_and_pooling.ipynb), [how long to simulate](https://github.com/Nizar6801/pyqsys/blob/main/notebooks/03_how_long_to_simulate.ipynb), [a call centre](https://github.com/Nizar6801/pyqsys/blob/main/notebooks/04_call_centre.ipynb). See [`notebooks/`](https://github.com/Nizar6801/pyqsys/tree/main/notebooks).
+
+The chapters below also form a website (`pip install -e ".[docs]"`, then `mkdocs serve`).
+
 - [Introduction](https://github.com/Nizar6801/pyqsys/blob/main/Documentation/1_Introduction.md)
 - [System overview](https://github.com/Nizar6801/pyqsys/blob/main/Documentation/2_System_Overview.md)
 - [Simulation step by step](https://github.com/Nizar6801/pyqsys/blob/main/Documentation/3_simulation%20step%20by%20step.md)

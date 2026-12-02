@@ -421,6 +421,6 @@ for name in ("station1/QUEUE1", "station2/QUEUE1", "station3/QUEUE1"):
 > Notes:
 > * To measure a whole station rather than each node, put its nodes inside a `SectionEdge`.
 > * A station can hold queues, processor-sharing queues, flow splitters and sections.
-> * In a `.pqs` file, a station type is declared with `<Station@@SubNetwork>` ([chapter 6](6_pqs_format.md#33-sub-network-classes-namesubnetwork)).
+> * In a `.pqs` file, a station type is declared with `<Station@@SubNetwork>` ([chapter 6](6_pqs_format.md#sub-network-classes)).
 
 ![](./Images/sub_network.png)

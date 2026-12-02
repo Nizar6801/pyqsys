@@ -22,6 +22,9 @@ All notable changes to PyQSys. The format follows [Keep a Changelog](https://kee
 - Documentation chapter 10. The tests check round robin against the E2/M/1 queue, and a blocking tandem against its exact Markov chain.
 - Documentation chapter 9. The tests check balking (M/M/1 with join probability 1/(n+1)) and reneging (M/M/1+M) against exact birth–death results.
 
+- **Teaching notebooks** (`notebooks/`): a first queue, one queue or several, how long to simulate, a call-centre case study. Saved with their outputs, run by CI.
+- **Documentation website** (MkDocs, `mkdocs.yml`), built from `Documentation/` by CI, and published on GitHub Pages once the repository is public.
+
 ### Fixed
 
 - Customers arriving at the same time (a batch, or simultaneous arrivals) could all start at once on a single free server: a customer whose service is about to start now holds its server.

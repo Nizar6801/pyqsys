@@ -1,0 +1,60 @@
+site_name: pyqsys
+site_description: Discrete-event simulation of queueing networks, checked against queueing theory
+repo_url: https://github.com/Nizar6801/pyqsys
+repo_name: Nizar6801/pyqsys
+edit_uri: edit/main/Documentation/
+
+# the chapters stay where they are, readable on GitHub too
+docs_dir: Documentation
+exclude_docs: |
+  archive/
+  todo.md
+  Images/*.drawio
+
+theme:
+  name: material
+  features:
+    - navigation.footer
+    - content.code.copy
+    - search.highlight
+  palette:
+    - scheme: default
+      toggle: {icon: material/weather-night, name: Dark mode}
+    - scheme: slate
+      toggle: {icon: material/weather-sunny, name: Light mode}
+
+markdown_extensions:
+  - admonition
+  - tables
+  # anchors as GitHub makes them, so links between chapters work in both places
+  - toc:
+      permalink: true
+      slugify: !!python/object/apply:pymdownx.slugs.slugify {kwds: {case: lower}}
+  - pymdownx.highlight
+  - pymdownx.superfences
+
+hooks:
+  - docs_hooks/links.py
+
+nav:
+  - Home: index.md
+  - Getting started:
+      - Introduction: 1_Introduction.md
+      - System overview: 2_System_Overview.md
+      - Simulation step by step: 3_simulation step by step.md
+      - Advanced samples: 4_advanced samples.md
+  - Results:
+      - Statistics: 5_statistics.md
+      - Following a simulation live: 8_live_callbacks.md
+  - Modelling:
+      - Customer classes and priorities: 7_classes_and_priorities.md
+      - Impatient customers and busy hours: 9_impatience_and_arrival_rates.md
+      - Routing policies and blocking: 10_routing_and_blocking.md
+      - Breakdowns, vacations, batches: 11_breakdowns_vacations_batches.md
+  - The .pqs format: 6_pqs_format.md
+  - Notebooks: notebooks.md
+
+validation:
+  links:
+    not_found: warn
+    anchors: warn
