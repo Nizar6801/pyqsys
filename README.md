@@ -24,11 +24,11 @@ Requires Python 3.10 or later.
 From GitHub (a given release, or the latest version):
 
 ```bash
-pip install "git+https://github.com/Nizar6801/pyqsys.git@v0.1.0"
+pip install "git+https://github.com/Nizar6801/pyqsys.git@v0.2.0"
 pip install "git+https://github.com/Nizar6801/pyqsys.git"
 ```
 
-Each [release](https://github.com/Nizar6801/pyqsys/releases) also has the package files attached: `pip install pyqns-0.1.0-py3-none-any.whl`.
+Each [release](https://github.com/Nizar6801/pyqsys/releases) also has the package files attached: `pip install pyqns-0.2.0-py3-none-any.whl`.
 
 The package is named **`pyqns`** (Queue Network System), and imported as **`import pyqsys`**. It will be published on PyPI under that name (`pip install pyqns`); the name `pyqsys` is used there by an unrelated project.
 

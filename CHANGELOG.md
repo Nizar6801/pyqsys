@@ -4,6 +4,10 @@ All notable changes to PyQSys. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-02
+
+New modelling features (impatient customers, time-varying arrivals, routing policies, blocking, breakdowns, vacations, batches), each checked against exact queueing theory, and teaching material. Nothing that worked in 0.1.0 changes: models and `.pqs` files run as before, with the same results.
+
 ### Added
 
 - **Balking**: `Queue(balking=...)`, a function of the number of customers present or a list of probabilities. Customers refusing to join go to the rejection destination.
@@ -86,4 +90,6 @@ The first release. It follows the code review in [`Analysis/`](Analysis/README.m
 - Generated files from the repository: compiled `.pyc` files, the CSV files in `Data/` (the examples recreate them), draw.io temporary files.
 - The course PDF and the manual test scripts at the repository root.
 
+[Unreleased]: https://github.com/Nizar6801/pyqsys/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Nizar6801/pyqsys/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Nizar6801/pyqsys/releases/tag/v0.1.0
