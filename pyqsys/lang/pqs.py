@@ -20,6 +20,7 @@ from pyqsys.node.pqs_flow_splitter import FlowSplitter
 from pyqsys.node.pqs_generator import Generator
 from pyqsys.node.pqs_nt_section_edge import SectionEdge
 from pyqsys.node.pqs_queue import Queue
+from pyqsys.node.pqs_router import Router
 from pyqsys.node.pqs_sub_queue_network import SubNetwork
 from pyqsys.node.pqs_timeshare_queue import PSQueue
 from pyqsys.pqs_discipline import Discipline
@@ -292,17 +293,18 @@ def _type_key(name):
 
 _NODE_TYPES = {"generator": Generator, "queue": Queue, "psqueue": PSQueue,
                "flowsplitter": FlowSplitter, "sectionedge": SectionEdge,
-               "subnetwork": SubNetwork}
+               "subnetwork": SubNetwork, "router": Router}
 
 # how each kind of node is added to the main network, and to a sub-network
 _ADD_TO_NETWORK = {Generator: "add_generator", Queue: "add_queue", PSQueue: "add_ps_queue",
                    FlowSplitter: "add_flow_splitter", SectionEdge: "add_section_edge",
-                   SubNetwork: "add_sub_network"}
+                   SubNetwork: "add_sub_network", Router: "add_router"}
 _ADD_TO_SUBNETWORK = {Generator: "add_generator", Queue: "add_queue", PSQueue: "add_queue",
-                      FlowSplitter: "add_flow_splitter", SectionEdge: "add_section_edge"}
+                      FlowSplitter: "add_flow_splitter", SectionEdge: "add_section_edge",
+                      Router: "add_router"}
 
 # nodes whose destination is a list (section 3.2)
-_LIST_DESTINATIONS = (FlowSplitter, SectionEdge)
+_LIST_DESTINATIONS = (FlowSplitter, SectionEdge, Router)
 
 # parameters that take a distribution or a discipline name
 _ENUM_PARAMETERS = {"generation_process": Distribution, "service_process": Distribution,
@@ -360,7 +362,7 @@ class _Builder:
         key = _type_key(rule.type)
         cls = _NODE_TYPES.get(key) or self.classes.get(key)
         if cls is None:
-            known = ["Generator", "Queue", "PSQueue", "FlowSplitter", "SectionEdge", "SubNetwork"]
+            known = ["Generator", "Queue", "PSQueue", "FlowSplitter", "SectionEdge", "Router", "SubNetwork"]
             known += [c.__name__ for c in self.classes.values()]
             self.error("unknown node type '%s' (known: %s)" % (rule.type, ", ".join(known)), rule.line)
         return cls
@@ -410,7 +412,7 @@ class _Builder:
         for key, prop in entry.properties.items():
             if key not in _LINK_KEYS:
                 self.error("unknown key '%s' (use: %s)" % (key, ", ".join(_LINK_KEYS)), prop.line)
-            if key == "rejection_destination" and issubclass(node_cls, (Generator, FlowSplitter, SectionEdge)):
+            if key == "rejection_destination" and issubclass(node_cls, (Generator, FlowSplitter, SectionEdge, Router)):
                 self.error("a %s has no rejection_destination" % node_cls.__name__, prop.line)
             value = prop.value
             if isinstance(value, (tuple, list)):

@@ -40,7 +40,8 @@ They are the building blocks of a network. They all derive from the class `Node`
   > *Exception*: processor sharing has its own queue type, `PSQueue`.
 
 * **PSQueue**: a processor-sharing (time-sharing) queue. The customers in service share the server, in small time slices (quanta).
-* **FlowSplitter**: sends each incoming customer to one of several nodes, chosen at random with the given probabilities (they must add up to 1).
+* **FlowSplitter**: sends each incoming customer to one of several nodes, chosen at random with the given probabilities (they must add up to 1), possibly different for each customer class.
+* **Router**: sends each incoming customer to one of several queues, chosen from the state of the network: the shortest queue, or each in turn ([chapter 10](10_routing_and_blocking.md)).
 * **SectionEdge**: measures one part ("section") of the network, between a start and an end: the number of customers inside it and the time they spend in it.
 * **SubNetwork**: a network of nodes used as one node (a "station") of a larger network.
 
@@ -177,6 +178,7 @@ An event has five fields:
 | PSQueue | | X | X | X | | X | X |
 | SectionEdge | | X | | | | | |
 | FlowSplitter | | X | | | | | |
+| Router | | X | | | | | |
 | SubNetwork | | X | | | X | | |
 
   - **customer**: the customer concerned (none for EVENT_GENERATE).
@@ -187,4 +189,4 @@ The figure below shows how an event is wrapped when it goes through a sub-networ
 
 ![PyQSys event in a sub-network](./Images/PYQSYS%20event%20SubNet.png)
 
-Besides the scheduled events, each customer keeps a log of what happened to it (`customer.events`), with entries such as `EVENT_ENTER_QUEUE`, `EVENT_START_PROC`, `EVENT_END_PROC`, `EVENT_REJECT`, `EVENT_PREEMPT` (interrupted by a higher priority), `EVENT_BALK` (refused to join), `EVENT_RENEGE` (gave up waiting), `EVENT_ROUTE` (through a flow splitter), `EVENT_ENTER_SUB_NT` and `EVENT_EXIT_SUB_NT`.
+Besides the scheduled events, each customer keeps a log of what happened to it (`customer.events`), with entries such as `EVENT_ENTER_QUEUE`, `EVENT_START_PROC`, `EVENT_END_PROC`, `EVENT_REJECT`, `EVENT_PREEMPT` (interrupted by a higher priority), `EVENT_BALK` (refused to join), `EVENT_RENEGE` (gave up waiting), `EVENT_ROUTE` (through a flow splitter or a router), `EVENT_BLOCKED` (finished, but the next queue is full), `EVENT_ENTER_SUB_NT` and `EVENT_EXIT_SUB_NT`.

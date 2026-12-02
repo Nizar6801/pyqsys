@@ -82,9 +82,10 @@ All other keys are passed to the node's constructor as keyword arguments:
 | Type | Parameters (see the Python API for their meaning) |
 |---|---|
 | `Generator` | `generation_process`, `distribution_param`, `customer_class`, `priority`, `rate_schedule`, `schedule_period` |
-| `Queue` | `server_capacity`, `waiting_room_capacity`, `service_discipline` (or `service_dicipline`), `service_process`, `distribution_param`, `stat_indicator`, `balking` (a list), `patience_process`, `patience_param` |
+| `Queue` | `server_capacity`, `waiting_room_capacity`, `service_discipline` (or `service_dicipline`), `service_process`, `distribution_param`, `stat_indicator`, `balking` (a list), `patience_process`, `patience_param`, `block_senders` |
 | `PSQueue` | the same as `Queue` (the discipline must be `"PS"`), plus `quantum` |
-| `FlowSplitter` | `probability_list`, `seed` |
+| `FlowSplitter` | `probability_list`, `seed`, `class_probabilities` |
+| `Router` | `policy` (`"shortest_queue"` or `"round_robin"`), `seed` |
 | `SectionEdge` | `stat_indicator` |
 | a sub-network class | none besides `id` and `name` |
 
@@ -117,6 +118,7 @@ A destination is written as the `id` of a node, or `None` (the customer leaves t
 
 - `Generator`, `Queue`, `PSQueue`, sub-network: one destination (`destination: 2`).
 - `FlowSplitter`: one destination per probability, in the same order (`destination: "q1", "q2", "q3"`). A single destination is allowed. The probabilities must be numbers ≥ 0 that add up to 1, and there must be exactly as many destinations as probabilities; otherwise loading the model fails with the line concerned.
+- `Router`: the nodes it chooses from (`destination: 1, 2, 3`). With `"shortest_queue"`, they must be queues.
 - `SectionEdge`: two destinations: the first node inside the section, then the first node after it, or `None` (`destination: 4, None`).
 
 Nodes are added in the order they are listed. A flow splitter or a section must come **after** its destinations (the network checks it). A node can be listed only once. Several links rules are allowed; they are applied in file order. Their names don't matter, but `<Network>` is the convention.
@@ -159,7 +161,7 @@ Arithmetic with `+ - * /` on numbers is allowed: `1/2`, `4/8`. Nothing else is e
 Any problem raises `pyqsys.ParserException`, a subclass of `ValueError`, with the line number and the line. For example:
 
 ```
-line 14: unknown node type 'Queu' (known: Generator, Queue, PSQueue, FlowSplitter, SectionEdge, SubNetwork, Station)
+line 14: unknown node type 'Queu' (known: Generator, Queue, PSQueue, FlowSplitter, SectionEdge, Router, SubNetwork, Station)
     <My_queue@Queu>:
 ```
 

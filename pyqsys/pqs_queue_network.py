@@ -1,6 +1,7 @@
 from pyqsys.node.pqs_generator import generator
 from pyqsys.node.pqs_queue import queue
 from pyqsys.node.pqs_flow_splitter import flow_splitter
+from pyqsys.node.pqs_router import Router
 from pyqsys.node.pqs_nt_section_edge import section_edge
 from pyqsys.node.pqs_queue_network_abstract_object import qn_abstract_object
 from pyqsys.node.pqs_timeshare_queue import ps_queue
@@ -28,6 +29,18 @@ class QueueNetwork():
         """Add a (type, node, destinations, rejection destination) entry."""
         self.queue_network.append(entry)
         self._routes.setdefault(entry[1], entry)
+        entry[1]._parent_network = self       # the network that routes this node
+
+    def blocking_destination(self, node):
+        """The queue that `node` would send its next customer to, if that queue
+        blocks its senders (block_senders=True) and is full; otherwise None."""
+        route = self._routes.get(node)
+        if route is None or not route[2]:
+            return None
+        destination = route[2][0]
+        if getattr(destination, "block_senders", False) and destination.is_full():
+            return destination
+        return None
 
     def get_queue_by_name(self, queue_name):
 
@@ -213,10 +226,30 @@ class QueueNetwork():
                 raise ValueError("destination '%s' must be added to the network before the node that sends customers to it" % x.get_queue_name())
             
         node.set_environment ( self.schedule, self.send_to_next)
-        if len(destination) != len(node.probability_list):
+        if len(destination) != node.destination_count:
             raise ValueError("flow_splitter '%s' has %d probabilities but %d destinations"
-                             % (node.get_queue_name(), len(node.probability_list), len(destination)))
+                             % (node.get_queue_name(), node.destination_count, len(destination)))
         self._register(("SPLITTER",node, destination, None))
+
+    def add_router(self, node, destination):
+        """Add a Router, with the list of nodes it chooses from (already added).
+        With the "shortest_queue" policy, they must be queues (Queue or PSQueue)."""
+        if not isinstance(node, Router):
+            raise TypeError("expected a Router node, got %s" % type(node).__name__)
+        if not isinstance(destination, list) or not destination:
+            raise ValueError("a router needs a non-empty list of destinations")
+        for x in destination:
+            if not isinstance(x, qn_abstract_object):
+                raise TypeError("every destination must be a node, got %s" % type(x).__name__)
+            if x not in self._routes:
+                raise ValueError("destination '%s' must be added to the network before the node "
+                                 "that sends customers to it" % x.get_queue_name())
+            if node.policy == "shortest_queue" and not hasattr(x, "list_waiting_customers"):
+                raise TypeError("router '%s': with the shortest_queue policy every destination "
+                                "must be a queue, got %s" % (node.get_queue_name(), type(x).__name__))
+        node.set_environment(self.schedule, self.send_to_next)
+        node.destinations = list(destination)
+        self._register(("ROUTER", node, destination, None))
 
     def add_section_edge(self, node: section_edge, destination:list):
         """Add a new node of type 'section_edge' to the queue Network. 

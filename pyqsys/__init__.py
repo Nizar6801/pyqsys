@@ -23,6 +23,7 @@ from pyqsys.node.pqs_generator import Generator, generator
 from pyqsys.node.pqs_queue import Queue, queue
 from pyqsys.node.pqs_timeshare_queue import PSQueue, ps_queue
 from pyqsys.node.pqs_flow_splitter import FlowSplitter, flow_splitter
+from pyqsys.node.pqs_router import Router
 from pyqsys.node.pqs_nt_section_edge import SectionEdge, section_edge
 from pyqsys.node.pqs_sub_queue_network import SubNetwork, sub_network
 from pyqsys.pqs_queue_network import QueueNetwork, queue_network
@@ -32,7 +33,7 @@ from pyqsys.statistics import Estimate, Seeds, batch_means, confidence_interval,
 
 __all__ = [
     # simulation
-    "QueueSystem", "Queue", "PSQueue", "Generator", "FlowSplitter", "SectionEdge",
+    "QueueSystem", "Queue", "PSQueue", "Generator", "FlowSplitter", "Router", "SectionEdge",
     "SubNetwork", "Distribution", "Discipline", "SimulationEvent",
     # building blocks
     "Node", "Customer", "Scheduler", "QueueNetwork", "RandomGenerator",

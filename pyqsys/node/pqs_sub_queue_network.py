@@ -51,6 +51,9 @@ class SubNetwork(qn_abstract_object):
     def add_flow_splitter(self, queue, destination_list):
         self._network.add_flow_splitter(queue, destination_list)
 
+    def add_router(self, queue, destination_list):
+        self._network.add_router(queue, destination_list)
+
     def add_section_edge(self, queue, destination_list):
         self._network.add_section_edge(queue, destination_list)
 

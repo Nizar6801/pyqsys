@@ -292,7 +292,8 @@ class Queue(qn_abstract_object):
                  service_discipline=None,
                  balking=None,
                  patience_process=None,
-                 patience_param=None):
+                 patience_param=None,
+                 block_senders=False):
         """
         service_discipline is the correctly spelled name of service_dicipline;
         either can be used (if both are given, service_discipline wins).
@@ -305,6 +306,13 @@ class Queue(qn_abstract_object):
         patience_process, patience_param: reneging. A customer who has waited
             this long without starting service leaves, e.g.
             patience_process=Distribution.M, patience_param={"scale": 2, "seed": 5}.
+
+        block_senders: blocking after service. When this queue is full (every
+            server busy and the waiting room full), a Queue that sends it a
+            customer keeps that customer in its server ("blocked") until a place
+            frees here, instead of the customer being rejected. Needs a finite
+            waiting room. Customers from other nodes (a generator, a splitter)
+            are still rejected when it is full.
         """
         super(queue, self).__init__(name)
         if service_discipline is not None:
@@ -338,6 +346,14 @@ class Queue(qn_abstract_object):
         # service seed, so seeded runs are reproducible (R1) and the service
         # times stay the same whatever the discipline.
         self.selection_rng = derived_rng(self.rnd_generator.seed, stream=1)
+
+        # blocking after service: senders wait for a place (see is_full)
+        if block_senders and self.waiting_room_capacity is None:
+            raise ValueError("queue '%s': block_senders needs a finite waiting_room_capacity"
+                             % name)
+        self.block_senders = bool(block_senders)
+        self._blocked_senders = []        # (sending queue, customer), first blocked first
+        self._reserved = 0                # places promised to released customers
 
         # impatient customers
         self.balking = _check_balking(balking)
@@ -404,6 +420,11 @@ class Queue(qn_abstract_object):
         # log the customer event 
         the_customer.add_event(self, "EVENT_ENTER_QUEUE", time)
 
+        # a customer released from a blocked sender takes the place reserved for it
+        if getattr(the_customer, "_reserved_at", None) is self:
+            self._reserved -= 1
+            the_customer._reserved_at = None
+
         # Balking: the customer may refuse to join, depending on how many are here
         if self.balking is not None:
             present = len(self.list_waiting_customers) + len(self.list_customers_benning_served)
@@ -467,13 +488,16 @@ class Queue(qn_abstract_object):
         self.metrics_2.customer_abandon(len(self.list_waiting_customers),
                                         len(self.list_customers_benning_served), time)
         self.send_to_next(time, self, the_customer, rejection_indicator=True)
+        self._release_blocked(time)
    
     def _preempt_for(self, newcomer, time):
         """PRIO_PREEMPTIVE: interrupt the lowest-priority customer in service, if
         its priority is lower than the newcomer's. The interrupted customer goes
         back to the waiting room and later resumes with the work it has left.
         Returns True if a server was freed."""
-        lower = [c for c in self.list_customers_benning_served if c.priority > newcomer.priority]
+        # a blocked customer has finished its service: it cannot be interrupted
+        lower = [c for c in self.list_customers_benning_served
+                 if c.priority > newcomer.priority and not getattr(c, "_blocked", False)]
         if not lower:
             return False
         # the lowest priority; among those, the one that started last
@@ -539,6 +563,23 @@ class Queue(qn_abstract_object):
                 the_customer not in self.list_customers_benning_served:
             return
 
+        # blocking after service: the next queue is full, so the customer stays
+        # in its server until a place frees there
+        network = getattr(self, "_parent_network", None)
+        destination = network.blocking_destination(self) if network is not None else None
+        if destination is not None:
+            the_customer.add_event(self, "EVENT_BLOCKED", time)
+            the_customer._end_time = None
+            the_customer._blocked = True
+            destination._blocked_senders.append((self, the_customer))
+            return
+
+        self._finish(the_customer, time)
+
+    def _finish(self, the_customer, time):
+        """The customer leaves the server: start the next one, update the
+        metrics, send the customer on, and release the senders blocked here."""
+        the_customer._blocked = False
         # log the customer event
         the_customer.add_event(self, "EVENT_END_PROC", time)
 
@@ -564,6 +605,26 @@ class Queue(qn_abstract_object):
 
         # move the customer that finished the processing to the next queue
         self.send_to_next ( time, self, the_customer)
+
+        # a place may have freed here: release the senders blocked by this queue
+        self._release_blocked(time)
+
+    def is_full(self):
+        """Every place taken: servers, waiting room, and places promised to
+        customers released from blocked senders."""
+        if self.waiting_room_capacity is None:
+            return False
+        present = (len(self.list_customers_benning_served) + len(self.list_waiting_customers)
+                   + self._reserved)
+        return present >= self.server_capacity + self.waiting_room_capacity
+
+    def _release_blocked(self, time):
+        """While there is room, let the first blocked sender send its customer."""
+        while self._blocked_senders and not self.is_full():
+            sender, blocked = self._blocked_senders.pop(0)
+            self._reserved += 1
+            blocked._reserved_at = self
+            sender._finish(blocked, time)
 
     def event_reject(self, the_customer, time):
         """Trigeres the 'REJECT' event which ocurs when the raiting room is full.
