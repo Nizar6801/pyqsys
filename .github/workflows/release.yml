@@ -1,0 +1,57 @@
+name: Release
+
+# Publishing a version:
+#   1. set __version__ in pyqsys/__init__.py and add its section to CHANGELOG.md
+#   2. on main:  git tag v0.1.0 && git push origin v0.1.0
+# This workflow then tests the package, builds it, and creates the GitHub
+# release with the changelog section as notes and the built files attached.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write          # to create the release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check that the tag matches the package version
+        run: |
+          version=$(python -c "import ast, sys; t = ast.parse(open('pyqsys/__init__.py').read()); print(next(n.value.value for n in t.body if isinstance(n, ast.Assign) and n.targets[0].id == '__version__'))")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match __version__ = $version"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Run the test suite
+        run: |
+          python -m pip install -e ".[dev]"
+          python -m pytest -p no:cacheprovider
+
+      - name: Build the sdist and the wheel
+        run: python -m build
+
+      - name: Release notes from CHANGELOG.md
+        run: |
+          # the section "## [VERSION]", up to the next "## [" or the link list
+          awk -v v="## [$VERSION]" '
+            index($0, v) == 1 { found = 1; next }
+            found && (/^## \[/ || /^\[[^]]*\]: /) { exit }
+            found { print }
+          ' CHANGELOG.md > notes.md
+          if [ ! -s notes.md ]; then
+            echo "::error::CHANGELOG.md has no section for [$VERSION]"
+            exit 1
+          fi
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "PyQSys $VERSION" --notes-file notes.md --verify-tag

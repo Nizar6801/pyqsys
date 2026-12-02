@@ -2,7 +2,7 @@
 
 A `.pqs` file describes a queueing network as text: the nodes, their parameters, and the links between them. It is the declarative alternative to building the network in Python.
 
-```python
+```python no-run
 from pyqsys import QueueSystem
 
 qs = QueueSystem()

@@ -77,7 +77,7 @@ def test_declarative_model_equals_programmatic_model():
 
 
 def test_load_string_builds_a_model():
-    text = (PQS_DIR / "Sample_MM1_Queue.pqs").read_text()
+    text = (PQS_DIR / "Sample_MM1_Queue.pqs").read_text(encoding="utf-8")
     qs = queue_system()
     qs.load_string(text)
     assert qs.get_queue_by_name("queue1") is not None

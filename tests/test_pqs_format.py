@@ -9,7 +9,7 @@ from pyqsys import Discipline, FlowSplitter, ParserException, PSQueue, QueueSyst
 
 ROOT = Path(__file__).resolve().parent.parent
 PQS_DIR = ROOT / "Test_pqs_files"
-REFERENCE = json.loads((Path(__file__).parent / "data" / "pqs_structures.json").read_text())
+REFERENCE = json.loads((Path(__file__).parent / "data" / "pqs_structures.json").read_text(encoding="utf-8"))
 
 
 def load(text):
