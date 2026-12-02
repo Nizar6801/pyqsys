@@ -11,8 +11,13 @@ from pyqsys.lang import pqs
 from pyqsys.pqs_queue_network import queue_network
 
 import numbers
+from collections import namedtuple
 
 from numpy import random
+
+SimulationEvent = namedtuple("SimulationEvent", ("time", "type", "node", "customer"))
+SimulationEvent.__doc__ = "An event reported to the callbacks of QueueSystem.add_listener()."
+
 
 def _check_time_limit(name, value):
     if value is None:
@@ -35,6 +40,9 @@ class QueueSystem():
         self.scheduler = scheduler()
         # end of the simulated period, set by run() and run_CQN()
         self.end_time = None
+        # live callbacks: (callback, set of event types or None for all)
+        self._listeners = []
+        self._stop_requested = False
         self.queue_network= queue_network(self.scheduler.schedule)
 
     def add_generator( self, node :generator , destination : qn_abstract_object):
@@ -178,7 +186,16 @@ class QueueSystem():
             content_string = fhand.read()
         self.load_string(content_string)
 
-    def run_CQN(self, initial_customer_number: int, execution_time : float):
+    def run_CQN(self, initial_customer_number: int, execution_time : float, start_nodes=None):
+        """Run a closed network: a fixed population circulates, nobody arrives or leaves.
+
+        Args:
+            initial_customer_number: the population.
+            execution_time: the simulated time to run.
+            start_nodes: the nodes where the customers are placed at time 0, each
+                customer on one of them chosen at random (seeded by
+                QueueSystem(seed=...)). Default: every queue and sub-network.
+        """
 
         if isinstance(initial_customer_number, bool) or not isinstance(initial_customer_number, int):
             raise TypeError("initial_customer_number must be an int, got %s" % type(initial_customer_number).__name__)
@@ -193,12 +210,19 @@ class QueueSystem():
             raise ValueError("execution_time must be > 0, got %r" % (execution_time,))
         
         # set the first event
-        queue_list=[]
-        for x in self.queue_network.queue_network :
-            if x[0] == "QUEUE":
-                queue_list.append(x[1])
-            elif x[0] == "SUBNET":
-                pass
+        # where the customers can start: queues and sub-networks (stations)
+        if start_nodes is None:
+            queue_list = [x[1] for x in self.queue_network.queue_network
+                          if x[0] in ("QUEUE", "SUBNET")]
+        else:
+            queue_list = list(start_nodes)
+            for node in queue_list:
+                if node not in self.queue_network._routes:
+                    raise ValueError("start node '%s' is not part of the network"
+                                     % getattr(node, "queue_name", node))
+        if not queue_list:
+            raise ValueError("a closed network needs at least one queue or sub-network "
+                             "to place its customers on")
 
         for i in range ( 0, initial_customer_number) :
             # create a customer
@@ -251,6 +275,7 @@ class QueueSystem():
         generated = 0
         last_time = self.scheduler.get_current_time()
         reached_time_limit = False
+        self._stop_requested = False
         while self.scheduler.get_event_count() != 0:
             if customer_number is not None and generated >= customer_number:
                 break
@@ -258,14 +283,59 @@ class QueueSystem():
                 reached_time_limit = True
                 break
             ev = self.scheduler.get_next_event()
+            notification = self._notification(ev) if self._listeners else None
             self._dispatch(ev)
             last_time = ev.time
             if ev.type == "EVENT_GENERATE":
                 generated += 1
+            if notification is not None:
+                self._notify(notification)
+                if self._stop_requested:
+                    break
         else:
             # no event left: with a time limit, the system just stays idle until it
             reached_time_limit = until is not None
         self.end_time = until if reached_time_limit else last_time
+
+    # --- live callbacks ---------------------------------------------------------
+
+    def add_listener(self, callback, event_types=None):
+        """Call callback(event) after each event of the simulation.
+
+        event is a SimulationEvent with: time, type (e.g. "EVENT_ENTER_QUEUE",
+        "EVENT_START_PROC", "EVENT_END_PROC", "EVENT_REJECT_ENTER",
+        "EVENT_GENERATE", "EVENT_QUANTUM_END"), node and customer (None for
+        EVENT_GENERATE). Events inside a sub-network are reported with the inner
+        node. event_types: an iterable of types to receive (default: all).
+        The callback may call stop() to end the run after this event.
+        Returns the callback, for remove_listener().
+        """
+        types = frozenset(event_types) if event_types is not None else None
+        self._listeners.append((callback, types))
+        return callback
+
+    def remove_listener(self, callback):
+        """Stop calling a callback added with add_listener()."""
+        self._listeners = [(c, t) for c, t in self._listeners if c is not callback]
+
+    def stop(self):
+        """End the current run after the event being processed (for callbacks)."""
+        self._stop_requested = True
+
+    def _notification(self, ev):
+        """The SimulationEvent to report for a scheduler event, or None."""
+        event_type, node = ev.type, ev.queue
+        if event_type == "EVENT_DISPATCH_SUB_NT" and ev.additional_data:
+            event_type, node = ev.additional_data["event"], ev.additional_data["queue"]
+        if event_type == "EVENT_END_PROC" and ev.customer is not None and \
+                getattr(ev.customer, "_end_time", ev.time) != ev.time:
+            return None          # the end of an interrupted service: it does not happen
+        return SimulationEvent(ev.time, event_type, node, ev.customer)
+
+    def _notify(self, event):
+        for callback, types in list(self._listeners):
+            if types is None or event.type in types:
+                callback(event)
 
     def _dispatch(self, ev):
         """Send one event to the node that must handle it."""
@@ -292,16 +362,24 @@ class QueueSystem():
         (stat_indicator=True), over [warmup, end of the run].
 
         Returns {node name: dict of measures}; see queue.summary() for the
-        measures. Run the simulation first.
+        measures. Nodes inside a sub-network are named "sub-network/node".
+        Run the simulation first.
         """
         if self.end_time is None:
             raise RuntimeError("run the simulation before asking for its summary")
         result = {}
-        for entry in self.queue_network.queue_network:
-            node = entry[1]
-            metrics = getattr(node, "metrics_2", None)
-            if hasattr(node, "summary") and metrics is not None and metrics.collect_data:
-                result[node.get_queue_name()] = node.summary(warmup, self.end_time)
+
+        def collect(entries, prefix):
+            for entry in entries:
+                node = entry[1]
+                metrics = getattr(node, "metrics_2", None)
+                if hasattr(node, "summary") and metrics is not None and metrics.collect_data:
+                    result[prefix + node.get_queue_name()] = node.summary(warmup, self.end_time)
+                if entry[0] == "SUBNET":
+                    # the nodes inside a sub-network: "station/queue"
+                    collect(node.queue_network, prefix + node.get_queue_name() + "/")
+
+        collect(self.queue_network.queue_network, "")
         return result
 
     def get_queue_by_name(self, queue_name):

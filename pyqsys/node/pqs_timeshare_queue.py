@@ -289,7 +289,8 @@ class PSQueue(qn_abstract_object):
         # self.log_event_out(customer)
 
         # update the metrics
-        self.update_metrics("OUT", time, customer_next != None, event_list = the_customer.events )
+        self.update_metrics("OUT", time, customer_next != None, event_list = the_customer.events,
+                            customer = the_customer)
 
         # move the customer that finished the processing to the next queue
         self.send_to_next ( time, self, the_customer)
@@ -311,7 +312,7 @@ class PSQueue(qn_abstract_object):
         self.update_metrics("REJECT",time)
         self.send_to_next ( time, self, the_customer, rejection_indicator = True)
 
-    def update_metrics(self, action, time, cunsummer_starting = False, event_list = ()):
+    def update_metrics(self, action, time, cunsummer_starting = False, event_list = (), customer = None):
         """Updates the metrics of the queue 
 
         Args:
@@ -328,9 +329,9 @@ class PSQueue(qn_abstract_object):
         
         elif action == "OUT":
             if cunsummer_starting == True :
-                self.metrics_2.customer_departure(len(self.list_waiting_customers), len(self.list_customers_benning_served) + 1,time,event_list, self)
+                self.metrics_2.customer_departure(len(self.list_waiting_customers), len(self.list_customers_benning_served) + 1,time,event_list, self, customer)
             else:
-                self.metrics_2.customer_departure(len(self.list_waiting_customers), len(self.list_customers_benning_served),time,event_list, self)                
+                self.metrics_2.customer_departure(len(self.list_waiting_customers), len(self.list_customers_benning_served),time,event_list, self, customer)                
 
         elif action == "REJECT":
             self.metrics_2.customer_rejection(time)

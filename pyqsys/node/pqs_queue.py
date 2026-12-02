@@ -1,4 +1,6 @@
 
+import itertools
+
 from pyqsys.pqs_distribution import derived_rng, distribution, random_generator
 from pyqsys.pqs_discipline import discipline
 from pyqsys.pqs_customer import customer
@@ -76,6 +78,8 @@ class _queue_metrics_2():
         # (time, "in" | "out" | "reject") of every event, used by summary() to count
         # arrivals and rejections inside the observation window
         self.event_log = [] if collect_data else None
+        # class of the customer of each row of the times table
+        self.departure_classes = [] if collect_data else None
 
     def _close_interval(self, time):
         """Record the interval [last event, time] with the state it had."""
@@ -94,7 +98,7 @@ class _queue_metrics_2():
         self.last_customer_number_in_waiting_room = waiting_number
         self.last_customer_number_in_service = service_number
 
-    def customer_departure(self, waiting_number, service_number, time, event_list, queue):
+    def customer_departure(self, waiting_number, service_number, time, event_list, queue, customer=None):
         if self.collect_data:
             self.event_log.append((time, "out"))
         self._close_interval(time)
@@ -104,8 +108,16 @@ class _queue_metrics_2():
         if self.collect_data:
             enter_time, start_time = _current_visit_times(event_list, queue)
             if enter_time is not None and start_time is not None:
-                self.schape_times.append([time, start_time - enter_time,
-                                          time - start_time, time - enter_time])
+                if getattr(customer, "_preempted", False):
+                    # served in several segments: service = the whole demand,
+                    # waiting = everything else
+                    service = customer.processing_time
+                    self.schape_times.append([time, (time - enter_time) - service,
+                                              service, time - enter_time])
+                else:
+                    self.schape_times.append([time, start_time - enter_time,
+                                              time - start_time, time - enter_time])
+                self.departure_classes.append(getattr(customer, "customer_class", None))
 
     def customer_rejection(self, time):
         # The state does not change, but the interval up to now must be counted
@@ -167,6 +179,24 @@ class _queue_metrics_2():
         arrivals = rejected + in_window.count("in")
 
         L = (area_queue + area_service) / duration
+
+        # per customer class: rows of the times table with their class
+        classes = {}
+        for row, cls in zip(self.schape_times[1:], self.departure_classes):
+            if cls is None:
+                continue
+            c = classes.setdefault(cls, {"measured": [], "departures": 0})
+            if warmup <= row[0] <= end_time:
+                c["departures"] += 1
+            if row[0] - row[3] >= warmup and row[0] <= end_time:
+                c["measured"].append(row)
+        by_class = {cls: {"W": _mean(row[3] for row in c["measured"]),
+                          "Wq": _mean(row[1] for row in c["measured"]),
+                          "throughput": c["departures"] / duration,
+                          "departures": c["departures"],
+                          "customers_measured": len(c["measured"])}
+                    for cls, c in sorted(classes.items(), key=lambda kv: str(kv[0]))}
+
         return {
             "L": L,
             "Lq": area_queue / duration,
@@ -179,6 +209,7 @@ class _queue_metrics_2():
             "departures": departures,
             "rejected": rejected,
             "customers_measured": len(measured),
+            "classes": by_class,
             "warmup": warmup,
             "end_time": end_time,
         }
@@ -212,7 +243,8 @@ class _queue_metrics_2():
 
 class Queue(qn_abstract_object):
     SUPPORTED_DISCIPLINES = (discipline.FIFO, discipline.FILO, discipline.SIRO,
-                             discipline.SPT, discipline.BIFS)
+                             discipline.SPT, discipline.BIFS,
+                             discipline.PRIO, discipline.PRIO_PREEMPTIVE)
 
     def __init__(self,
                  name:str,
@@ -247,6 +279,9 @@ class Queue(qn_abstract_object):
 
         self.list_waiting_customers=[]
         self.list_customers_benning_served=[]
+
+        # order of arrival, for FIFO order within a priority (PRIO disciplines)
+        self._arrival_order = itertools.count()
 
         # service processing distribution
         self.service_process = service_process
@@ -286,6 +321,12 @@ class Queue(qn_abstract_object):
             index = min(range(len(waiting)), key=lambda i: waiting[i].get_processing_time()[0])
             customer = waiting.pop(index)
 
+        elif self.service_discipline in (discipline.PRIO, discipline.PRIO_PREEMPTIVE):
+            # lowest priority number first; first arrived first within a priority
+            waiting = self.list_waiting_customers
+            index = min(range(len(waiting)), key=lambda i: (waiting[i].priority, waiting[i]._visit_order))
+            customer = waiting.pop(index)
+
         elif self.service_discipline == discipline.BIFS :
             # biggest processing time first (the first one in case of a tie)
             waiting = self.list_waiting_customers
@@ -311,6 +352,9 @@ class Queue(qn_abstract_object):
         # Admission: a customer is rejected only when every server is busy AND
         # the waiting room is full (None = unlimited, 0 = no waiting room).
         server_free = self.server_capacity > len(self.list_customers_benning_served)
+        if (not server_free and self.service_discipline == discipline.PRIO_PREEMPTIVE
+                and self._preempt_for(the_customer, time)):
+            server_free = True
         room_left = self.waiting_room_capacity is None or \
             len(self.list_waiting_customers) < self.waiting_room_capacity
         if not server_free and not room_left:
@@ -319,7 +363,9 @@ class Queue(qn_abstract_object):
 
         # Assign the processing Time to the customer
         processing_time = self.rnd_generator.get_random()
-        the_customer.set_processing_time(processing_time)        
+        the_customer.set_processing_time(processing_time)
+        the_customer._visit_order = next(self._arrival_order)
+        the_customer._preempted = False
 
         # checking the server avaibility 
         if server_free:
@@ -330,6 +376,27 @@ class Queue(qn_abstract_object):
         # update the metrics
         self._update_metrics("IN", time)
    
+    def _preempt_for(self, newcomer, time):
+        """PRIO_PREEMPTIVE: interrupt the lowest-priority customer in service, if
+        its priority is lower than the newcomer's. The interrupted customer goes
+        back to the waiting room and later resumes with the work it has left.
+        Returns True if a server was freed."""
+        lower = [c for c in self.list_customers_benning_served if c.priority > newcomer.priority]
+        if not lower:
+            return False
+        # the lowest priority; among those, the one that started last
+        victim = max(lower, key=lambda c: (c.priority, c._service_start))
+        self.list_customers_benning_served.remove(victim)
+        processing_time, consumed_time = victim.get_processing_time()
+        done = min(time - victim._service_start, processing_time - consumed_time)
+        if done > 0:
+            victim.update_consumed_time(float(done))
+        victim._end_time = None          # its pending end of service is now stale
+        victim._preempted = True
+        victim.add_event(self, "EVENT_PREEMPT", time)
+        self.list_waiting_customers.append(victim)
+        return True
+
     def event_start(self, the_customer, time) :
         """Trigeres the 'Start' event
 
@@ -351,11 +418,13 @@ class Queue(qn_abstract_object):
             # need to handel this case:
             return
 
-        # get the processsing time of the customer
-        time = time + the_customer.get_processing_time()[0]
+        # the work left (all of it, unless the customer was interrupted before)
+        processing_time, consumed_time = the_customer.get_processing_time()
+        the_customer._service_start = time
+        time = time + (processing_time - consumed_time)
 
-
-        # scedule the end time
+        # scedule the end time; a preemption makes this event stale (see event_end)
+        the_customer._end_time = time
         self.schedule("EVENT_END_PROC", self, the_customer, time)
 
     def event_end(self, the_customer, time) :
@@ -368,6 +437,12 @@ class Queue(qn_abstract_object):
         # Check if the the_customer variable is an instance of customer class
         if not isinstance(the_customer, customer ):
             raise TypeError("expected a customer, got %s" % type(the_customer).__name__)
+
+        # An end of service planned before a preemption is stale: the customer was
+        # interrupted, and its new end (if any) is another event.
+        if getattr(the_customer, "_end_time", time) != time or \
+                the_customer not in self.list_customers_benning_served:
+            return
 
         # log the customer event
         the_customer.add_event(self, "EVENT_END_PROC", time)
@@ -389,7 +464,8 @@ class Queue(qn_abstract_object):
                 return
 
         # update the metrics
-        self._update_metrics("OUT", time, customer_next != None, event_list = the_customer.events )
+        self._update_metrics("OUT", time, customer_next != None, event_list = the_customer.events,
+                             customer = the_customer)
 
         # move the customer that finished the processing to the next queue
         self.send_to_next ( time, self, the_customer)
@@ -411,7 +487,7 @@ class Queue(qn_abstract_object):
         self._update_metrics("REJECT",time)
         self.send_to_next ( time, self, the_customer, rejection_indicator = True)
 
-    def _update_metrics(self, action, time, cunsummer_starting = False, event_list = ()):
+    def _update_metrics(self, action, time, cunsummer_starting = False, event_list = (), customer = None):
         """Updates the metrics of the queue 
 
         Args:
@@ -427,9 +503,9 @@ class Queue(qn_abstract_object):
         
         elif action == "OUT":
             if cunsummer_starting == True :
-                self.metrics_2.customer_departure(len(self.list_waiting_customers), len(self.list_customers_benning_served) + 1,time,event_list, self)
+                self.metrics_2.customer_departure(len(self.list_waiting_customers), len(self.list_customers_benning_served) + 1,time,event_list, self, customer)
             else:
-                self.metrics_2.customer_departure(len(self.list_waiting_customers), len(self.list_customers_benning_served),time,event_list, self)                
+                self.metrics_2.customer_departure(len(self.list_waiting_customers), len(self.list_customers_benning_served),time,event_list, self, customer)
 
         elif action == "REJECT":
             self.metrics_2.customer_rejection(time)

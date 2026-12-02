@@ -4,9 +4,11 @@
 
 A discrete-event simulator for **queueing systems and queueing networks**, in pure Python + NumPy.
 
-- **Nodes:** generators, queues (FIFO, FILO, SIRO, SPT, BIFS), processor-sharing queues, flow splitters, sections, and reusable sub-networks
+- **Nodes:** generators, queues (FIFO, FILO, SIRO, SPT, BIFS, priority with or without preemption), processor-sharing queues, flow splitters, sections, and reusable sub-networks
+- **Customer classes and priorities:** per-class W, Wq and throughput
+- **Live callbacks:** follow a run event by event, collect your own statistics, stop it on a condition
 - **Laws:** exponential (`M`), Erlang (`Ek`), general with a given mean and variance (`G`)
-- **Networks:** multi-server queues, finite or no waiting room with rejection routing, open (Jackson) networks, and closed networks
+- **Networks:** multi-server queues, finite or no waiting room with rejection routing, open (Jackson) networks, and closed networks, including closed networks of sub-networks (stations)
 - **Models in Python, or declared in a `.pqs` text file**
 - **Metrics:** time series of the number of customers and of waiting / service times, per queue and per section, plus `summary()` (L, W, utilisation, throughput, blocking) with warm-up removal
 - **Statistics:** time-limited runs, independent replications with Student-t confidence intervals
@@ -76,6 +78,8 @@ print(results["QUEUE1"]["W"])                    # mean ± half-width of the 95 
 - [Advanced samples](Documentation/4_advanced%20samples.md)
 - [Steady-state results and confidence intervals](Documentation/5_statistics.md)
 - [The `.pqs` model format](Documentation/6_pqs_format.md)
+- [Customer classes and priorities](Documentation/7_classes_and_priorities.md)
+- [Following a simulation live](Documentation/8_live_callbacks.md)
 - [Examples](examples/README.md): 15 runnable scripts, from M/M/1 to closed networks and confidence intervals. Example `.pqs` models: [`Test_pqs_files/`](Test_pqs_files)
 
 ## Running the tests

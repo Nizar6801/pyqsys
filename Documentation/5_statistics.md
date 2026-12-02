@@ -27,7 +27,7 @@ print(s["QUEUE1"]["W"])
 | `arrivals`, `departures`, `rejected` | counts inside the observation window |
 | `customers_measured` | number of customers used for `W` and `Wq` |
 
-A `section_edge` reports `L`, `W` (time spent inside the section) and `throughput`. You can also call `summary()` on a single node: `q1.summary(warmup=100, end_time=qs.end_time)`.
+Nodes inside a sub-network (a station) are reported as `"station/node"`, for example `"S1/QUEUE1"`. A `section_edge` reports `L`, `W` (time spent inside the section) and `throughput`. You can also call `summary()` on a single node: `q1.summary(warmup=100, end_time=qs.end_time)`.
 
 ## 2. Warm-up: ignore the start of the run
 

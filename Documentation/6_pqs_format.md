@@ -81,14 +81,14 @@ All other keys are passed to the node's constructor as keyword arguments:
 
 | Type | Parameters (see the Python API for their meaning) |
 |---|---|
-| `Generator` | `generation_process`, `distribution_param` |
+| `Generator` | `generation_process`, `distribution_param`, `customer_class`, `priority` |
 | `Queue` | `server_capacity`, `waiting_room_capacity`, `service_discipline` (or `service_dicipline`), `service_process`, `distribution_param`, `stat_indicator` |
 | `PSQueue` | the same as `Queue` (the discipline must be `"PS"`), plus `quantum` |
 | `FlowSplitter` | `probability_list`, `seed` |
 | `SectionEdge` | `stat_indicator` |
 | a sub-network class | none besides `id` and `name` |
 
-`generation_process` and `service_process` take a distribution name (`"M"`, `"Ek"`, `"G"`). `service_discipline` takes a discipline name (`"FIFO"`, `"FILO"`, `"SIRO"`, `"SPT"`, `"BIFS"`, `"PS"`). An unknown key is an error.
+`generation_process` and `service_process` take a distribution name (`"M"`, `"Ek"`, `"G"`). `service_discipline` takes a discipline name (`"FIFO"`, `"FILO"`, `"SIRO"`, `"SPT"`, `"BIFS"`, `"PRIO"`, `"PRIO_PREEMPTIVE"`, `"PS"`). An unknown key is an error.
 
 ### 3.2 Links: `<Network>`
 
