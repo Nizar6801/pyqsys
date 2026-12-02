@@ -6,7 +6,7 @@
     save_csv(q1, "Data/mm1")                 # Data/mm1_metrics.csv, Data/mm1_metrics_time.csv
     plot_running_averages(q1, "M/M/1 queue", show=True)
 
-The plots need matplotlib (pip install "pyqns[plot]"); save_csv only needs numpy.
+The plots need matplotlib (pip install matplotlib); save_csv only needs numpy.
 The node must have been created with stat_indicator=True. Works for Queue,
 PSQueue and SectionEdge.
 """
@@ -22,7 +22,7 @@ def _pyplot():
     try:
         import matplotlib.pyplot as plt
     except ImportError:
-        raise ImportError('pyqsys.plot needs matplotlib: pip install "pyqns[plot]"') from None
+        raise ImportError('pyqsys.plot needs matplotlib: pip install matplotlib') from None
     return plt
 
 

@@ -20,7 +20,7 @@ The first release. It follows the code review in [`Analysis/`](Analysis/README.m
 
 ### Added
 
-- **Packaging**: published on PyPI as **`pyqns`** (the name `pyqsys` is taken there by an unrelated project) and still imported as `pyqsys`; `pyproject.toml` (extras `[plot]` and `[dev]`), MIT license, GitHub Actions CI on Python 3.10–3.14 (Linux, Windows; macOS on `main`).
+- **Packaging**: the package is named **`pyqns`** (the name `pyqsys` is taken on PyPI by an unrelated project) and still imported as `pyqsys`. This release is on GitHub only; PyPI publication will follow; `pyproject.toml` (extras `[plot]` and `[dev]`), MIT license, GitHub Actions CI on Python 3.10–3.14 (Linux, Windows; macOS on `main`).
 - **Public API**: `from pyqsys import QueueSystem, Queue, PSQueue, Generator, FlowSplitter, SectionEdge, SubNetwork, Distribution, Discipline, ...`. The old lower-case names remain as aliases of the same classes. `service_discipline=` is accepted besides `service_dicipline=`.
 - **Statistics**:
   - `summary()` on nodes and on the system: L, Lq, W, Wq, utilization, throughput, blocking probability, with warm-up removal;
