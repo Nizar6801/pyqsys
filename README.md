@@ -15,6 +15,7 @@ A discrete-event simulator for **queueing systems and queueing networks**, in pu
 - **Models in Python, or declared in a `.pqs` text file**
 - **Metrics:** time series of the number of customers and of waiting / service times, per queue and per section, plus `summary()` (L, W, utilisation, throughput, blocking) with warm-up removal
 - **Statistics:** time-limited runs, draining, independent replications or batch means with Student-t confidence intervals
+- **Beyond averages:** percentiles and spread of waiting times, service level, probability of waiting, distribution of the number of customers, whole-network times and losses, blocked servers
 - **Validated against queueing theory:** M/M/1, M/M/c, M/M/c/c, M/M/1/K, M/G/1, M/M/1-PS, Jackson networks and closed networks (MVA). See [`tests/`](https://github.com/Nizar6801/pyqsys/blob/main/tests/README.md)
 
 ## Installation

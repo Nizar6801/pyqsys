@@ -43,7 +43,9 @@ class QueueSystem():
         # live callbacks: (callback, set of event types or None for all)
         self._listeners = []
         self._stop_requested = False
-        self.queue_network= queue_network(self.scheduler.schedule)
+        self.queue_network= queue_network(self.scheduler.schedule, on_exit=self._customer_left)
+        # (time created, time left, lost) of every customer that left the network
+        self._exits = []
 
     def add_generator( self, node :generator , destination : qn_abstract_object):
         """Add a new node of type 'generator' to the queue Network
@@ -418,12 +420,44 @@ class QueueSystem():
             raise ValueError("Unknown event type %r for node '%s'"
                              % (ev.type, ev.queue.get_queue_name()))
 
-    def summary(self, warmup=0.0):
+    def _customer_left(self, time, customer, rejected):
+        """A customer leaves the whole network: served, or lost (rejected,
+        balked or reneged with no rejection destination)."""
+        created = customer.events[0]["time"] if customer.events else time
+        self._exits.append((created, time, rejected))
+
+    def network_summary(self, warmup=0.0, end_time=None):
+        """Results for the whole network, from the moment a customer is created
+        to the moment it leaves: W (and its spread), throughput, departures,
+        lost customers and loss_probability. W only covers the customers who
+        left normally, created after the warm-up and gone before end_time.
+        None if no customer has left (a closed network)."""
+        from pyqsys.node.pqs_queue import _check_window, _mean, spread
+        if not self._exits:
+            return None
+        if end_time is None:
+            end_time = self.end_time
+        _check_window(warmup, end_time)
+        duration = end_time - warmup
+        done = [(c, t) for c, t, lost in self._exits if not lost and warmup <= t <= end_time]
+        lost = sum(1 for _, t, l in self._exits if l and warmup <= t <= end_time)
+        times = [t - c for c, t in done if c >= warmup]
+        left = len(done) + lost
+        return {"W": _mean(times), **spread("W", times),
+                "throughput": len(done) / duration,
+                "departures": len(done), "lost": lost,
+                "loss_probability": lost / left if left else None,
+                "customers_measured": len(times),
+                "warmup": warmup, "end_time": end_time}
+
+    def summary(self, warmup=0.0, target_wait=None):
         """Steady-state measures of every node that collects statistics
         (stat_indicator=True), over [warmup, end of the run].
 
         Returns {node name: dict of measures}; see queue.summary() for the
         measures. Nodes inside a sub-network are named "sub-network/node".
+        The whole network has its own network_summary(). target_wait: adds each queue's
+        service_level, the fraction of customers who waited at most this long.
         Run the simulation first.
         """
         if self.end_time is None:
@@ -435,7 +469,8 @@ class QueueSystem():
                 node = entry[1]
                 metrics = getattr(node, "metrics_2", None)
                 if hasattr(node, "summary") and metrics is not None and metrics.collect_data:
-                    result[prefix + node.get_queue_name()] = node.summary(warmup, self.end_time)
+                    result[prefix + node.get_queue_name()] = node.summary(
+                        warmup, self.end_time, target_wait=target_wait)
                 if entry[0] == "SUBNET":
                     # the nodes inside a sub-network: "station/queue"
                     collect(node.queue_network, prefix + node.get_queue_name() + "/")

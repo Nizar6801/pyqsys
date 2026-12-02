@@ -99,8 +99,12 @@ def confidence_interval(values, confidence=0.95):
     return Estimate(mean, half_width, mean - half_width, mean + half_width, confidence, n, values)
 
 
+# the key of the whole network's results in replicate()
+NETWORK = "(network)"
+
+
 def replicate(model, replications=30, seed=None, warmup=0.0, confidence=0.95,
-              customer_number=None, until=None, drain=False):
+              customer_number=None, until=None, drain=False, target_wait=None):
     """Run `model` several times with independent random streams.
 
     Args:
@@ -111,10 +115,13 @@ def replicate(model, replications=30, seed=None, warmup=0.0, confidence=0.95,
         warmup: start of each run to ignore (see queue.summary()).
         confidence: 0.90, 0.95 or 0.99.
         customer_number, until, drain: how long each run lasts (see QueueSystem.run()).
+        target_wait: adds each queue's service_level (see QueueSystem.summary()).
 
     Returns:
         {node name: {measure: Estimate}} for every node with stat_indicator=True,
-        plus {"classes": {class: {measure: Estimate}}} when customers have classes.
+        plus {"classes": {class: {measure: Estimate}}} when customers have classes,
+        and "(network)": the whole network (QueueSystem.network_summary()) in an
+        open network.
         A measure is left out when it could not be computed in some replication
         (e.g. blocking_probability with no arrival).
     """
@@ -122,10 +129,12 @@ def replicate(model, replications=30, seed=None, warmup=0.0, confidence=0.95,
         raise ValueError("replications must be an int >= 2, got %r" % (replications,))
     master = np.random.SeedSequence(seed)
     runs = []
+    networks = []
     for child in master.spawn(replications):
         qs = model(Seeds(child))
         qs.run(customer_number=customer_number, until=until, drain=drain)
-        runs.append(qs.summary(warmup))
+        runs.append(qs.summary(warmup, target_wait=target_wait))
+        networks.append(qs.network_summary(warmup))
 
     results = {}
     for name in runs[0]:
@@ -137,6 +146,8 @@ def replicate(model, replications=30, seed=None, warmup=0.0, confidence=0.95,
                 if all(p is not None for p in per_run):
                     classes[cls] = _estimates(per_run, confidence)
             results[name]["classes"] = classes
+    if all(n is not None for n in networks):
+        results[NETWORK] = _estimates(networks, confidence)
     return results
 
 
@@ -147,7 +158,8 @@ def _estimates(summaries, confidence):
         if key in ("warmup", "end_time", "classes"):
             continue
         values = [s.get(key) for s in summaries]
-        if first is None or any(v is None for v in values):
+        if first is None or any(v is None or isinstance(v, bool) or not isinstance(v, (int, float))
+                                for v in values):
             continue
         measures[key] = confidence_interval(values, confidence)
     return measures

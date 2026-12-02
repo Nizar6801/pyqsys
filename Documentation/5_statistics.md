@@ -29,8 +29,58 @@ print(s["QUEUE1"]["W"])
 | `customers_measured` | number of customers used for `W` and `Wq` |
 | `balked`, `abandoned` and their probabilities | impatient customers ([chapter 9](9_impatience_and_arrival_rates.md)) |
 | `servers_down`, `servers_on_vacation` | time-average number of broken servers / of servers on vacation ([chapter 11](11_breakdowns_vacations_batches.md)) |
+| `servers_blocked` | time-average number of servers holding a customer blocked by a full next queue ([chapter 10](10_routing_and_blocking.md)) |
+| `W_std`, `W_max`, `W_p50`, `W_p90`, `W_p95`, `W_p99` (and the same for `Wq`) | spread of the times: standard deviation, maximum and percentiles (section 1.1) |
+| `waiting_probability` | fraction of the measured customers who had to wait |
+| `service_level`, `target_wait` | with `summary(target_wait=t)`: fraction of the measured customers who waited at most `t` |
+| `N_max` | largest number of customers present during the window |
 
 Nodes inside a sub-network (a station) are reported as `"station/node"`, for example `"S1/QUEUE1"`. A `section_edge` reports `L`, `W` (time spent inside the section) and `throughput`. You can also call `summary()` on a single node: `q1.summary(warmup=100, end_time=qs.end_time)`.
+
+### 1.1 Beyond the averages: spread, service level, distributions
+
+Two systems with the same mean waiting time can treat their unlucky customers very differently. Requirements are often written as percentiles or service levels: "95 % of patients seen within 4 hours", "80 % of calls answered within 20 seconds". `summary()` gives them for every queue:
+
+```python
+from pyqsys import QueueSystem, Queue, Generator
+
+qs = QueueSystem()
+q = Queue("Q", server_capacity=4, distribution_param={"scale": 1, "seed": 2}, stat_indicator=True)
+qs.add_queue(q)
+qs.add_generator(Generator("G", distribution_param={"scale": 1 / 3, "seed": 1}), q)
+qs.run(until=20_000)
+
+s = qs.summary(warmup=500, target_wait=0.5)["Q"]
+print("mean wait          :", round(s["Wq"], 3))
+print("90 % wait at most  :", round(s["Wq_p90"], 3))
+print("P(wait)            :", round(s["waiting_probability"], 3), " (Erlang C: 0.509)")
+print("waited <= 0.5      :", round(s["service_level"], 3), " (exact: 0.691)")
+```
+
+- The percentiles use the customers measured for `W` and `Wq` (arrived after the warm-up, gone before the end). With fewer than 100 of them, the percentiles are `None`: they would be misleading.
+- With impatient customers, these measures cover the customers who were *served*; the others are counted by `abandonment_probability`.
+- `replicate()` gives a confidence interval for each of them, like for the means. Use it for the high percentiles: the tail of a single run is noisy.
+
+**Distribution of the number of customers.** `q.number_distribution(warmup=...)` returns a list `p`, where `p[n]` is the fraction of the time with `n` customers present. It is used to size a waiting room: the room must hold the numbers that are reached often enough.
+
+```python
+p = q.number_distribution(warmup=500)
+print("P(more than 8 present):", round(sum(p[9:]), 4))
+```
+
+**Per class**, `summary()["Q"]["classes"]` now also gives `L` and `Lq` (by Little's law, counting the customers who abandoned too), `arrivals`, `rejected`, `balked`, `abandoned` and `abandonment_probability`.
+
+### 1.2 The whole network
+
+`qs.network_summary(warmup=...)` follows each customer from its creation to the moment it leaves the network:
+
+| Measure | Meaning |
+|---|---|
+| `W` and its spread (`W_std`, `W_max`, `W_p50` ... `W_p99`) | time from creation to leaving, for the customers who left normally |
+| `throughput`, `departures` | customers leaving normally |
+| `lost`, `loss_probability` | customers who left because they were rejected, balked or abandoned with no rejection destination |
+
+It is `None` in a closed network, where nobody leaves. `replicate()` reports it as `"(network)"`. `summary()` keeps one entry per node, so code that loops over it is not affected.
 
 ## 2. Warm-up: ignore the start of the run
 

@@ -22,6 +22,7 @@ All notable changes to PyQSys. The format follows [Keep a Changelog](https://kee
 - Documentation chapter 10. The tests check round robin against the E2/M/1 queue, and a blocking tandem against its exact Markov chain.
 - Documentation chapter 9. The tests check balking (M/M/1 with join probability 1/(n+1)) and reneging (M/M/1+M) against exact birth–death results.
 
+- **Beyond averages** (priority 1 of [`Analysis/4_statistics_review.md`](Analysis/4_statistics_review.md)): `summary()` reports the spread of `W` and `Wq` (`_std`, `_max`, `_p50`, `_p90`, `_p95`, `_p99`), `waiting_probability`, `service_level` with `summary(target_wait=t)`, `N_max` and `servers_blocked`; per class, `L`, `Lq`, `arrivals` and the lost customers. `number_distribution()` gives the time-weighted distribution of the number of customers. `QueueSystem.network_summary()` gives the whole network's times and losses (`"(network)"` in `replicate()`). Checked against M/M/1 quantiles, Erlang C, the M/M/1 and M/M/1/K distributions, Burke's tandem and the blocking Markov chain.
 - **Teaching notebooks** (`notebooks/`): a first queue, one queue or several, how long to simulate, a call-centre case study. Saved with their outputs, run by CI.
 - **Documentation website** (MkDocs, `mkdocs.yml`), built from `Documentation/` by CI, and published on GitHub Pages once the repository is public.
 
