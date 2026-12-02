@@ -122,7 +122,7 @@ class _section_metrics_2():
         return numbers, times
 
 
-class section_edge(qn_abstract_object):
+class SectionEdge(qn_abstract_object):
     def __init__(self,
                  name:str,
                  stat_indicator=False):
@@ -168,7 +168,7 @@ class section_edge(qn_abstract_object):
         self.send_to_next ( time, self, the_customer, 0 if event_type == "EVENT_ENTER_SECTION" else 1) 
 
 
-    def _update_metrics(self, action, time, event_list =[]):
+    def _update_metrics(self, action, time, event_list = ()):
         """Updates the metrics of the queue 
 
         Args:
@@ -200,6 +200,10 @@ class section_edge(qn_abstract_object):
             and the second the different times.
         """
         return self.metrics_2.get_metrics(type)
+
+
+# Old name, kept so that existing code and .pqs files keep working
+section_edge = SectionEdge
 
 
 

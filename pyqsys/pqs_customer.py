@@ -1,4 +1,4 @@
-class customer():
+class Customer():
     def __init__(self, id):
         # customer identifier
         self.UUID = id
@@ -53,4 +53,8 @@ class customer():
 
     def get_processing_time(self):
         return  self.processing_time ,  self.consumed_time 
+
+
+# Old name, kept so that existing code and .pqs files keep working
+customer = Customer
 

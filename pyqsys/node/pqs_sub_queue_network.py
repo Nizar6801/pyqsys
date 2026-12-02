@@ -6,10 +6,17 @@ from pyqsys.node.pqs_queue_network_abstract_object import qn_abstract_object
 from pyqsys.pqs_customer import customer
 import numbers
 
-class sub_network(qn_abstract_object):
+class SubNetwork(qn_abstract_object):
     def __init__(self, name):
         self.queue_network= []
+        # routing table: node -> its entry in queue_network (first entry wins)
+        self._routes = {}
         self.queue_name = name
+
+    def _register(self, entry):
+        """Add a (type, node, destinations, rejection destination) entry."""
+        self.queue_network.append(entry)
+        self._routes.setdefault(entry[1], entry)
 
     def get_queue_by_name(self, queue_name):
 
@@ -49,7 +56,7 @@ class sub_network(qn_abstract_object):
             raise ValueError("destination must be a node, a list of nodes or None, got %s" % type(destination).__name__)
 
         queue.set_environment ( self.sub_net_schedule, self.sub_net_send_to_next)
-        self.queue_network.append(("GENERATOR",queue, destination_list, None))
+        self._register(("GENERATOR",queue, destination_list, None))
 
 
     def add_queue(self, queue: qn_abstract_object, destination:qn_abstract_object = None, rejection_destination:qn_abstract_object = None):
@@ -73,7 +80,7 @@ class sub_network(qn_abstract_object):
             raise ValueError("destination must be a node, a list of nodes or None, got %s" % type(destination).__name__)
 
         queue.set_environment ( self.sub_net_schedule, self.sub_net_send_to_next)
-        self.queue_network.append(("QUEUE",queue, destination_list,rejection_destination))
+        self._register(("QUEUE",queue, destination_list,rejection_destination))
 
     def add_flow_splitter(self, queue : flow_splitter, destination_list: list):
 
@@ -92,14 +99,11 @@ class sub_network(qn_abstract_object):
 
 
         for x in destination_list:
-            for y in self.queue_network:
-                if y[1] == x :
-                    break
-            else:
+            if x not in self._routes:
                 raise ValueError("destination '%s' must be added to the network before the node that sends customers to it" % x.get_queue_name())
             
         queue.set_environment ( self.sub_net_schedule, self.sub_net_send_to_next)
-        self.queue_network.append(("SPLITTER",queue, destination_list, None))
+        self._register(("SPLITTER",queue, destination_list, None))
 
     def add_section_edge(self, queue: section_edge, destination_list:list):
 
@@ -120,14 +124,11 @@ class sub_network(qn_abstract_object):
 
         for x in destination_list:
             if x != None:  
-                for y in self.queue_network:
-                    if y[1] == x :
-                        break
-                else:
+                if x not in self._routes:
                     raise ValueError("destination '%s' must be added to the network before the node that sends customers to it" % x.get_queue_name())
             
         queue.set_environment ( self.sub_net_schedule, self.sub_net_send_to_next)
-        self.queue_network.append(("SECTION",queue, destination_list, None))
+        self._register(("SECTION",queue, destination_list, None))
     
     def event_enter(self, customer, time):
         """Trigeres the 'Enter' event
@@ -197,40 +198,35 @@ class sub_network(qn_abstract_object):
         if not isinstance(destination_queue_index, numbers.Integral) :
             raise TypeError("destination_queue_index must be an int, got %s" % type(destination_queue_index).__name__)
         
-        for x in self.queue_network :
-            if x[1] == current_queue :    
-                if rejection_indicator == True:
-                    # A rejected customer goes to the rejection destination inside
-                    # the sub-network if there is one. Otherwise the sub-network as
-                    # a whole rejects it, and the parent network applies the
-                    # sub-network's own rejection destination (or drops it).
-                    # It must never continue to the normal destination.
-                    if x[3] != None :
-                        self.schedule ("EVENT_ENTER_QUEUE", \
-                                x[3], \
-                                customer_leaving, \
-                                time)
-                    else:
-                        self.send_to_next(time, self, customer_leaving, rejection_indicator = True)
-                    return
+        route = self._routes.get(current_queue)
+        destinations = rejection_destination = None
+        if route is not None:
+            destinations, rejection_destination = route[2], route[3]
 
-                if x[2]  != None and destination_queue_index < len(x[2]) \
-                    and x[2][destination_queue_index] is not None :
+        if route is not None and rejection_indicator == True:
+            # A rejected customer goes to the rejection destination inside the
+            # sub-network if there is one. Otherwise the sub-network as a whole
+            # rejects it, and the parent network applies the sub-network's own
+            # rejection destination (or drops it). It must never continue to the
+            # normal destination.
+            if rejection_destination is not None:
+                self.schedule("EVENT_ENTER_QUEUE", rejection_destination, customer_leaving, time)
+            else:
+                self.send_to_next(time, self, customer_leaving, rejection_indicator = True)
+            return
 
-                    # the current queue has one or multiple successor and the destination queue exist
-                    self.schedule ("EVENT_ENTER_QUEUE", \
-                            x[2][destination_queue_index], \
-                            customer_leaving, \
-                            time)
+        if destinations is not None:
+            if destination_queue_index >= len(destinations):
+                raise ValueError("node '%s' has no destination number %d"
+                                 % (current_queue.get_queue_name(), destination_queue_index))
+            destination = destinations[destination_queue_index]
+            if destination is not None:
+                self.schedule("EVENT_ENTER_QUEUE", destination, customer_leaving, time)
+                return
 
-                    break
-                elif x[2]  != None and destination_queue_index >= len(x[2]) :
-                    raise ValueError("node '%s' has no destination number %d" % (current_queue.get_queue_name(), destination_queue_index))
-        else:
-            # the customer is leaving the sub system
-            # log the customer event 
-            customer_leaving.add_event(self, "EVENT_ENTER_SUB_NT",time) 
-            self.send_to_next (time,  self, customer_leaving)
+        # no destination inside the sub-network: the customer leaves it
+        customer_leaving.add_event(self, "EVENT_ENTER_SUB_NT", time)
+        self.send_to_next(time, self, customer_leaving)
     
     def show (self, event):
         print("........time     :", event.time)
@@ -238,3 +234,7 @@ class sub_network(qn_abstract_object):
         print("........queue    :", event.queue)
         print("........customer:", event.customer)
         print("\n")
+
+
+# Old name, kept so that existing code and .pqs files keep working
+sub_network = SubNetwork

@@ -1,0 +1,747 @@
+{
+ "Sample100_MM1_Queue subnetwork copy.pqs": [
+  {
+   "destinations": [
+    "S1"
+   ],
+   "kind": "GENERATOR",
+   "name": "source",
+   "random": {
+    "dist": "M",
+    "scale": 0.5,
+    "seed": 12347,
+    "shape": null
+   },
+   "rejection": null,
+   "type": "Generator"
+  },
+  {
+   "destinations": [
+    "S2"
+   ],
+   "kind": "SUBNET",
+   "members": [
+    {
+     "destinations": [
+      "queue2"
+     ],
+     "discipline": "FIFO",
+     "kind": "QUEUE",
+     "name": "queue1",
+     "random": {
+      "dist": "M",
+      "scale": 0.25,
+      "seed": 23456,
+      "shape": null
+     },
+     "rejection": null,
+     "servers": 1,
+     "stats": true,
+     "type": "Queue",
+     "waiting_room": null
+    },
+    {
+     "destinations": null,
+     "discipline": "FIFO",
+     "kind": "QUEUE",
+     "name": "queue2",
+     "random": {
+      "dist": "M",
+      "scale": 0.25,
+      "seed": 23456,
+      "shape": null
+     },
+     "rejection": null,
+     "servers": 1,
+     "stats": true,
+     "type": "Queue",
+     "waiting_room": null
+    }
+   ],
+   "name": "S1",
+   "rejection": null,
+   "type": "SubNetwork:station"
+  },
+  {
+   "destinations": [
+    "S3"
+   ],
+   "kind": "SUBNET",
+   "members": [
+    {
+     "destinations": [
+      "queue2"
+     ],
+     "discipline": "FIFO",
+     "kind": "QUEUE",
+     "name": "queue1",
+     "random": {
+      "dist": "M",
+      "scale": 0.25,
+      "seed": 23456,
+      "shape": null
+     },
+     "rejection": null,
+     "servers": 1,
+     "stats": true,
+     "type": "Queue",
+     "waiting_room": null
+    },
+    {
+     "destinations": null,
+     "discipline": "FIFO",
+     "kind": "QUEUE",
+     "name": "queue2",
+     "random": {
+      "dist": "M",
+      "scale": 0.25,
+      "seed": 23456,
+      "shape": null
+     },
+     "rejection": null,
+     "servers": 1,
+     "stats": true,
+     "type": "Queue",
+     "waiting_room": null
+    }
+   ],
+   "name": "S2",
+   "rejection": null,
+   "type": "SubNetwork:station"
+  },
+  {
+   "destinations": [
+    null
+   ],
+   "kind": "SUBNET",
+   "members": [
+    {
+     "destinations": [
+      "queue2"
+     ],
+     "discipline": "FIFO",
+     "kind": "QUEUE",
+     "name": "queue1",
+     "random": {
+      "dist": "M",
+      "scale": 0.25,
+      "seed": 23456,
+      "shape": null
+     },
+     "rejection": null,
+     "servers": 1,
+     "stats": true,
+     "type": "Queue",
+     "waiting_room": null
+    },
+    {
+     "destinations": null,
+     "discipline": "FIFO",
+     "kind": "QUEUE",
+     "name": "queue2",
+     "random": {
+      "dist": "M",
+      "scale": 0.25,
+      "seed": 23456,
+      "shape": null
+     },
+     "rejection": null,
+     "servers": 1,
+     "stats": true,
+     "type": "Queue",
+     "waiting_room": null
+    }
+   ],
+   "name": "S3",
+   "rejection": null,
+   "type": "SubNetwork:station"
+  }
+ ],
+ "Sample100_MM1_Queue subnetwork.pqs": [
+  {
+   "destinations": [
+    "S1"
+   ],
+   "kind": "GENERATOR",
+   "name": "source",
+   "random": {
+    "dist": "M",
+    "scale": 0.5,
+    "seed": 12347,
+    "shape": null
+   },
+   "rejection": null,
+   "type": "Generator"
+  },
+  {
+   "destinations": [
+    "S2"
+   ],
+   "kind": "SUBNET",
+   "members": [
+    {
+     "destinations": null,
+     "discipline": "FIFO",
+     "kind": "QUEUE",
+     "name": "queue1",
+     "random": {
+      "dist": "M",
+      "scale": 0.25,
+      "seed": 23456,
+      "shape": null
+     },
+     "rejection": null,
+     "servers": 1,
+     "stats": true,
+     "type": "Queue",
+     "waiting_room": null
+    }
+   ],
+   "name": "S1",
+   "rejection": null,
+   "type": "SubNetwork:station"
+  },
+  {
+   "destinations": [
+    "S3"
+   ],
+   "kind": "SUBNET",
+   "members": [
+    {
+     "destinations": null,
+     "discipline": "FIFO",
+     "kind": "QUEUE",
+     "name": "queue1",
+     "random": {
+      "dist": "M",
+      "scale": 0.25,
+      "seed": 23456,
+      "shape": null
+     },
+     "rejection": null,
+     "servers": 1,
+     "stats": true,
+     "type": "Queue",
+     "waiting_room": null
+    }
+   ],
+   "name": "S2",
+   "rejection": null,
+   "type": "SubNetwork:station"
+  },
+  {
+   "destinations": [
+    null
+   ],
+   "kind": "SUBNET",
+   "members": [
+    {
+     "destinations": null,
+     "discipline": "FIFO",
+     "kind": "QUEUE",
+     "name": "queue1",
+     "random": {
+      "dist": "M",
+      "scale": 0.25,
+      "seed": 23456,
+      "shape": null
+     },
+     "rejection": null,
+     "servers": 1,
+     "stats": true,
+     "type": "Queue",
+     "waiting_room": null
+    }
+   ],
+   "name": "S3",
+   "rejection": null,
+   "type": "SubNetwork:station"
+  }
+ ],
+ "Sample11- Closed queue network.pqs": [
+  {
+   "destinations": [
+    "split 1"
+   ],
+   "discipline": "FIFO",
+   "kind": "QUEUE",
+   "name": "queue1",
+   "random": {
+    "dist": "M",
+    "scale": 0.1,
+    "seed": 23456,
+    "shape": null
+   },
+   "rejection": null,
+   "servers": 1,
+   "stats": true,
+   "type": "Queue",
+   "waiting_room": null
+  },
+  {
+   "destinations": [
+    "split 2"
+   ],
+   "discipline": "FIFO",
+   "kind": "QUEUE",
+   "name": "queue2",
+   "random": {
+    "dist": "M",
+    "scale": 0.1,
+    "seed": 32417,
+    "shape": null
+   },
+   "rejection": null,
+   "servers": 1,
+   "stats": true,
+   "type": "Queue",
+   "waiting_room": null
+  },
+  {
+   "destinations": [
+    "split 3"
+   ],
+   "discipline": "FIFO",
+   "kind": "QUEUE",
+   "name": "queue2",
+   "random": {
+    "dist": "M",
+    "scale": 0.1,
+    "seed": 65489,
+    "shape": null
+   },
+   "rejection": null,
+   "servers": 1,
+   "stats": true,
+   "type": "Queue",
+   "waiting_room": null
+  },
+  {
+   "destinations": [
+    "queue2",
+    "queue2"
+   ],
+   "kind": "SPLITTER",
+   "name": "split 1",
+   "probabilities": [
+    0.6,
+    0.4
+   ],
+   "rejection": null,
+   "type": "FlowSplitter"
+  },
+  {
+   "destinations": [
+    "queue1",
+    "queue2"
+   ],
+   "kind": "SPLITTER",
+   "name": "split 2",
+   "probabilities": [
+    0.4,
+    0.6
+   ],
+   "rejection": null,
+   "type": "FlowSplitter"
+  },
+  {
+   "destinations": [
+    "queue1",
+    "queue2"
+   ],
+   "kind": "SPLITTER",
+   "name": "split 3",
+   "probabilities": [
+    0.5,
+    0.5
+   ],
+   "rejection": null,
+   "type": "FlowSplitter"
+  }
+ ],
+ "Sample2 - network with 1 queue.pqs": [
+  {
+   "destinations": [
+    "SECTION_1"
+   ],
+   "kind": "GENERATOR",
+   "name": "source",
+   "random": {
+    "dist": "M",
+    "scale": 0.5,
+    "seed": 12347,
+    "shape": null
+   },
+   "rejection": null,
+   "type": "Generator"
+  },
+  {
+   "destinations": [
+    null
+   ],
+   "discipline": "FIFO",
+   "kind": "QUEUE",
+   "name": "queue1",
+   "random": {
+    "dist": "M",
+    "scale": 0.25,
+    "seed": 23456,
+    "shape": null
+   },
+   "rejection": null,
+   "servers": 1,
+   "stats": true,
+   "type": "Queue",
+   "waiting_room": null
+  },
+  {
+   "destinations": [
+    "queue1",
+    null
+   ],
+   "kind": "SECTION",
+   "name": "SECTION_1",
+   "rejection": null,
+   "stats": true,
+   "type": "SectionEdge"
+  }
+ ],
+ "Sample3- network with flow splitter.pqs": [
+  {
+   "destinations": [
+    "SECTION_1"
+   ],
+   "kind": "GENERATOR",
+   "name": "source",
+   "random": {
+    "dist": "M",
+    "scale": 0.5,
+    "seed": 12347,
+    "shape": null
+   },
+   "rejection": null,
+   "type": "Generator"
+  },
+  {
+   "destinations": [
+    "SECTION_1"
+   ],
+   "discipline": "FIFO",
+   "kind": "QUEUE",
+   "name": "queue1",
+   "random": {
+    "dist": "M",
+    "scale": 0.25,
+    "seed": 23456,
+    "shape": null
+   },
+   "rejection": null,
+   "servers": 1,
+   "stats": true,
+   "type": "Queue",
+   "waiting_room": null
+  },
+  {
+   "destinations": [
+    "SECTION_1"
+   ],
+   "discipline": "FIFO",
+   "kind": "QUEUE",
+   "name": "queue2",
+   "random": {
+    "dist": "M",
+    "scale": 0.25,
+    "seed": 54867,
+    "shape": null
+   },
+   "rejection": null,
+   "servers": 1,
+   "stats": true,
+   "type": "Queue",
+   "waiting_room": null
+  },
+  {
+   "destinations": [
+    "queue1",
+    "queue2"
+   ],
+   "kind": "SPLITTER",
+   "name": "split",
+   "probabilities": [
+    0.5,
+    0.5
+   ],
+   "rejection": null,
+   "type": "FlowSplitter"
+  },
+  {
+   "destinations": [
+    "split",
+    null
+   ],
+   "kind": "SECTION",
+   "name": "SECTION_1",
+   "rejection": null,
+   "stats": true,
+   "type": "SectionEdge"
+  }
+ ],
+ "Sample5_MM1_Queue with limited waiting room copy.pqs": [
+  {
+   "destinations": [
+    "queue1"
+   ],
+   "kind": "GENERATOR",
+   "name": "source",
+   "random": {
+    "dist": "M",
+    "scale": 0.5,
+    "seed": 12347,
+    "shape": null
+   },
+   "rejection": null,
+   "type": "Generator"
+  },
+  {
+   "destinations": [
+    null
+   ],
+   "discipline": "FIFO",
+   "kind": "QUEUE",
+   "name": "queue1",
+   "random": {
+    "dist": "M",
+    "scale": 0.25,
+    "seed": 23456,
+    "shape": null
+   },
+   "rejection": null,
+   "servers": 1,
+   "stats": true,
+   "type": "Queue",
+   "waiting_room": 3
+  }
+ ],
+ "Sample6- jackson network.pqs": [
+  {
+   "destinations": [
+    "SECTION_1"
+   ],
+   "kind": "GENERATOR",
+   "name": "source",
+   "random": {
+    "dist": "M",
+    "scale": 0.5,
+    "seed": 12347,
+    "shape": null
+   },
+   "rejection": null,
+   "type": "Generator"
+  },
+  {
+   "destinations": [
+    "split 1"
+   ],
+   "discipline": "FIFO",
+   "kind": "QUEUE",
+   "name": "queue1",
+   "random": {
+    "dist": "M",
+    "scale": 0.125,
+    "seed": 12347,
+    "shape": null
+   },
+   "rejection": null,
+   "servers": 1,
+   "stats": true,
+   "type": "Queue",
+   "waiting_room": null
+  },
+  {
+   "destinations": [
+    "split 2"
+   ],
+   "discipline": "FIFO",
+   "kind": "QUEUE",
+   "name": "queue2",
+   "random": {
+    "dist": "M",
+    "scale": 0.1,
+    "seed": 23456,
+    "shape": null
+   },
+   "rejection": null,
+   "servers": 1,
+   "stats": true,
+   "type": "Queue",
+   "waiting_room": null
+  },
+  {
+   "destinations": [
+    "split 3"
+   ],
+   "discipline": "FIFO",
+   "kind": "QUEUE",
+   "name": "queue2",
+   "random": {
+    "dist": "M",
+    "scale": 0.1,
+    "seed": 32417,
+    "shape": null
+   },
+   "rejection": null,
+   "servers": 2,
+   "stats": true,
+   "type": "Queue",
+   "waiting_room": null
+  },
+  {
+   "destinations": [
+    "queue1",
+    "queue2",
+    "queue2"
+   ],
+   "kind": "SPLITTER",
+   "name": "split 0",
+   "probabilities": [
+    0.125,
+    0.5,
+    0.375
+   ],
+   "rejection": null,
+   "type": "FlowSplitter"
+  },
+  {
+   "destinations": [
+    "split 0",
+    null
+   ],
+   "kind": "SECTION",
+   "name": "SECTION_1",
+   "rejection": null,
+   "stats": true,
+   "type": "SectionEdge"
+  },
+  {
+   "destinations": [
+    "queue2",
+    "queue2",
+    "SECTION_1"
+   ],
+   "kind": "SPLITTER",
+   "name": "split 1",
+   "probabilities": [
+    0.6,
+    0.3,
+    0.1
+   ],
+   "rejection": null,
+   "type": "FlowSplitter"
+  },
+  {
+   "destinations": [
+    "queue1",
+    "queue2",
+    "SECTION_1"
+   ],
+   "kind": "SPLITTER",
+   "name": "split 2",
+   "probabilities": [
+    0.1,
+    0.3,
+    0.6
+   ],
+   "rejection": null,
+   "type": "FlowSplitter"
+  },
+  {
+   "destinations": [
+    "queue1",
+    "queue2",
+    "SECTION_1"
+   ],
+   "kind": "SPLITTER",
+   "name": "split 3",
+   "probabilities": [
+    0.4,
+    0.4,
+    0.2
+   ],
+   "rejection": null,
+   "type": "FlowSplitter"
+  }
+ ],
+ "Sample7_MM1 PS queue.pqs": [
+  {
+   "destinations": [
+    "queue1"
+   ],
+   "kind": "GENERATOR",
+   "name": "source",
+   "random": {
+    "dist": "M",
+    "scale": 0.5,
+    "seed": 12347,
+    "shape": null
+   },
+   "rejection": null,
+   "type": "Generator"
+  },
+  {
+   "destinations": [
+    null
+   ],
+   "discipline": "PS",
+   "kind": "QUEUE",
+   "name": "queue1",
+   "quantum": 0.05,
+   "random": {
+    "dist": "M",
+    "scale": 0.25,
+    "seed": 23456,
+    "shape": null
+   },
+   "rejection": null,
+   "servers": 1,
+   "stats": true,
+   "type": "PSQueue",
+   "waiting_room": null
+  }
+ ],
+ "Sample_MM1_Queue.pqs": [
+  {
+   "destinations": [
+    "queue1"
+   ],
+   "kind": "GENERATOR",
+   "name": "source",
+   "random": {
+    "dist": "M",
+    "scale": 0.5,
+    "seed": 12347,
+    "shape": null
+   },
+   "rejection": null,
+   "type": "Generator"
+  },
+  {
+   "destinations": [
+    null
+   ],
+   "discipline": "FIFO",
+   "kind": "QUEUE",
+   "name": "queue1",
+   "random": {
+    "dist": "M",
+    "scale": 0.25,
+    "seed": 23456,
+    "shape": null
+   },
+   "rejection": null,
+   "servers": 1,
+   "stats": true,
+   "type": "Queue",
+   "waiting_room": null
+  }
+ ]
+}

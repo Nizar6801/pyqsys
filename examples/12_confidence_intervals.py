@@ -7,23 +7,19 @@ theoretical value.
 """
 import numpy as np
 
-from pyqsys.node.pqs_generator import generator
-from pyqsys.node.pqs_queue import queue
-from pyqsys.pqs_distribution import distribution
-from pyqsys.pqs_queue_system import queue_system
-from pyqsys.statistics import Seeds, replicate
+from pyqsys import Distribution, Generator, Queue, QueueSystem, Seeds, replicate
 
 LAMBDA, MU = 2, 4          # arrival and service rates: utilisation 0.5
 
 
 def model(seeds):
     """Build one replication. Every random element takes its own seed."""
-    qs = queue_system()
-    q1 = queue("QUEUE1",
-               service_process=distribution.M,
+    qs = QueueSystem()
+    q1 = Queue("QUEUE1",
+               service_process=Distribution.M,
                distribution_param={"scale": 1 / MU, "seed": seeds.next()},
                stat_indicator=True)
-    source = generator("GEN1", distribution.M,
+    source = Generator("GEN1", Distribution.M,
                        distribution_param={"scale": 1 / LAMBDA, "seed": seeds.next()})
     qs.add_queue(q1)
     qs.add_generator(source, q1)
