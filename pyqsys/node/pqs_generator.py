@@ -2,7 +2,7 @@ import bisect
 
 from numpy import random as np_random
 
-from pyqsys.pqs_distribution import distribution, random_generator
+from pyqsys.pqs_distribution import derived_rng, distribution, random_generator
 from pyqsys.pqs_customer import customer
 from pyqsys.node.pqs_queue_network_abstract_object import qn_abstract_object
 
@@ -21,7 +21,8 @@ class Generator(qn_abstract_object):
                  rate_schedule=None,
                  schedule_period=None,
                  rate_function=None,
-                 max_rate=None):
+                 max_rate=None,
+                 batch_size=1):
         """
         customer_class: label given to every customer created here (e.g. "A");
             summary() then reports W, Wq and throughput for each class.
@@ -36,6 +37,10 @@ class Generator(qn_abstract_object):
         rate_function, max_rate: any function rate(t) >= 0, with max_rate an
             upper bound of it.
         distribution_param then only needs a seed: {"seed": 12}.
+
+        batch_size: customers per arrival (batch arrivals). An int for a fixed
+            size, or a list of probabilities [p1, p2, ...] of sizes 1, 2, ...
+            (adding up to 1), drawn from a stream derived from the seed.
         """
         super(generator, self).__init__(name)
 
@@ -54,6 +59,10 @@ class Generator(qn_abstract_object):
             if schedule_period is not None or max_rate is not None:
                 raise ValueError("schedule_period and max_rate need a rate_schedule or a rate_function")
             self.rnd_generator = random_generator(generation_process, **(distribution_param or {}))
+
+        self.batch_size, self.batch_probabilities = _check_batch_size(name, batch_size)
+        self.batch_rng = derived_rng((distribution_param or {}).get("seed"), stream=3)
+        self.last_batch = 0                    # customers created by the last arrival
 
     def _setup_varying_rate(self, schedule, period, function, max_rate, params):
         if schedule is not None and function is not None:
@@ -108,19 +117,43 @@ class Generator(qn_abstract_object):
                 return t
         return None
 
+    def _draw_batch(self):
+        if self.batch_probabilities is None:
+            return self.batch_size
+        return 1 + int(self.batch_rng.choice(len(self.batch_probabilities),
+                                             p=self.batch_probabilities))
+
     def event_generate(self, time):
-        consummmer_obj = customer(self.customer_id, self.customer_class, self.priority)
-        self.customer_id += 1
-
-        # log the customer event processing
-        consummmer_obj.add_event(self, "EVENT_GENERATE", time)
-
         # schedule another generation event
         next_time = self._next_arrival(time)
         if next_time is not None:
             self.schedule("EVENT_GENERATE", self, None, next_time)
 
-        self.send_to_next (time, self, consummmer_obj)
+        # one customer, or a batch arriving together
+        self.last_batch = self._draw_batch()
+        for _ in range(self.last_batch):
+            consummmer_obj = customer(self.customer_id, self.customer_class, self.priority)
+            self.customer_id += 1
+
+            # log the customer event processing
+            consummmer_obj.add_event(self, "EVENT_GENERATE", time)
+            self.send_to_next (time, self, consummmer_obj)
+
+
+def _check_batch_size(name, batch_size):
+    """(fixed size, None) or (None, probabilities of sizes 1, 2, ...)."""
+    if isinstance(batch_size, int) and not isinstance(batch_size, bool):
+        if batch_size < 1:
+            raise ValueError("generator '%s': batch_size must be >= 1, got %r" % (name, batch_size))
+        return batch_size, None
+    if isinstance(batch_size, (list, tuple)) and batch_size and all(
+            _number(p) and p >= 0 for p in batch_size):
+        if abs(sum(batch_size) - 1) > 1e-9:
+            raise ValueError("generator '%s': the batch size probabilities add up to %.10g "
+                             "instead of 1" % (name, sum(batch_size)))
+        return None, [float(p) for p in batch_size]
+    raise ValueError("generator '%s': batch_size must be an int >= 1 or a list of "
+                     "probabilities of sizes 1, 2, ..., got %r" % (name, batch_size))
 
 
 def _number(value):

@@ -13,8 +13,19 @@ All notable changes to PyQSys. The format follows [Keep a Changelog](https://kee
 - **Routing by customer class**: `FlowSplitter(class_probabilities={"A": [...], "B": [...]})`.
 - **Router** node (`QueueSystem.add_router`): join the shortest queue (ties broken at random) or round robin.
 - **Blocking after service**: `Queue(block_senders=True)`. When it is full, a queue sending it a customer keeps that customer in its server until a place frees, instead of losing it (`EVENT_BLOCKED`).
+- **Server breakdowns and repairs**: `Queue(breakdown_param=..., repair_param=..., interrupted="resume" | "restart")`. Each server fails and is repaired independently; the customer it was serving goes back to the head of the waiting room.
+- **Server vacations**: `Queue(vacation_param=...)`, multiple vacations: a server with nobody to serve leaves, and leaves again if nobody is waiting when it comes back.
+- **Batch arrivals**: `Generator(batch_size=3)` or `batch_size=[p1, p2, ...]`.
+- `summary()` reports `servers_down` and `servers_on_vacation`.
+- `run(drain=True)` ends when only server events are left and no customer is in the system.
+- Documentation chapter 11. The tests check breakdowns against their exact Markov chain, vacations against the decomposition W = W(M/M/1) + E[V²] / 2E[V], and batches against the M^X/M/1 formula.
 - Documentation chapter 10. The tests check round robin against the E2/M/1 queue, and a blocking tandem against its exact Markov chain.
 - Documentation chapter 9. The tests check balking (M/M/1 with join probability 1/(n+1)) and reneging (M/M/1+M) against exact birth–death results.
+
+### Fixed
+
+- Customers arriving at the same time (a batch, or simultaneous arrivals) could all start at once on a single free server: a customer whose service is about to start now holds its server.
+- `.pqs` files: `patience_process` was not converted from a distribution name.
 
 ## [0.1.0]
 

@@ -308,6 +308,8 @@ _LIST_DESTINATIONS = (FlowSplitter, SectionEdge, Router)
 
 # parameters that take a distribution or a discipline name
 _ENUM_PARAMETERS = {"generation_process": Distribution, "service_process": Distribution,
+                    "patience_process": Distribution, "breakdown_process": Distribution,
+                    "repair_process": Distribution, "vacation_process": Distribution,
                     "service_discipline": Discipline, "service_dicipline": Discipline}
 
 _LINK_KEYS = ("destination", "rejection_destination")

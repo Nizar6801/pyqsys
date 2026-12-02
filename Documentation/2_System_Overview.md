@@ -146,7 +146,8 @@ The diagram below shows how the **QueueSystem** and the nodes interact.
   - **EVENT_REJECT_ENTER**: there was no place left in the waiting room;
   - **EVENT_QUANTUM_END**: a processor-sharing time slice ends;
   - **EVENT_RENEGE**: a waiting customer's patience runs out ([chapter 9](9_impatience_and_arrival_rates.md)).
-* A generator schedules its next **EVENT_GENERATE** each time it creates a customer.
+* A queue with unreliable servers or vacations also schedules events of its servers, without a customer: **EVENT_BREAKDOWN**, **EVENT_REPAIR** and **EVENT_VACATION_END** ([chapter 11](11_breakdowns_vacations_batches.md)).
+* A generator schedules its next **EVENT_GENERATE** each time it creates a customer (or a batch of customers).
 * When a customer leaves a node, the node calls **send_to_next**, a function given by the network. The network looks up the node's destination and schedules an **EVENT_ENTER_QUEUE** for it, or lets the customer leave the system.
 
 ### Special case of the sub-network
@@ -189,4 +190,4 @@ The figure below shows how an event is wrapped when it goes through a sub-networ
 
 ![PyQSys event in a sub-network](./Images/PYQSYS%20event%20SubNet.png)
 
-Besides the scheduled events, each customer keeps a log of what happened to it (`customer.events`), with entries such as `EVENT_ENTER_QUEUE`, `EVENT_START_PROC`, `EVENT_END_PROC`, `EVENT_REJECT`, `EVENT_PREEMPT` (interrupted by a higher priority), `EVENT_BALK` (refused to join), `EVENT_RENEGE` (gave up waiting), `EVENT_ROUTE` (through a flow splitter or a router), `EVENT_BLOCKED` (finished, but the next queue is full), `EVENT_ENTER_SUB_NT` and `EVENT_EXIT_SUB_NT`.
+Besides the scheduled events, each customer keeps a log of what happened to it (`customer.events`), with entries such as `EVENT_ENTER_QUEUE`, `EVENT_START_PROC`, `EVENT_END_PROC`, `EVENT_REJECT`, `EVENT_PREEMPT` (interrupted by a higher priority), `EVENT_BALK` (refused to join), `EVENT_RENEGE` (gave up waiting), `EVENT_ROUTE` (through a flow splitter or a router), `EVENT_BLOCKED` (finished, but the next queue is full), `EVENT_INTERRUPTED` (its server broke down), `EVENT_ENTER_SUB_NT` and `EVENT_EXIT_SUB_NT`.

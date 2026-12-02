@@ -1,4 +1,4 @@
-from pyqsys.pqs_scheduler import scheduler
+from pyqsys.pqs_scheduler import scheduler, SERVER_EVENTS
 from pyqsys.node.pqs_generator import generator
 from pyqsys.node.pqs_queue import queue
 from pyqsys.node.pqs_flow_splitter import flow_splitter
@@ -241,6 +241,7 @@ class QueueSystem():
             self.scheduler.schedule("EVENT_ENTER_QUEUE", ref_queue, consummmer_obj, 0)  # to be changed
 
         # start dispatching the events
+        self._start_servers()
         self._dispatch_until(until=execution_time)
 
     def run(self, customer_number = None, until = None, drain = False):
@@ -248,7 +249,8 @@ class QueueSystem():
 
         Args:
             customer_number (int, optional): stop once this many customers have
-                been generated (all generators together).
+                been generated (all generators together). With batch arrivals,
+                the last batch is created whole, so there may be a few more.
             until (number, optional): stop at this simulated time: events after
                 it are not processed.
             With neither, the run stops after 10 customers (the old default).
@@ -272,6 +274,7 @@ class QueueSystem():
         _check_time_limit("until", until)
 
         # set the first event
+        self._start_servers()
         for x in self.queue_network.queue_network :
             if x[0] == "GENERATOR":
                self.scheduler.schedule("EVENT_GENERATE", x[1], None, 0) 
@@ -296,7 +299,7 @@ class QueueSystem():
             self._dispatch(ev)
             last_time = ev.time
             if ev.type == "EVENT_GENERATE":
-                generated += 1
+                generated += getattr(ev.queue, "last_batch", 1)
             if notification is not None:
                 self._notify(notification)
                 if self._stop_requested:
@@ -309,10 +312,33 @@ class QueueSystem():
         if drain and not self._stop_requested:
             self._drain()
 
+    def _queue_nodes(self, entries=None):
+        """Every node of the network, sub-networks included."""
+        for entry in (self.queue_network.queue_network if entries is None else entries):
+            yield entry[1]
+            if entry[0] == "SUBNET":
+                yield from self._queue_nodes(entry[1].queue_network)
+
+    def _start_servers(self):
+        """Schedule the first breakdowns and vacations (once per system)."""
+        for node in self._queue_nodes():
+            if hasattr(node, "start_servers"):
+                node.start_servers(self.scheduler.get_current_time())
+
+    def _system_empty(self):
+        """No customer in any queue (waiting, in service or blocked)."""
+        return not any(getattr(node, "list_waiting_customers", None) or
+                       getattr(node, "list_customers_benning_served", None)
+                       for node in self._queue_nodes())
+
     def _drain(self):
         """Let the customers in the system finish: process every remaining event
-        except the creation of new customers."""
+        except the creation of new customers. Server events (breakdowns,
+        vacations) go on for ever: the drain stops when only they are left and
+        no customer is in the system."""
         while self.scheduler.get_event_count() != 0:
+            if self.scheduler.customer_event_count() == 0 and self._system_empty():
+                break
             ev = self.scheduler.get_next_event()
             if ev.type == "EVENT_GENERATE":
                 continue            # no new customer
@@ -331,8 +357,9 @@ class QueueSystem():
 
         event is a SimulationEvent with: time, type (e.g. "EVENT_ENTER_QUEUE",
         "EVENT_START_PROC", "EVENT_END_PROC", "EVENT_REJECT_ENTER", "EVENT_RENEGE",
-        "EVENT_GENERATE", "EVENT_QUANTUM_END"), node and customer (None for
-        EVENT_GENERATE). Events inside a sub-network are reported with the inner
+        "EVENT_GENERATE", "EVENT_QUANTUM_END", "EVENT_BREAKDOWN", "EVENT_REPAIR",
+        "EVENT_VACATION_END"), node and customer (None for EVENT_GENERATE and
+        the server events). Events inside a sub-network are reported with the inner
         node. event_types: an iterable of types to receive (default: all).
         The callback may call stop() to end the run after this event.
         Returns the callback, for remove_listener().
@@ -383,6 +410,8 @@ class QueueSystem():
             ev.queue.event_reject(ev.customer, ev.time)
         elif ev.type == "EVENT_RENEGE":
             ev.queue.event_renege(ev.customer, ev.time)
+        elif ev.type in SERVER_EVENTS:
+            ev.queue.event_server(ev.type, ev.time)
         elif ev.type == "EVENT_DISPATCH_SUB_NT":
             ev.queue.event_dispatch(ev.customer, ev.time, ev.additional_data)
         else:

@@ -1,4 +1,5 @@
 from pyqsys.node.pqs_queue import Queue
+from pyqsys.pqs_scheduler import SERVER_EVENTS
 from pyqsys.node.pqs_timeshare_queue import PSQueue
 from pyqsys.node.pqs_queue_network_abstract_object import qn_abstract_object
 
@@ -92,13 +93,16 @@ class SubNetwork(qn_abstract_object):
 
     def event_dispatch(self, customer, time, additional_data):
         """Deliver an event wrapped by sub_net_schedule to the inner node."""
-        customer.add_event(self, "EVENT_DISPATCH_SUB_NT", time)
         if additional_data is None:
             raise ValueError("Sub-network '%s': dispatch without data" % self.queue_name)
         if "queue" not in additional_data or "event" not in additional_data:
             raise ValueError("Sub-network '%s': dispatch data needs 'queue' and 'event'"
                              % self.queue_name)
         node, event = additional_data["queue"], additional_data["event"]
+        if event in SERVER_EVENTS:                 # no customer: a breakdown, ...
+            node.event_server(event, time)
+            return
+        customer.add_event(self, "EVENT_DISPATCH_SUB_NT", time)
         if event == "EVENT_ENTER_QUEUE":
             node.event_enter(customer, time)
         elif event == "EVENT_START_PROC":
