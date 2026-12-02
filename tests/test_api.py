@@ -61,7 +61,7 @@ def _run_pqs(text, customers=2000):
 def test_pqs_files_accept_the_new_type_names():
     """Sample3 written with FlowSplitter / SectionEdge / Queue / Generator gives
     exactly the same results as with the old names."""
-    old = (PQS_DIR / "Sample3- network with flow splitter.pqs").read_text()
+    old = (PQS_DIR / "Sample3- network with flow splitter.pqs").read_text(encoding="utf-8")
     # seed the splitter: without a seed its routing differs from run to run
     old = old.replace("probability_list: 0.5, 0.5", "probability_list: 0.5, 0.5\n    seed: 5")
     assert "seed: 5" in old
@@ -72,7 +72,7 @@ def test_pqs_files_accept_the_new_type_names():
 
 
 def test_pqs_subnetwork_class_with_the_new_name():
-    old = (PQS_DIR / "Sample100_MM1_Queue subnetwork.pqs").read_text()
+    old = (PQS_DIR / "Sample100_MM1_Queue subnetwork.pqs").read_text(encoding="utf-8")
     new = old.replace("@@Sub_network>", "@@SubNetwork>")
     assert new != old
 

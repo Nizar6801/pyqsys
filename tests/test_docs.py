@@ -28,7 +28,7 @@ def fenced_blocks(text):
 
 
 def python_blocks(path):
-    return [(code, "no-run" in info) for info, code in fenced_blocks(path.read_text())
+    return [(code, "no-run" in info) for info, code in fenced_blocks(path.read_text(encoding="utf-8"))
             if info.split()[:1] == ["python"]]
 
 
@@ -64,7 +64,7 @@ def test_documentation_pqs_models_load(path):
     """Every complete .pqs example in the documentation (one with a <Network>
     rule) loads and runs."""
     from pyqsys import QueueSystem
-    models = [code for info, code in fenced_blocks(path.read_text())
+    models = [code for info, code in fenced_blocks(path.read_text(encoding="utf-8"))
               if info in ("", "text") and "<Network>" in code]
     for text in models:
         qs = QueueSystem()
