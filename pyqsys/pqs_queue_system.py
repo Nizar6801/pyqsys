@@ -325,7 +325,7 @@ class QueueSystem():
         """Call callback(event) after each event of the simulation.
 
         event is a SimulationEvent with: time, type (e.g. "EVENT_ENTER_QUEUE",
-        "EVENT_START_PROC", "EVENT_END_PROC", "EVENT_REJECT_ENTER",
+        "EVENT_START_PROC", "EVENT_END_PROC", "EVENT_REJECT_ENTER", "EVENT_RENEGE",
         "EVENT_GENERATE", "EVENT_QUANTUM_END"), node and customer (None for
         EVENT_GENERATE). Events inside a sub-network are reported with the inner
         node. event_types: an iterable of types to receive (default: all).
@@ -352,6 +352,9 @@ class QueueSystem():
         if event_type == "EVENT_END_PROC" and ev.customer is not None and \
                 getattr(ev.customer, "_end_time", ev.time) != ev.time:
             return None          # the end of an interrupted service: it does not happen
+        if event_type == "EVENT_RENEGE" and ev.customer is not None and \
+                getattr(ev.customer, "_renege_at", None) != ev.time:
+            return None          # its service started in time: it does not renege
         return SimulationEvent(ev.time, event_type, node, ev.customer)
 
     def _notify(self, event):
@@ -373,6 +376,8 @@ class QueueSystem():
             ev.queue.event_end(ev.customer, ev.time)
         elif ev.type == "EVENT_REJECT_ENTER":
             ev.queue.event_reject(ev.customer, ev.time)
+        elif ev.type == "EVENT_RENEGE":
+            ev.queue.event_renege(ev.customer, ev.time)
         elif ev.type == "EVENT_DISPATCH_SUB_NT":
             ev.queue.event_dispatch(ev.customer, ev.time, ev.additional_data)
         else:

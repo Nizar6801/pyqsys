@@ -6,6 +6,7 @@ A discrete-event simulator for **queueing systems and queueing networks**, in pu
 
 - **Nodes:** generators, queues (FIFO, FILO, SIRO, SPT, BIFS, priority with or without preemption), processor-sharing queues, flow splitters, sections, and reusable sub-networks
 - **Customer classes and priorities:** per-class W, Wq and throughput
+- **Impatient customers and busy hours:** balking, reneging (abandonment), arrival rates that vary over time
 - **Live callbacks:** follow a run event by event, collect your own statistics, stop it on a condition
 - **Laws:** exponential (`M`), Erlang (`Ek`), general with a given mean and variance (`G`), deterministic (`D`), uniform (`U`), hyper-exponential (`H2`), empirical (from observed values)
 - **Networks:** multi-server queues, finite or no waiting room with rejection routing, open (Jackson) networks, and closed networks, including closed networks of sub-networks (stations)
@@ -99,6 +100,7 @@ The plots need matplotlib (`pip install matplotlib`, or the `[plot]` extra).
 - [The `.pqs` model format](https://github.com/Nizar6801/pyqsys/blob/main/Documentation/6_pqs_format.md)
 - [Customer classes and priorities](https://github.com/Nizar6801/pyqsys/blob/main/Documentation/7_classes_and_priorities.md)
 - [Following a simulation live](https://github.com/Nizar6801/pyqsys/blob/main/Documentation/8_live_callbacks.md)
+- [Impatient customers and time-varying arrivals](https://github.com/Nizar6801/pyqsys/blob/main/Documentation/9_impatience_and_arrival_rates.md)
 - [Examples](https://github.com/Nizar6801/pyqsys/blob/main/examples/README.md): 15 runnable scripts, from M/M/1 to closed networks and confidence intervals. Example `.pqs` models: [`Test_pqs_files/`](https://github.com/Nizar6801/pyqsys/tree/main/Test_pqs_files)
 
 ## Running the tests

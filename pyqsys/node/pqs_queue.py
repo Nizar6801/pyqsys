@@ -33,6 +33,18 @@ def _mean(values):
     return sum(values) / len(values) if values else None
 
 
+def _check_balking(balking):
+    """balking: None, a function f(n), or a non-empty list of probabilities."""
+    if balking is None or callable(balking):
+        return balking
+    if isinstance(balking, (str, bytes)) or not hasattr(balking, "__len__") or len(balking) == 0:
+        raise ValueError("balking must be a function f(n) or a non-empty list of probabilities")
+    for p in balking:
+        if isinstance(p, bool) or not isinstance(p, (int, float)) or not 0 <= p <= 1:
+            raise ValueError("balking probabilities must be numbers between 0 and 1, got %r" % (p,))
+    return [float(p) for p in balking]
+
+
 def _current_visit_times(event_list, node):
     """Return (enter_time, start_time) of the customer's current visit to `node`.
 
@@ -127,6 +139,19 @@ class _queue_metrics_2():
             self.event_log.append((time, "reject"))
         self._close_interval(time)
 
+    def customer_balk(self, time):
+        """An arrival that refused to join: the state does not change."""
+        if self.collect_data:
+            self.event_log.append((time, "balk"))
+
+    def customer_abandon(self, waiting_number, service_number, time):
+        """A waiting customer ran out of patience and left (reneging)."""
+        if self.collect_data:
+            self.event_log.append((time, "abandon"))
+        self._close_interval(time)
+        self.last_customer_number_in_waiting_room = waiting_number
+        self.last_customer_number_in_service = service_number
+
     def _check_collected(self):
         if not self.collect_data:
             raise RuntimeError("No metrics were collected for '%s': create it with "
@@ -180,7 +205,9 @@ class _queue_metrics_2():
         departures = sum(1 for row in self.schape_times[1:] if warmup <= row[0] <= end_time)
         in_window = [kind for time, kind in self.event_log if warmup <= time <= end_time]
         rejected = in_window.count("reject")
-        arrivals = rejected + in_window.count("in")
+        balked = in_window.count("balk")
+        abandoned = in_window.count("abandon")
+        arrivals = rejected + balked + in_window.count("in")
 
         L = (area_queue + area_service) / duration
 
@@ -209,9 +236,13 @@ class _queue_metrics_2():
             "utilization": (area_service / duration / servers) if servers else busy_time / duration,
             "throughput": departures / duration,
             "blocking_probability": rejected / arrivals if arrivals else None,
+            "balking_probability": balked / arrivals if arrivals else None,
+            "abandonment_probability": abandoned / arrivals if arrivals else None,
             "arrivals": arrivals,
             "departures": departures,
             "rejected": rejected,
+            "balked": balked,
+            "abandoned": abandoned,
             "customers_measured": len(measured),
             "classes": by_class,
             "warmup": warmup,
@@ -258,10 +289,22 @@ class Queue(qn_abstract_object):
                  service_process: distribution = distribution.M,
                  distribution_param=None,
                  stat_indicator=False,
-                 service_discipline=None):
+                 service_discipline=None,
+                 balking=None,
+                 patience_process=None,
+                 patience_param=None):
         """
         service_discipline is the correctly spelled name of service_dicipline;
         either can be used (if both are given, service_discipline wins).
+
+        Impatient customers (both go to the rejection destination, or leave):
+        balking: the probability that an arriving customer refuses to join, given
+            the number n of customers already in the queue (waiting or served):
+            a function f(n), or a list [p0, p1, p2, ...] (the last value is used
+            for larger n). Drawn from a stream derived from the service seed.
+        patience_process, patience_param: reneging. A customer who has waited
+            this long without starting service leaves, e.g.
+            patience_process=Distribution.M, patience_param={"scale": 2, "seed": 5}.
         """
         super(queue, self).__init__(name)
         if service_discipline is not None:
@@ -295,6 +338,14 @@ class Queue(qn_abstract_object):
         # service seed, so seeded runs are reproducible (R1) and the service
         # times stay the same whatever the discipline.
         self.selection_rng = derived_rng(self.rnd_generator.seed, stream=1)
+
+        # impatient customers
+        self.balking = _check_balking(balking)
+        self.balking_rng = derived_rng(self.rnd_generator.seed, stream=2)
+        if patience_process is None and patience_param is not None:
+            patience_process = distribution.M
+        self.patience = (random_generator(patience_process, **(patience_param or {}))
+                         if patience_process is not None else None)
 
         #metrics
         self.metrics_2 = _queue_metrics_2(self.queue_name, stat_indicator)
@@ -353,6 +404,15 @@ class Queue(qn_abstract_object):
         # log the customer event 
         the_customer.add_event(self, "EVENT_ENTER_QUEUE", time)
 
+        # Balking: the customer may refuse to join, depending on how many are here
+        if self.balking is not None:
+            present = len(self.list_waiting_customers) + len(self.list_customers_benning_served)
+            if self.balking_rng.random() < self._balk_probability(present):
+                the_customer.add_event(self, "EVENT_BALK", time)
+                self.metrics_2.customer_balk(time)
+                self.send_to_next(time, self, the_customer, rejection_indicator=True)
+                return
+
         # Admission: a customer is rejected only when every server is busy AND
         # the waiting room is full (None = unlimited, 0 = no waiting room).
         server_free = self.server_capacity > len(self.list_customers_benning_served)
@@ -372,13 +432,41 @@ class Queue(qn_abstract_object):
         the_customer._preempted = False
 
         # checking the server avaibility 
+        the_customer._renege_at = None
         if server_free:
             self.schedule("EVENT_START_PROC", self, the_customer, time)
         else :
             self.list_waiting_customers.append(the_customer)
+            if self.patience is not None:
+                # reneging: leave if service has not started by then
+                the_customer._renege_at = time + self.patience.get_random()
+                self.schedule("EVENT_RENEGE", self, the_customer, the_customer._renege_at)
 
         # update the metrics
         self._update_metrics("IN", time)
+
+    def _balk_probability(self, present):
+        if callable(self.balking):
+            p = self.balking(present)
+        else:
+            p = self.balking[min(present, len(self.balking) - 1)]
+        if isinstance(p, bool) or not isinstance(p, (int, float)) or not 0 <= p <= 1:
+            raise ValueError("queue '%s': the balking probability for %d customers must be "
+                             "a number between 0 and 1, got %r" % (self.queue_name, present, p))
+        return p
+
+    def event_renege(self, the_customer, time):
+        """A waiting customer's patience runs out: it leaves the queue, unless its
+        service has started (then the event is stale and ignored)."""
+        if getattr(the_customer, "_renege_at", None) != time or \
+                the_customer not in self.list_waiting_customers:
+            return
+        self.list_waiting_customers.remove(the_customer)
+        the_customer._renege_at = None
+        the_customer.add_event(self, "EVENT_RENEGE", time)
+        self.metrics_2.customer_abandon(len(self.list_waiting_customers),
+                                        len(self.list_customers_benning_served), time)
+        self.send_to_next(time, self, the_customer, rejection_indicator=True)
    
     def _preempt_for(self, newcomer, time):
         """PRIO_PREEMPTIVE: interrupt the lowest-priority customer in service, if
@@ -421,6 +509,9 @@ class Queue(qn_abstract_object):
         else:
             # need to handel this case:
             return
+
+        # its service starts: it can no longer renege
+        the_customer._renege_at = None
 
         # the work left (all of it, unless the customer was interrupted before)
         processing_time, consumed_time = the_customer.get_processing_time()

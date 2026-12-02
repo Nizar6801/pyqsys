@@ -106,6 +106,8 @@ class SubNetwork(qn_abstract_object):
             node.event_end(customer, time)
         elif event == "EVENT_REJECT_ENTER":
             node.event_reject(customer, time)
+        elif event == "EVENT_RENEGE":
+            node.event_renege(customer, time)
         else:
             raise ValueError("Unknown event type %r in sub-network '%s'" % (event, self.queue_name))
 
