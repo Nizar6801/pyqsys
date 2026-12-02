@@ -358,6 +358,14 @@ class PSQueue(qn_abstract_object):
         """{"W": [...], "Wq": [...]} of the customers measured over [warmup, end_time]."""
         return self.metrics_2.times(warmup, end_time)
 
+    def times_by_arrival(self, start, end):
+        """{"W": [...], "Wq": [...]} of the customers who arrived in [start, end)."""
+        return self.metrics_2.times_by_arrival(start, end)
+
+    def counts(self, start, end):
+        """Arrivals, departures and lost customers in [start, end)."""
+        return self.metrics_2.counts(start, end)
+
     def get_metrics(self, type="Full" ): 
         """Ruturs back the metrics 
 

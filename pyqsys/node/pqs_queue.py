@@ -1,4 +1,5 @@
 
+import heapq
 import itertools
 
 import numpy as np
@@ -134,6 +135,8 @@ class _queue_metrics_2():
         self.blocked_log = [] if collect_data else None
         # (time left, time spent waiting, class) of each customer who abandoned
         self.abandon_times = [] if collect_data else None
+        # [server number, start, end or None] of each period a server was busy
+        self.server_busy_log = [] if collect_data else None
 
     def _close_interval(self, time):
         """Record the interval [last event, time] with the state it had."""
@@ -183,6 +186,27 @@ class _queue_metrics_2():
         self.last_customer_number_in_waiting_room = waiting_number
         self.last_customer_number_in_service = service_number
 
+    def server_busy_start(self, server, time):
+        """Server number `server` takes a customer; returns its period number."""
+        if not self.collect_data:
+            return None
+        self.server_busy_log.append([server, time, None])
+        return len(self.server_busy_log) - 1
+
+    def server_busy_end(self, period, time):
+        if self.collect_data and period is not None:
+            self.server_busy_log[period][2] = time
+
+    def _server_utilization(self, servers, warmup, end_time):
+        """Fraction of [warmup, end_time] each server spent busy."""
+        busy = [0.0] * servers
+        for server, start, end in self.server_busy_log:
+            end = end_time if end is None else end
+            overlap = min(end, end_time) - max(start, warmup)
+            if overlap > 0:
+                busy[server] += overlap
+        return [b / (end_time - warmup) for b in busy]
+
     def blocked_start(self, time):
         """A server starts holding a blocked customer; returns its period number."""
         if not self.collect_data:
@@ -215,6 +239,25 @@ class _queue_metrics_2():
         measured = [row for row in self.schape_times[1:]
                     if row[0] - row[3] >= warmup and row[0] <= end_time]
         return {"W": [row[3] for row in measured], "Wq": [row[1] for row in measured]}
+
+    def counts(self, start, end):
+        """Events in the half-open interval [start, end): arrivals, departures,
+        rejected, balked, abandoned. Adjacent intervals split the events exactly
+        (summary() counts both ends of its window)."""
+        self._check_collected()
+        kinds = [kind for time, kind in self.event_log if start <= time < end]
+        rejected, balked = kinds.count("reject"), kinds.count("balk")
+        return {"arrivals": kinds.count("in") + rejected + balked,
+                "departures": kinds.count("out"), "rejected": rejected,
+                "balked": balked, "abandoned": kinds.count("abandon")}
+
+    def times_by_arrival(self, start, end):
+        """{"W": [...], "Wq": [...]} of the customers who arrived in [start, end)
+        and have left (whenever they left): the times of the customers of a
+        period of the day, even if they left after it."""
+        self._check_collected()
+        rows = [row for row in self.schape_times[1:] if start <= row[0] - row[3] < end]
+        return {"W": [row[3] for row in rows], "Wq": [row[1] for row in rows]}
 
     def number_distribution(self, warmup=0.0, end_time=None):
         """Time-weighted distribution of the number of customers present
@@ -401,6 +444,8 @@ class _queue_metrics_2():
             "servers_down": servers_down,
             "servers_on_vacation": servers_on_vacation,
             "servers_blocked": self._blocked_average(warmup, end_time),
+            "server_utilization": (self._server_utilization(servers, warmup, end_time)
+                                   if servers else None),
             "waiting_probability": _fraction(w > 1e-12 for w in waits),
             "service_level": (_fraction(w <= target_wait for w in waits)
                               if target_wait is not None else None),
@@ -566,6 +611,9 @@ class Queue(qn_abstract_object):
         # customers whose service starts now but whose EVENT_START_PROC has not
         # been processed yet: they already hold a server (batches arrive together)
         self._starting = 0
+        # numbers of the free servers: a customer takes the lowest one
+        # (ordered entry), for the utilization of each server
+        self._free_servers = list(range(server_capacity))
         self._servers_started = False
 
         #metrics
@@ -579,7 +627,21 @@ class Queue(qn_abstract_object):
 
     def _schedule_start(self, the_customer, time):
         self._starting += 1
+        self._take_server(the_customer, time)
         self.schedule("EVENT_START_PROC", self, the_customer, time)
+
+    def _take_server(self, the_customer, time):
+        server = heapq.heappop(self._free_servers) if self._free_servers else None
+        the_customer._server = server
+        the_customer._server_period = (self.metrics_2.server_busy_start(server, time)
+                                       if server is not None else None)
+
+    def _release_server(self, the_customer, time):
+        server = getattr(the_customer, "_server", None)
+        if server is not None:
+            self.metrics_2.server_busy_end(the_customer._server_period, time)
+            heapq.heappush(self._free_servers, server)
+            the_customer._server = None
 
     def servers_available(self):
         """Servers that can serve now: neither broken nor on vacation."""
@@ -647,6 +709,7 @@ class Queue(qn_abstract_object):
             return
         victim = max(busy, key=lambda c: c._service_start)
         self.list_customers_benning_served.remove(victim)
+        self._release_server(victim, time)
         if self.interrupted == "resume":
             processing_time, consumed_time = victim.get_processing_time()
             done = min(time - victim._service_start, processing_time - consumed_time)
@@ -796,6 +859,7 @@ class Queue(qn_abstract_object):
         # the lowest priority; among those, the one that started last
         victim = max(lower, key=lambda c: (c.priority, c._service_start))
         self.list_customers_benning_served.remove(victim)
+        self._release_server(victim, time)
         processing_time, consumed_time = victim.get_processing_time()
         done = min(time - victim._service_start, processing_time - consumed_time)
         if done > 0:
@@ -883,6 +947,7 @@ class Queue(qn_abstract_object):
         # Remove the customer from the processing list
         customer_index = self.list_customers_benning_served.index(the_customer)
         self.list_customers_benning_served.pop(customer_index)
+        self._release_server(the_customer, time)
 
         # check if there is a cusummer waiting (and a server to serve it: one
         # may have broken down while this customer was blocked)
@@ -987,6 +1052,14 @@ class Queue(qn_abstract_object):
     def times(self, warmup=0.0, end_time=None):
         """{"W": [...], "Wq": [...]} of the customers measured over [warmup, end_time]."""
         return self.metrics_2.times(warmup, end_time)
+
+    def times_by_arrival(self, start, end):
+        """{"W": [...], "Wq": [...]} of the customers who arrived in [start, end)."""
+        return self.metrics_2.times_by_arrival(start, end)
+
+    def counts(self, start, end):
+        """Arrivals, departures and lost customers in [start, end)."""
+        return self.metrics_2.counts(start, end)
 
     def get_metrics(self, type="Full" ):
         """Ruturs back the metrics 

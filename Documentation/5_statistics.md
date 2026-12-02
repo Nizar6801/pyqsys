@@ -214,3 +214,108 @@ print("lag-1 autocorrelation of W:", round(r["lag1_autocorrelation"]["W"], 2))
 - 10 to 30 batches is usual. The first batches come after the warm-up, which still has to be removed.
 
 Replications or batch means? Replications are simpler to trust: their runs are truly independent. Batch means save the cost of rerunning the warm-up, which matters when the warm-up is long.
+
+## 6. Making decisions
+
+The tools above describe one system. The ones below help choose between systems.
+
+### 6.1 Comparing two designs
+
+Is design B better than design A? Two separate confidence intervals answer badly: when they overlap, nothing can be concluded, even if B is better. `compare()` runs both designs **with the same random numbers**, so both see the same customers, and gives a confidence interval for the **difference** B − A:
+
+```python
+from pyqsys import QueueSystem, Queue, Generator, compare
+
+def design(service_rate):
+    def model(seeds):
+        qs = QueueSystem()
+        arrivals = Generator("G", distribution_param={"scale": 1 / 0.8, "seed": seeds.next()})
+        q = Queue("Q", distribution_param={"scale": 1 / service_rate, "seed": seeds.next()},
+                  stat_indicator=True)
+        qs.add_queue(q)
+        qs.add_generator(arrivals, q)
+        return qs
+    return model
+
+res = compare(design(1.0), design(1.05), replications=10, seed=4, warmup=500, until=8_000)
+d = res["difference"]["Q"]["W"]
+print(f"W changes by {d.mean:.2f} ± {d.half_width:.2f}   (exact: -1.0)")
+print(f"separate intervals: ± {res['A']['Q']['W'].half_width:.2f} and ± {res['B']['Q']['W'].half_width:.2f}")
+```
+
+A server 5 % faster cuts W from 5 to 4. With the same random numbers, the two runs of each replication are 95 % correlated: the interval of the difference (± 0.14) is 2.6 times narrower than with independent runs (√(0.31² + 0.19²) = ± 0.36). The same precision with independent runs would take about 7 times more replications.
+
+- Both models must call `seeds.next()` **in the same order** for the same random elements: the arrivals first, then the queue, and so on. Then the same seed drives the same element in both designs.
+- If the interval of a difference does not contain 0, the designs differ for that measure.
+- `res["A"]` and `res["B"]` are the results of each design, as `replicate()` would give them.
+
+### 6.2 Running until the result is precise enough
+
+Instead of choosing a number of replications, choose a precision. `replicate_to_precision()` adds replications until the confidence interval of one measure is narrow enough:
+
+```python
+from pyqsys import replicate_to_precision
+
+res = replicate_to_precision(design(1.25), "Q", "W", relative=0.03,      # ± 3 %
+                             seed=2, warmup=200, until=5_000)
+w = res["Q"]["W"]
+print(f"{res['replications']} replications: W = {w.mean:.3f} ± {w.half_width:.3f}   (exact 2.222)")
+```
+
+- `relative=0.03` asks for a half-width of at most 3 % of the mean; `absolute=0.1` asks for at most 0.1. The node can be `"(network)"`.
+- It makes at least `min_replications` (10) and at most `max_replications` (500). `res["precision_reached"]` is `False` if it stopped at the maximum.
+- The results are the same as `replicate()` with the same seed and the same number of replications.
+
+### 6.3 The utilization of each server
+
+`summary()["Q"]["server_utilization"]` gives the fraction of the time each server is busy. Servers are numbered, and a customer takes the free server with the lowest number, so the first servers are the busiest:
+
+```python
+from pyqsys.plot import plot_server_utilization
+
+qs = QueueSystem()
+q = Queue("Q", server_capacity=4, distribution_param={"scale": 1, "seed": 2}, stat_indicator=True)
+qs.add_queue(q)
+qs.add_generator(Generator("G", distribution_param={"scale": 1 / 3, "seed": 1}), q)
+qs.run(until=20_000)
+print(qs.summary(warmup=500)["Q"]["server_utilization"])     # about [0.85, 0.79, 0.72, 0.64]
+plot_server_utilization(q, warmup=500, end_time=qs.end_time)
+```
+
+![](./Images/server_utilization.png)
+
+The mean of the servers is `utilization`. With a loss system (no waiting room), the utilization of server k is known exactly (Erlang B), and the tests check it.
+
+### 6.4 Profiles: results for each period of the day
+
+With arrival rates that change over the day ([chapter 9](9_impatience_and_arrival_rates.md)), daily averages hide the busy hours. `profile()` cuts each day of a long run into slots, measures each slot, and gives a confidence interval over the days:
+
+```python
+from pyqsys import profile
+from pyqsys.plot import plot_profile
+
+qs = QueueSystem()
+centre = Queue("centre", server_capacity=8, stat_indicator=True,
+               distribution_param={"scale": 5 / 60, "seed": 2},           # calls of 5 minutes
+               patience_param={"scale": 2 / 60, "seed": 3})               # patience of 2 minutes
+qs.add_queue(centre)
+qs.add_generator(Generator("calls", rate_schedule=[(0, 40), (2, 90), (6, 60), (10, 0)],
+                           schedule_period=24, distribution_param={"seed": 1}), centre)
+qs.run(until=24 * 30)                                                     # 30 days
+
+hours = profile(qs, "centre", period=24, slots=[(h, h + 1) for h in range(10)],
+                target_wait=20 / 3600)                                     # 20 seconds
+for h in hours:
+    print(f"{8 + int(h['start'])}:00  {h['abandonment_probability'].mean:6.1%} hang up, "
+          f"{h['service_level'].mean:6.1%} answered within 20 s")
+plot_profile(hours, "abandonment_probability", ylabel="fraction of the callers")
+```
+
+![](./Images/profile.png)
+
+With 8 agents, about 13 % of the callers hang up between 10:00 and 14:00, against less than 1 % in the morning: the daily average (about 8 %) hides both.
+
+- `slots` is a list of `(start, end)` inside the period, or a number of equal slots.
+- `W`, `Wq` and `service_level` are those of the customers who **arrived** in the slot, even if they were served after it. The other measures are measured inside the slot.
+- `skip_periods` ignores the first periods (warm-up).
+- The days are treated as independent observations. This holds when the system empties between days, as here at night. Otherwise, use replications.

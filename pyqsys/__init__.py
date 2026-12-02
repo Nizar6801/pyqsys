@@ -29,7 +29,8 @@ from pyqsys.node.pqs_sub_queue_network import SubNetwork, sub_network
 from pyqsys.pqs_queue_network import QueueNetwork, queue_network
 from pyqsys.pqs_queue_system import QueueSystem, SimulationEvent, queue_system
 from pyqsys.lang.pqs import ParserException
-from pyqsys.statistics import Estimate, Seeds, batch_means, confidence_interval, replicate
+from pyqsys.statistics import (Estimate, Seeds, batch_means, compare, confidence_interval,
+                               profile, replicate, replicate_to_precision)
 
 __all__ = [
     # simulation
@@ -38,7 +39,8 @@ __all__ = [
     # building blocks
     "Node", "Customer", "Scheduler", "QueueNetwork", "RandomGenerator",
     # statistics
-    "replicate", "batch_means", "confidence_interval", "Estimate", "Seeds",
+    "replicate", "replicate_to_precision", "compare", "profile", "batch_means",
+    "confidence_interval", "Estimate", "Seeds",
     # .pqs models
     "ParserException",
 ]

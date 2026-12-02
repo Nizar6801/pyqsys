@@ -40,6 +40,7 @@ Run from the repository root. The pytest settings in `pyproject.toml` restrict c
 | `test_routing_policies.py` | Routing by customer class; `Router` round robin against E2/M/1, join the shortest queue between M/M/2 and round robin; blocking after service against the exact Markov chain of a two-machine line, no customer lost, no preemption of a blocked customer; `.pqs` |
 | `test_breakdowns_batches.py` | Breakdowns against the exact Markov chain, resume and restart, interrupted customers finish, blocked customers on a broken server; vacations against the decomposition result; batches against M^X/M/1, one server per customer of a batch; the drain ends; `.pqs` |
 | `test_spread.py` | Percentiles of W and Wq (M/M/1, with replications), probability of waiting and service level (Erlang C), number distribution (M/M/1, M/M/1/K), whole-network times and losses (tandem, M/M/1/K), per-class results, blocked servers (Markov chain) |
+| `test_decisions.py` | `compare()` (exact difference, common random numbers narrow the interval), `replicate_to_precision()` (stops at the target, same runs as `replicate()`), utilization of each server (Erlang B with ordered entry, preemption, breakdowns, blocking), `profile()` (daily schedule, slots, waits counted by arrival) |
 | `theory.py` | The closed-form formulas used as reference |
 | `helpers.py` | Model builders, `summary()` of a queue's metrics, and `ExitSpy`, which measures sojourn times and throughput *independently* of the library's metrics |
 

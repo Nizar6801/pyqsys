@@ -262,3 +262,14 @@ def mm1_time_quantiles(lam, mu, p):
 def mmc_wait_tail(lam, mu, c, t):
     """M/M/c FIFO: P(Wq > t) = C(c, a) exp(-(c mu - lam) t)."""
     return mmc(lam, mu, c)["P_wait"] * math.exp(-(c * mu - lam) * t)
+
+
+def ordered_entry_utilization(lam, mu, c):
+    """M/M/c/c loss system where a customer takes the free server with the lowest
+    number: server k (1-based) carries the traffic lost by servers 1..k-1 and
+    not by 1..k, so its utilization is a (B(k-1) - B(k)), B = Erlang B, a = lam/mu."""
+    a = lam / mu
+    B = [1.0]                                     # B(0) = 1: everything is "lost"
+    for k in range(1, c + 1):
+        B.append(a * B[-1] / (k + a * B[-1]))     # Erlang B recursion
+    return [a * (B[k - 1] - B[k]) for k in range(1, c + 1)]
