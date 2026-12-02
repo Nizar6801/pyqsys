@@ -1,0 +1,58 @@
+name: Docs
+
+# Builds the website and runs the notebooks on every pull request, so that a
+# broken link or a notebook that no longer runs is caught before merging.
+# On main, the site is published on GitHub Pages, once the repository is public
+# (Pages is not available for this private repository on its current plan).
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: website and notebooks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install pyqsys with the documentation and notebook tools
+        run: python -m pip install -e ".[docs,notebooks]"
+      - name: Build the website, strict (fails on broken links)
+        run: mkdocs build --strict
+        env:
+          NO_MKDOCS_2_WARNING: "1"
+      - name: Run every notebook
+        run: python notebooks/run_notebooks.py --check
+      - name: Keep the website for publishing
+        if: github.event_name == 'push' && !github.event.repository.private
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    name: publish on GitHub Pages
+    needs: build
+    if: github.event_name == 'push' && !github.event.repository.private
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -123,6 +123,8 @@ A destination is written as the `id` of a node, or `None` (the customer leaves t
 
 Nodes are added in the order they are listed. A flow splitter or a section must come **after** its destinations (the network checks it). A node can be listed only once. Several links rules are allowed; they are applied in file order. Their names don't matter, but `<Network>` is the convention.
 
+<a id="sub-network-classes"></a>
+
 ### 3.3 Sub-network classes: `<Name@@SubNetwork>`
 
 A class describes a reusable sub-network (a "station"). Its level-1 lines list the **member nodes** (declared elsewhere with `<Member@Type>`), and their level-2 lines give the destinations **inside** the class, by `id`, exactly like `<Network>`:
