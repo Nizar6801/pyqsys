@@ -12,18 +12,25 @@ A discrete-event simulator for **queueing systems and queueing networks**, in pu
 - **Models in Python, or declared in a `.pqs` text file**
 - **Metrics:** time series of the number of customers and of waiting / service times, per queue and per section, plus `summary()` (L, W, utilisation, throughput, blocking) with warm-up removal
 - **Statistics:** time-limited runs, draining, independent replications or batch means with Student-t confidence intervals
-- **Validated against queueing theory:** M/M/1, M/M/c, M/M/c/c, M/M/1/K, M/G/1, M/M/1-PS, Jackson networks and closed networks (MVA). See [`tests/`](tests/README.md)
+- **Validated against queueing theory:** M/M/1, M/M/c, M/M/c/c, M/M/1/K, M/G/1, M/M/1-PS, Jackson networks and closed networks (MVA). See [`tests/`](https://github.com/Nizar6801/pyqsys/blob/main/tests/README.md)
 
 ## Installation
 
 Requires Python 3.10 or later.
 
 ```bash
-pip install "git+https://github.com/Nizar6801/pyqsys.git"           # the latest version
-pip install "git+https://github.com/Nizar6801/pyqsys.git@v0.1.0"    # a given release
+pip install pyqns                  # from PyPI
+pip install "pyqns[plot]"          # with matplotlib, for the plots
 ```
 
-PyQSys is not on PyPI: the name `pyqsys` is used there by an unrelated project.
+On PyPI the package is called **`pyqns`** (Queue Network System), because the name `pyqsys` is used there by an unrelated project. In Python it is still **`import pyqsys`**.
+
+The latest development version, or a given release, can be installed from GitHub:
+
+```bash
+pip install "git+https://github.com/Nizar6801/pyqsys.git"
+pip install "git+https://github.com/Nizar6801/pyqsys.git@v0.1.0"
+```
 
 or, from a clone of the repository:
 
@@ -71,7 +78,7 @@ results = replicate(model, replications=30, seed=1, warmup=100, until=2000)
 print(results["QUEUE1"]["W"])                    # mean ± half-width of the 95 % interval
 ```
 
-`model(seeds)` builds a fresh system and seeds every random element with `seeds.next()`. See [Steady-state results and confidence intervals](Documentation/5_statistics.md) and [`examples/12_confidence_intervals.py`](examples/12_confidence_intervals.py).
+`model(seeds)` builds a fresh system and seeds every random element with `seeds.next()`. See [Steady-state results and confidence intervals](https://github.com/Nizar6801/pyqsys/blob/main/Documentation/5_statistics.md) and [`examples/12_confidence_intervals.py`](https://github.com/Nizar6801/pyqsys/blob/main/examples/12_confidence_intervals.py).
 
 ## Plots and CSV export
 
@@ -83,19 +90,19 @@ plot_compare([q1, q2, q3], "Three queues", show=True)  # L of several nodes on o
 save_csv(q1, "Data/mm1")                               # Data/mm1_metrics.csv, Data/mm1_metrics_time.csv
 ```
 
-The plots need matplotlib (`pip install "pyqsys[plot]"`).
+The plots need matplotlib (`pip install "pyqns[plot]"`).
 
 ## Documentation
 
-- [Introduction](Documentation/1_Introduction.md)
-- [System overview](Documentation/2_System_Overview.md)
-- [Simulation step by step](Documentation/3_simulation%20step%20by%20step.md)
-- [Advanced samples](Documentation/4_advanced%20samples.md)
-- [Steady-state results and confidence intervals](Documentation/5_statistics.md)
-- [The `.pqs` model format](Documentation/6_pqs_format.md)
-- [Customer classes and priorities](Documentation/7_classes_and_priorities.md)
-- [Following a simulation live](Documentation/8_live_callbacks.md)
-- [Examples](examples/README.md): 15 runnable scripts, from M/M/1 to closed networks and confidence intervals. Example `.pqs` models: [`Test_pqs_files/`](Test_pqs_files)
+- [Introduction](https://github.com/Nizar6801/pyqsys/blob/main/Documentation/1_Introduction.md)
+- [System overview](https://github.com/Nizar6801/pyqsys/blob/main/Documentation/2_System_Overview.md)
+- [Simulation step by step](https://github.com/Nizar6801/pyqsys/blob/main/Documentation/3_simulation%20step%20by%20step.md)
+- [Advanced samples](https://github.com/Nizar6801/pyqsys/blob/main/Documentation/4_advanced%20samples.md)
+- [Steady-state results and confidence intervals](https://github.com/Nizar6801/pyqsys/blob/main/Documentation/5_statistics.md)
+- [The `.pqs` model format](https://github.com/Nizar6801/pyqsys/blob/main/Documentation/6_pqs_format.md)
+- [Customer classes and priorities](https://github.com/Nizar6801/pyqsys/blob/main/Documentation/7_classes_and_priorities.md)
+- [Following a simulation live](https://github.com/Nizar6801/pyqsys/blob/main/Documentation/8_live_callbacks.md)
+- [Examples](https://github.com/Nizar6801/pyqsys/blob/main/examples/README.md): 15 runnable scripts, from M/M/1 to closed networks and confidence intervals. Example `.pqs` models: [`Test_pqs_files/`](https://github.com/Nizar6801/pyqsys/tree/main/Test_pqs_files)
 
 ## Running the tests
 
@@ -109,12 +116,19 @@ GitHub Actions runs the suite on every push to `main` and every pull request: Py
 
 ## Project status
 
-The code was reviewed in [`Analysis/`](Analysis/README.md), with a prioritised improvement plan, which is now complete. See [CHANGELOG.md](CHANGELOG.md) for everything that changed.
+The code was reviewed in [`Analysis/`](https://github.com/Nizar6801/pyqsys/blob/main/Analysis/README.md), with a prioritised improvement plan, which is now complete. See [CHANGELOG.md](https://github.com/Nizar6801/pyqsys/blob/main/CHANGELOG.md) for everything that changed.
 
 ## Releases
 
-The changes of each version are in [CHANGELOG.md](CHANGELOG.md). To publish a version, set `__version__` in `pyqsys/__init__.py`, add its section to the changelog, and push a tag `vX.Y.Z` on `main`. The release workflow then tests and builds the package, and creates the GitHub release.
+The changes of each version are in [CHANGELOG.md](https://github.com/Nizar6801/pyqsys/blob/main/CHANGELOG.md). To publish a version, set `__version__` in `pyqsys/__init__.py`, add its section to the changelog, and push a tag `vX.Y.Z` on `main`. The release workflow then tests and builds the package, creates the GitHub release, and publishes it to PyPI as `pyqns`.
+
+Publishing to PyPI needs a one-time setup, with *trusted publishing* (no password or token is stored):
+
+1. On [pypi.org](https://pypi.org/manage/account/publishing/), add a pending trusted publisher: project `pyqns`, owner `Nizar6801`, repository `pyqsys`, workflow `release.yml`, environment `pypi`.
+2. On GitHub, in the repository settings: create the environment `pypi` (*Environments*), and the variable `PUBLISH_TO_PYPI` = `true` (*Secrets and variables → Actions → Variables*).
+
+Until the variable is set, a release is only published on GitHub.
 
 ## License
 
-PyQSys is released under the [MIT License](LICENSE).
+PyQSys is released under the [MIT License](https://github.com/Nizar6801/pyqsys/blob/main/LICENSE).
