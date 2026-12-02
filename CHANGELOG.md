@@ -6,7 +6,7 @@ All notable changes to PyQSys. The format follows [Keep a Changelog](https://kee
 
 ## [0.2.0] - 2026-12-02
 
-New modelling features (impatient customers, time-varying arrivals, routing policies, blocking, breakdowns, vacations, batches), each checked against exact queueing theory, and teaching material. Nothing that worked in 0.1.0 changes: models and `.pqs` files run as before, with the same results.
+New modelling features (impatient customers, time-varying arrivals, routing policies, blocking, breakdowns, vacations, batches) and statistics beyond averages (percentiles, service level, distributions, whole-network results, with their plots), each checked against exact queueing theory, and teaching material (notebooks, documentation website). Nothing that worked in 0.1.0 changes: models and `.pqs` files run as before, with the same results.
 
 ### Added
 
