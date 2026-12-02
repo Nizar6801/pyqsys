@@ -60,7 +60,7 @@ mu_rate = 4
 service_param = {"scale": 1/mu_rate, "seed": 23456}
 q1 = queue("QUEUE1",
             server_capacity = 1,
-            waiting_room_capacity:  0,
+            waiting_room_capacity = None,
             service_process = distribution.M,
             distribution_param = service_param,
             service_dicipline= discipline.FIFO,

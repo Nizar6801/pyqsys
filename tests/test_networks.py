@@ -36,7 +36,7 @@ def test_jackson_feedback_and_section_time():
     qs = queue_system()
     section = section_edge("SECTION", stat_indicator=True)
     q1 = make_queue(mu, name="Q1")
-    split = flow_splitter("SPLIT", [p, 1 - p])
+    split = flow_splitter("SPLIT", [p, 1 - p], seed=7)
     qs.add_generator(make_generator(gamma), section)
     qs.add_queue(q1, split)
     qs.add_section_edge(section, [q1, None])
@@ -57,7 +57,7 @@ def test_flow_splitter_routes_with_given_probabilities():
     lam = 2
     qs = queue_system()
     qa, qb = make_queue(10, seed=2, name="A"), make_queue(10, seed=3, name="B")
-    split = flow_splitter("SPLIT", [0.3, 0.7])
+    split = flow_splitter("SPLIT", [0.3, 0.7], seed=7)
     qs.add_queue(qa, None)
     qs.add_queue(qb, None)
     qs.add_flow_splitter(split, [qa, qb])
@@ -78,9 +78,9 @@ HORIZON = 3000.0
 def _closed_network():
     """Three single-server queues with probabilistic routing and a fixed population
     (same topology as sample11)."""
-    qs = queue_system()
+    qs = queue_system(seed=1)
     queues = [make_queue(mu, seed=10 + i, name=f"Q{i + 1}") for i, mu in enumerate(MUS)]
-    splits = [flow_splitter(f"S{i + 1}", [p for p in row if p]) for i, row in enumerate(ROUTING)]
+    splits = [flow_splitter(f"S{i + 1}", [p for p in row if p], seed=20 + i) for i, row in enumerate(ROUTING)]
     for q, s in zip(queues, splits):
         qs.add_queue(q, s)
     for i, s in enumerate(splits):

@@ -147,3 +147,127 @@ def test_c18_customer_can_pass_through_a_section_twice():
     assert routed == [0, 1, 0, 1]
     _, times = section.get_metrics("Basic")
     assert [row[1] for row in times[1:]] == [2.0, 4.0]  # time spent in each pass
+
+
+# --- R1-R3: every random draw comes from a seeded generator --------------------
+# (conftest.py also checks, around every test, that the global generators of
+# Python and numpy are never used.)
+
+def _siro_run(seed):
+    qs = queue_system()
+    q = make_queue(4, seed=seed, disc=discipline.SIRO)
+    qs.add_queue(q, None)
+    qs.add_generator(make_generator(3, seed=1), q)
+    spy = ExitSpy(q)
+    qs.run(500)
+    return [c.UUID for _, c, _, _ in spy.records]  # order in which customers left
+
+
+def test_r1_siro_is_reproducible_with_a_seed():
+    assert _siro_run(5) == _siro_run(5)
+    assert _siro_run(5) != _siro_run(6)
+
+
+def test_r1_siro_does_not_change_the_service_times():
+    """The selection has its own stream: service times depend only on the seed."""
+    def service_times(disc):
+        qs = queue_system()
+        q = make_queue(4, seed=5, disc=disc)
+        qs.add_queue(q, None)
+        qs.add_generator(make_generator(3, seed=1), q)
+        spy = ExitSpy(q)
+        qs.run(300)
+        return {c.UUID: c.processing_time for _, c, _, _ in spy.records}
+    siro, fifo = service_times(discipline.SIRO), service_times(discipline.FIFO)
+    common = siro.keys() & fifo.keys()  # customers that left in both runs
+    assert len(common) > 250
+    assert all(siro[k] == fifo[k] for k in common)
+
+
+def _split_run(seed):
+    from pyqsys.node.pqs_flow_splitter import flow_splitter
+    qs = queue_system()
+    qa, qb = make_queue(10, seed=2, name="A"), make_queue(10, seed=3, name="B")
+    split = flow_splitter("SPLIT", [0.5, 0.5], seed=seed)
+    qs.add_queue(qa, None)
+    qs.add_queue(qb, None)
+    qs.add_flow_splitter(split, [qa, qb])
+    qs.add_generator(make_generator(2, seed=1), split)
+    qs.run(500)
+    return summary(qa)["served"], summary(qb)["served"]
+
+
+def test_r2_seeded_splitter_is_reproducible():
+    assert _split_run(7) == _split_run(7)
+    assert _split_run(7) != _split_run(8)
+
+
+def _closed_run(seed):
+    from pyqsys.node.pqs_flow_splitter import flow_splitter
+    qs = queue_system(seed=seed)
+    qa, qb = make_queue(5, seed=2, name="A"), make_queue(5, seed=3, name="B")
+    sa = flow_splitter("SA", [0.5, 0.5], seed=4)
+    qs.add_queue(qa, sa)
+    qs.add_queue(qb, qa)
+    qs.add_flow_splitter(sa, [qa, qb])
+    spy_a, spy_b = ExitSpy(qa), ExitSpy(qb)
+    qs.run_CQN(6, 20.0)
+    return [c.UUID for _, c, _, _ in spy_a.records + spy_b.records]
+
+
+def test_r3_closed_network_start_is_reproducible():
+    assert _closed_run(1) == _closed_run(1)
+    assert _closed_run(1) != _closed_run(2)
+
+
+# --- C9: waiting_room_capacity: None = unlimited, 0 = no waiting room ----------
+
+def _arrivals_to_one_server_queue(waiting_room, arrival_times, service=10.0):
+    """Feed customers at the given times to a 1-server queue whose service always
+    takes much longer than the test; return how many were rejected."""
+    from pyqsys.pqs_customer import customer
+    from pyqsys.node.pqs_queue import queue
+    q = queue("Q", waiting_room_capacity=waiting_room, stat_indicator=True,
+              service_process=distribution.Ek,
+              distribution_param={"scale": service / 1000, "shape": 1000, "seed": 1})
+    rejected, scheduled = [], []
+    q.set_environment(lambda ev, node, c, t, *a: scheduled.append((ev, c, t)),
+                      lambda *a, **k: None)
+    for i, t in enumerate(arrival_times):
+        c = customer(i)
+        q.event_enter(c, t)
+        for ev, cust, t2 in list(scheduled):  # run the immediate START events
+            if ev == "EVENT_START_PROC":
+                q.event_start(cust, t2)
+            elif ev == "EVENT_REJECT_ENTER":
+                rejected.append(cust.UUID)
+        scheduled.clear()
+    return rejected
+
+
+def test_c9_none_means_unlimited():
+    assert _arrivals_to_one_server_queue(None, [0.0, 0.1, 0.2, 0.3, 0.4]) == []
+    assert make_queue(1).waiting_room_capacity is None  # the default
+
+
+def test_c9_zero_means_no_waiting_room():
+    # customer 0 is served; everyone arriving while it is in service is rejected
+    assert _arrivals_to_one_server_queue(0, [0.0, 0.1, 0.2]) == [1, 2]
+
+
+def test_c9_zero_still_accepts_when_a_server_is_free():
+    assert _arrivals_to_one_server_queue(0, [0.0]) == []
+
+
+def test_c9_positive_capacity_limits_the_waiting_customers():
+    # 1 in service + 2 waiting, then rejections
+    assert _arrivals_to_one_server_queue(2, [0.0, 0.1, 0.2, 0.3, 0.4]) == [3, 4]
+
+
+@pytest.mark.parametrize("value, exc", [(-1, ValueError), (1.5, TypeError), ("3", TypeError), (True, TypeError)])
+def test_c9_invalid_capacity(value, exc):
+    from pyqsys.node.pqs_queue import queue
+    with pytest.raises(exc):
+        queue("Q", waiting_room_capacity=value, distribution_param={"scale": 1.0})
+    with pytest.raises(exc):
+        ps_queue("PS", waiting_room_capacity=value, distribution_param={"scale": 1.0})

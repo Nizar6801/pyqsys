@@ -1,10 +1,9 @@
-from  pyqsys.pqs_distribution import distribution, random_generator
+from  pyqsys.pqs_distribution import derived_rng, distribution, random_generator
 from  pyqsys.pqs_discipline import discipline
 from  pyqsys.pqs_customer import customer
 from  pyqsys.node.pqs_queue_network_abstract_object import qn_abstract_object
-from  pyqsys.node.pqs_queue import _queue_metrics_2
+from  pyqsys.node.pqs_queue import _check_waiting_room_capacity, _queue_metrics_2
 
-from numpy import random
 
 class ps_queue(qn_abstract_object):
     """Prosess sharing queue
@@ -14,7 +13,7 @@ class ps_queue(qn_abstract_object):
     """
     def __init__(self,
                  name:str,
-                 waiting_room_capacity: int = 0,
+                 waiting_room_capacity: int = None,
                  server_capacity: int = 1,
                  service_dicipline: discipline = discipline.PS,
                  service_process: distribution = distribution.M,
@@ -27,9 +26,9 @@ class ps_queue(qn_abstract_object):
         if service_dicipline != discipline.PS :
             raise ValueError
 
-        # Maximum number of customers inline
-        # 0 means illimited
-        self.waiting_room_capacity = waiting_room_capacity
+        # Maximum number of customers waiting (not counting those in service):
+        # None = unlimited, 0 = no waiting room, n = at most n waiting.
+        self.waiting_room_capacity = _check_waiting_room_capacity(waiting_room_capacity)
         
         # Number of servers available 
         self.server_capacity = server_capacity
@@ -44,6 +43,11 @@ class ps_queue(qn_abstract_object):
         # service processing distribution
         self.service_process = service_process
         self.rnd_generator = random_generator(service_process, **distribution_param)
+
+        # SIRO picks the next customer from its own stream, derived from the
+        # service seed, so seeded runs are reproducible (R1) and the service
+        # times stay the same whatever the discipline.
+        self.selection_rng = derived_rng(self.rnd_generator.seed, stream=1)
 
         #metrics
         self.metrics_2 = _queue_metrics_2(self.queue_name, stat_indicator)
@@ -70,7 +74,7 @@ class ps_queue(qn_abstract_object):
                 customer = self.list_waiting_customers.pop(0)
 
             elif self.service_discipline == discipline.SIRO :
-                index = random.randint(0, len(self.list_waiting_customers) )
+                index = int(self.selection_rng.integers(len(self.list_waiting_customers)))
                 # log 
                 #print ("customer:",index,"choosen from:",len(self.list_waiting_customers))
                 customer = self.list_waiting_customers.pop(index)
@@ -154,16 +158,17 @@ class ps_queue(qn_abstract_object):
         # log the customer event 
         the_customer.add_event(self, "EVENT_ENTER_QUEUE", time)
 
-        # checking the waiting list avaibility 
-        if self.waiting_room_capacity == 0 or  \
-            len(self.list_waiting_customers) < self.waiting_room_capacity :
-              pass
-        else:
+        # Admission: a customer is rejected only when every server is busy AND
+        # the waiting room is full (None = unlimited, 0 = no waiting room).
+        server_free = self.server_capacity > len(self.list_customers_benning_served)
+        room_left = self.waiting_room_capacity is None or \
+            len(self.list_waiting_customers) < self.waiting_room_capacity
+        if not server_free and not room_left:
             self.schedule("EVENT_REJECT_ENTER", self, the_customer, time)
             return
 
         # checking the server avaibility 
-        if self.server_capacity > len(self.list_customers_benning_served):
+        if server_free:
             self.schedule("EVENT_START_PROC", self, the_customer, time)
         else :
             self.list_waiting_customers.append(the_customer)

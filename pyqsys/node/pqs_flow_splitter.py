@@ -5,9 +5,18 @@ from pyqsys.node.pqs_queue_network_abstract_object import qn_abstract_object
 class flow_splitter(qn_abstract_object):
     def __init__(self,
                  name,
-                 probability_list):
-        
+                 probability_list,
+                 seed=None):
+        """
+        Args:
+            name (str): node name
+            probability_list (list): probability of each destination, in order
+            seed (int, optional): seed of the routing choices. With the same seed,
+                a run makes the same choices (R2). None means unseeded.
+        """
         super(flow_splitter, self).__init__(name)
+
+        self.rng = random.default_rng(seed)
 
         self.queue_indexes=[]
         self.probability_list = probability_list
@@ -44,7 +53,7 @@ class flow_splitter(qn_abstract_object):
         # log the customer event
         customer.add_event(self, "EVENT_ROUTE", time)
 
-        destination_queue_index = random.choice(self.queue_indexes, p=self.probability_list)
+        destination_queue_index = int(self.rng.choice(len(self.queue_indexes), p=self.probability_list))
 
         # move the customer that finished the processing to the next queue
         self.send_to_next ( time, self, customer, destination_queue_index )     

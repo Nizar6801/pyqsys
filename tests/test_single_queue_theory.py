@@ -78,6 +78,18 @@ def test_mm1k_mean_number_in_system():
 # --- service disciplines -------------------------------------------------------
 
 @pytest.mark.slow
+def test_mmcc_loss_system_erlang_b():
+    """waiting_room_capacity=0: no waiting room, a customer who finds every
+    server busy is rejected (C9)."""
+    lam, mu, c = 3, 1, 4
+    _, q = single_queue(lam, mu, N, servers=c, waiting_room=0)
+    s, th = summary(q), theory.erlang_b(lam, mu, c)
+    assert_close(s["rejected"] / N, th["P_block"], 0.05, "Erlang B blocking probability")
+    assert_close(s["L"], th["L"], 0.05, "M/M/4/4 L")
+    assert s["Wq"] == 0  # nobody ever waits
+
+
+@pytest.mark.slow
 @pytest.mark.parametrize("disc", [discipline.FILO, discipline.SIRO])
 def test_order_independent_disciplines_have_same_mean_as_fifo(disc):
     """For M/M/1, any discipline that ignores service times has the same mean W as FIFO."""

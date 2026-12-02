@@ -1,9 +1,22 @@
-from numpy import random
 
-from pyqsys.pqs_distribution import distribution, random_generator
+from pyqsys.pqs_distribution import derived_rng, distribution, random_generator
 from pyqsys.pqs_discipline import discipline
 from pyqsys.pqs_customer import customer
 from pyqsys.node.pqs_queue_network_abstract_object import qn_abstract_object
+
+def _check_waiting_room_capacity(value):
+    """waiting_room_capacity: None = unlimited, 0 = no waiting room (a customer who
+    finds every server busy is rejected), n > 0 = at most n customers waiting (C9)."""
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise TypeError("waiting_room_capacity must be None (unlimited) or an int >= 0, "
+                        "got %r" % (value,))
+    if value < 0:
+        raise ValueError("waiting_room_capacity must be None (unlimited) or an int >= 0, "
+                         "got %r" % (value,))
+    return value
+
 
 def _current_visit_times(event_list, node):
     """Return (enter_time, start_time) of the customer's current visit to `node`.
@@ -115,7 +128,7 @@ class _queue_metrics_2():
 class queue(qn_abstract_object):
     def __init__(self,
                  name:str,
-                 waiting_room_capacity: int = 0,
+                 waiting_room_capacity: int = None,
                  server_capacity: int = 1,
                  service_dicipline: discipline = discipline.FIFO,
                  service_process: distribution = distribution.M,
@@ -124,9 +137,9 @@ class queue(qn_abstract_object):
 
         super(queue, self).__init__(name)
 
-        # Maximum number of customers inline
-        # 0 means illimited
-        self.waiting_room_capacity = waiting_room_capacity
+        # Maximum number of customers waiting (not counting those in service):
+        # None = unlimited, 0 = no waiting room, n = at most n waiting.
+        self.waiting_room_capacity = _check_waiting_room_capacity(waiting_room_capacity)
         
         # Number of servers available 
         self.server_capacity = server_capacity
@@ -141,6 +154,11 @@ class queue(qn_abstract_object):
         # service processing distribution
         self.service_process = service_process
         self.rnd_generator = random_generator(service_process, **distribution_param)
+
+        # SIRO picks the next customer from its own stream, derived from the
+        # service seed, so seeded runs are reproducible (R1) and the service
+        # times stay the same whatever the discipline.
+        self.selection_rng = derived_rng(self.rnd_generator.seed, stream=1)
 
         #metrics
         self.metrics_2 = _queue_metrics_2(self.queue_name, stat_indicator)
@@ -160,7 +178,7 @@ class queue(qn_abstract_object):
                 customer = self.list_waiting_customers.pop(-1)
             
             elif self.service_discipline == discipline.SIRO :
-                index = random.randint(0, len(self.list_waiting_customers) )
+                index = int(self.selection_rng.integers(len(self.list_waiting_customers)))
                 # log 
                 #print ("customer:",index,"choosen from:",len(self.list_waiting_customers))
                 customer = self.list_waiting_customers.pop(index)
@@ -219,11 +237,12 @@ class queue(qn_abstract_object):
         # log the customer event 
         the_customer.add_event(self, "EVENT_ENTER_QUEUE", time)
 
-        # checking the waiting list avaibility 
-        if self.waiting_room_capacity == 0 or  \
-            len(self.list_waiting_customers) < self.waiting_room_capacity :
-            pass
-        else:
+        # Admission: a customer is rejected only when every server is busy AND
+        # the waiting room is full (None = unlimited, 0 = no waiting room).
+        server_free = self.server_capacity > len(self.list_customers_benning_served)
+        room_left = self.waiting_room_capacity is None or \
+            len(self.list_waiting_customers) < self.waiting_room_capacity
+        if not server_free and not room_left:
             self.schedule("EVENT_REJECT_ENTER", self, the_customer, time)
             return
 
@@ -232,7 +251,7 @@ class queue(qn_abstract_object):
         the_customer.set_processing_time(processing_time)        
 
         # checking the server avaibility 
-        if self.server_capacity > len(self.list_customers_benning_served):
+        if server_free:
             self.schedule("EVENT_START_PROC", self, the_customer, time)
         else :
             self.list_waiting_customers.append(the_customer)

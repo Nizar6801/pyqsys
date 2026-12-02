@@ -22,7 +22,9 @@ Run from the repository root. `pytest.ini` restricts collection to `tests/`, bec
 | `test_networks.py` | Tandem queues (Burke), Jackson network with feedback + section time (Little), flow-splitter probabilities, closed network vs exact MVA |
 | `test_parser.py` | Every `.pqs` file in `Test_pqs_files/` loads and runs; a model built from a `.pqs` file gives *identical* results to the same model built in Python |
 | `test_regression.py` | Exact outputs of short seeded runs (golden values). A pure refactor must not change them |
-| `test_known_bugs.py` | One test per confirmed bug from `Analysis/1_analysis.md`, written as the behaviour we want |
+| `test_known_bugs.py` | One strict-xfail test per open bug, written as the behaviour we want (currently none) |
+| `test_fixed_bugs.py` | Regression tests for the bugs fixed so far |
+| `test_rejection.py` | Routing of rejected customers (C1), including sub-networks |
 | `theory.py` | The closed-form formulas used as reference |
 | `helpers.py` | Model builders, `summary()` of a queue's metrics, and `ExitSpy`, which measures sojourn times and throughput *independently* of the library's metrics |
 
@@ -31,7 +33,7 @@ Run from the repository root. `pytest.ini` restricts collection to `tests/`, bec
 - **Theory tests** are statistical: fixed seeds, long runs, 5–8 % tolerance. A failure means the simulator disagrees with queueing theory.
 - **Known bugs are `xfail(strict=True)`.** They are expected to fail today. When you fix one, its test starts passing, and pytest reports it as `XPASS(strict)`, which counts as a failure. Remove the `xfail` marker in the same commit. A fix can't go unnoticed, and a bug can't silently come back.
 - **Golden values** (`test_regression.py`) change for legitimate reasons when a fix changes results, for example C14 or a single seeded RNG. Check that the theory tests still pass, re-record the values, and say so in the commit message.
-- `conftest.py` seeds Python's and NumPy's *global* random generators before each test, because SIRO, the flow splitter and `run_CQN` still use them (R1–R3). Remove that fixture once every draw uses a seeded generator.
+- `conftest.py` checks, around every test, that Python's and NumPy's *global* random generators were not touched. Every random draw in PyQSys must come from a node's own seeded generator (R1–R3). Tests that use a flow splitter or `run_CQN` therefore pass a `seed=` so that they stay deterministic.
 
 ## What the suite already revealed
 

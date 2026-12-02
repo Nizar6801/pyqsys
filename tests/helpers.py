@@ -10,7 +10,7 @@ def make_generator(lam, seed=1, name="GEN"):
     return generator(name, distribution.M, distribution_param={"scale": 1 / lam, "seed": seed})
 
 
-def make_queue(mu, seed=2, name="Q", servers=1, waiting_room=0,
+def make_queue(mu, seed=2, name="Q", servers=1, waiting_room=None,
                disc=discipline.FIFO, dist=distribution.M, k=None):
     if dist == distribution.Ek:
         param = {"scale": 1 / (k * mu), "shape": k, "seed": seed}
