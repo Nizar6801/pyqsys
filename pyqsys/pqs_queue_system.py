@@ -238,7 +238,7 @@ class QueueSystem():
         # start dispatching the events
         self._dispatch_until(until=execution_time)
 
-    def run(self, customer_number = None, until = None):
+    def run(self, customer_number = None, until = None, drain = False):
         """Run the simulation of the queue network.
 
         Args:
@@ -248,9 +248,13 @@ class QueueSystem():
                 it are not processed.
             With neither, the run stops after 10 customers (the old default).
             With both, it stops at whichever comes first.
+            drain (bool): once the run stops, create no new customer but keep
+                going until every customer in the system has left, so that all
+                of them are measured.
 
         After the run, end_time holds the end of the simulated period: `until`
-        if it was given and reached, otherwise the time of the last event.
+        if it was given and reached, otherwise the time of the last event
+        (with drain: the last departure, if later).
         """
         if customer_number is None and until is None:
             customer_number = 10
@@ -267,9 +271,9 @@ class QueueSystem():
             if x[0] == "GENERATOR":
                self.scheduler.schedule("EVENT_GENERATE", x[1], None, 0) 
 
-        self._dispatch_until(until=until, customer_number=customer_number)
+        self._dispatch_until(until=until, customer_number=customer_number, drain=drain)
 
-    def _dispatch_until(self, until=None, customer_number=None):
+    def _dispatch_until(self, until=None, customer_number=None, drain=False):
         """Process events in time order until the time limit, the number of
         generated customers, or the end of the event list."""
         generated = 0
@@ -296,6 +300,24 @@ class QueueSystem():
             # no event left: with a time limit, the system just stays idle until it
             reached_time_limit = until is not None
         self.end_time = until if reached_time_limit else last_time
+
+        if drain and not self._stop_requested:
+            self._drain()
+
+    def _drain(self):
+        """Let the customers in the system finish: process every remaining event
+        except the creation of new customers."""
+        while self.scheduler.get_event_count() != 0:
+            ev = self.scheduler.get_next_event()
+            if ev.type == "EVENT_GENERATE":
+                continue            # no new customer
+            notification = self._notification(ev) if self._listeners else None
+            self._dispatch(ev)
+            self.end_time = max(self.end_time, ev.time)
+            if notification is not None:
+                self._notify(notification)
+                if self._stop_requested:
+                    break
 
     # --- live callbacks ---------------------------------------------------------
 

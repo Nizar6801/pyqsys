@@ -55,6 +55,17 @@ qs.run(customer_number=50_000, until=2000) # whichever comes first
 
 After the run, `qs.end_time` is the end of the simulated period, and `summary()` uses it as the end of the observation window. A fixed duration is the natural choice for replications: every replication then covers the same period.
 
+### Draining: let the last customers finish
+
+When a run stops, the customers still in the system are never measured: their time in the system is unknown. With `drain=True`, the run stops creating customers at the limit, but keeps going until every customer inside has left:
+
+```python
+qs.run(customer_number=1000, drain=True)   # all 1000 customers leave and are measured
+qs.run(until=2000, drain=True)             # nobody arrives after t = 2000
+```
+
+`end_time` is then the last departure. The run up to the limit is exactly the same: `summary(end_time=2000)` gives the same numbers with or without draining. Draining matters when each customer counts, for example a fixed batch of jobs. For long steady-state runs, it changes little. `replicate()` accepts `drain=True` too.
+
 ## 4. Replications and confidence intervals
 
 `replicate()` runs a model several times with independent random streams and returns, for every measure, the mean with a Student-t confidence interval.

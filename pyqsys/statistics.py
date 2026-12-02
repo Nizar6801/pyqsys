@@ -100,7 +100,7 @@ def confidence_interval(values, confidence=0.95):
 
 
 def replicate(model, replications=30, seed=None, warmup=0.0, confidence=0.95,
-              customer_number=None, until=None):
+              customer_number=None, until=None, drain=False):
     """Run `model` several times with independent random streams.
 
     Args:
@@ -110,7 +110,7 @@ def replicate(model, replications=30, seed=None, warmup=0.0, confidence=0.95,
         seed: master seed. The same master seed gives the same results.
         warmup: start of each run to ignore (see queue.summary()).
         confidence: 0.90, 0.95 or 0.99.
-        customer_number, until: how long each run lasts (see queue_system.run()).
+        customer_number, until, drain: how long each run lasts (see QueueSystem.run()).
 
     Returns:
         {node name: {measure: Estimate}} for every node with stat_indicator=True,
@@ -124,7 +124,7 @@ def replicate(model, replications=30, seed=None, warmup=0.0, confidence=0.95,
     runs = []
     for child in master.spawn(replications):
         qs = model(Seeds(child))
-        qs.run(customer_number=customer_number, until=until)
+        qs.run(customer_number=customer_number, until=until, drain=drain)
         runs.append(qs.summary(warmup))
 
     results = {}
