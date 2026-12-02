@@ -1,3 +1,4 @@
+import math
 from enum import Enum
 from numpy import random
 import numpy as np
@@ -19,6 +20,10 @@ class Distribution(str,Enum):
     M = 1  # M for a Poisson arrival distribution
     Ek = 2  # erlang distribution with shape = k
     G = 3  # G for a general distribution (mean and variance)
+    D = 4  # deterministic: always the same value
+    U = 5  # uniform between low and high
+    H2 = 6  # hyper-exponential (2 phases): more variable than exponential
+    Empirical = 7  # drawn from a list of observed values
     def __str__(self):
         return self.name
     def __repr__(self):
@@ -32,7 +37,19 @@ _REQUIRED_PARAMETERS = {
     "M": ("scale",),             # exponential, mean = scale
     "Ek": ("scale", "shape"),    # Erlang-k (gamma), mean = shape * scale
     "G": ("mean", "variance"),   # general: gamma with the given mean and variance
+    "D": ("value",),             # deterministic: always `value`
+    "U": ("low", "high"),        # uniform on [low, high]
+    "H2": ("mean", "scv"),       # hyper-exponential with this mean and squared coefficient of variation
+    "Empirical": ("values",),    # one of the observed values, each equally likely
 }
+
+
+def _number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _positive(value):
+    return _number(value) and value > 0
 
 
 class RandomGenerator ():
@@ -64,7 +81,7 @@ class RandomGenerator ():
             self.scale = kwargs["scale"]
             self.shape = kwargs["shape"]
 
-        else:  # distribution.G
+        elif dist == distribution.G:
             mean, variance = kwargs["mean"], kwargs["variance"]
             if mean <= 0 or variance <= 0:
                 raise ValueError("Distribution G needs mean > 0 and variance > 0")
@@ -73,11 +90,49 @@ class RandomGenerator ():
             self.shape = mean * mean / variance
             self.scale = variance / mean
 
+        elif dist == distribution.D:
+            if not _positive(kwargs["value"]):
+                raise ValueError("Distribution D needs value > 0, got %r" % (kwargs["value"],))
+            self.value = float(kwargs["value"])
+
+        elif dist == distribution.U:
+            low, high = kwargs["low"], kwargs["high"]
+            if not (_number(low) and _number(high)) or low < 0 or high <= low:
+                raise ValueError("Distribution U needs 0 <= low < high, got low=%r, high=%r" % (low, high))
+            self.low, self.high = float(low), float(high)
+
+        elif dist == distribution.H2:
+            mean, scv = kwargs["mean"], kwargs["scv"]
+            if not _positive(mean) or not _number(scv) or scv < 1:
+                raise ValueError("Distribution H2 needs mean > 0 and scv >= 1, got mean=%r, scv=%r"
+                                 % (mean, scv))
+            # balanced means: p / mu1 = (1 - p) / mu2. This gives the requested
+            # mean and squared coefficient of variation (scv = variance / mean^2).
+            self.p = (1 + math.sqrt((scv - 1) / (scv + 1))) / 2
+            self.mean1 = mean / (2 * self.p)
+            self.mean2 = mean / (2 * (1 - self.p))
+
+        else:  # distribution.Empirical
+            values = kwargs["values"]
+            if isinstance(values, (str, bytes)) or not hasattr(values, "__len__") or len(values) == 0 \
+                    or not all(_number(v) and v >= 0 for v in values):
+                raise ValueError("Distribution Empirical needs a non-empty list of numbers >= 0")
+            self.values = [float(v) for v in values]
+
     def get_random(self):
-        if self.distribution == distribution.M :
+        d = self.distribution
+        if d == distribution.M :
             return self.rng.exponential(self.scale)
-        else:  # Ek and G are both drawn from a gamma distribution
+        if d in (distribution.Ek, distribution.G):  # both are gamma distributions
             return self.rng.gamma(self.shape, self.scale)
+        if d == distribution.D:
+            return self.value
+        if d == distribution.U:
+            return self.rng.uniform(self.low, self.high)
+        if d == distribution.H2:
+            mean = self.mean1 if self.rng.random() < self.p else self.mean2
+            return self.rng.exponential(mean)
+        return self.values[int(self.rng.integers(len(self.values)))]   # Empirical
 
 
 # Old name, kept so that existing code and .pqs files keep working

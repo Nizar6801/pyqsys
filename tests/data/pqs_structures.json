@@ -110,9 +110,7 @@
    "type": "SubNetwork:station"
   },
   {
-   "destinations": [
-    null
-   ],
+   "destinations": null,
    "kind": "SUBNET",
    "members": [
     {
@@ -230,9 +228,7 @@
    "type": "SubNetwork:station"
   },
   {
-   "destinations": [
-    null
-   ],
+   "destinations": null,
    "kind": "SUBNET",
    "members": [
     {
@@ -376,9 +372,7 @@
    "type": "Generator"
   },
   {
-   "destinations": [
-    null
-   ],
+   "destinations": null,
    "discipline": "FIFO",
    "kind": "QUEUE",
    "name": "queue1",
@@ -503,9 +497,7 @@
    "type": "Generator"
   },
   {
-   "destinations": [
-    null
-   ],
+   "destinations": null,
    "discipline": "FIFO",
    "kind": "QUEUE",
    "name": "queue1",
@@ -688,9 +680,7 @@
    "type": "Generator"
   },
   {
-   "destinations": [
-    null
-   ],
+   "destinations": null,
    "discipline": "PS",
    "kind": "QUEUE",
    "name": "queue1",
@@ -725,9 +715,7 @@
    "type": "Generator"
   },
   {
-   "destinations": [
-    null
-   ],
+   "destinations": null,
    "discipline": "FIFO",
    "kind": "QUEUE",
    "name": "queue1",

@@ -88,7 +88,21 @@ All other keys are passed to the node's constructor as keyword arguments:
 | `SectionEdge` | `stat_indicator` |
 | a sub-network class | none besides `id` and `name` |
 
-`generation_process` and `service_process` take a distribution name (`"M"`, `"Ek"`, `"G"`). `service_discipline` takes a discipline name (`"FIFO"`, `"FILO"`, `"SIRO"`, `"SPT"`, `"BIFS"`, `"PRIO"`, `"PRIO_PREEMPTIVE"`, `"PS"`). An unknown key is an error.
+`generation_process` and `service_process` take a distribution name: `"M"`, `"Ek"`, `"G"`, `"D"`, `"U"`, `"H2"` or `"Empirical"`. Its parameters go in `distribution_param`, see the table in section 3.4. `service_discipline` takes a discipline name (`"FIFO"`, `"FILO"`, `"SIRO"`, `"SPT"`, `"BIFS"`, `"PRIO"`, `"PRIO_PREEMPTIVE"`, `"PS"`). An unknown key is an error.
+
+### 3.4 Distributions and their parameters
+
+| Name | Law | `distribution_param` keys |
+|---|---|---|
+| `M` | exponential | `scale` (the mean) |
+| `Ek` | Erlang-k | `scale`, `shape` (k); mean = shape × scale |
+| `G` | gamma with a given mean and variance | `mean`, `variance` |
+| `D` | deterministic | `value` |
+| `U` | uniform | `low`, `high` |
+| `H2` | hyper-exponential, two phases with balanced means | `mean`, `scv` (squared coefficient of variation, ≥ 1) |
+| `Empirical` | one of the observed values, each equally likely | `values` (a list) |
+
+Every law also takes `seed`.
 
 ### 3.2 Links: `<Network>`
 
@@ -102,7 +116,7 @@ Each level-1 line names a declared node, `Name:`, and adds it to the network. It
 A destination is written as the `id` of a node, or `None` (the customer leaves the system). Some nodes take a list, written with commas:
 
 - `Generator`, `Queue`, `PSQueue`, sub-network: one destination (`destination: 2`).
-- `FlowSplitter`: one destination per probability, in the same order (`destination: "q1", "q2", "q3"`). A single destination is allowed.
+- `FlowSplitter`: one destination per probability, in the same order (`destination: "q1", "q2", "q3"`). A single destination is allowed. The probabilities must be numbers ≥ 0 that add up to 1, and there must be exactly as many destinations as probabilities; otherwise loading the model fails with the line concerned.
 - `SectionEdge`: two destinations: the first node inside the section, then the first node after it, or `None` (`destination: 4, None`).
 
 Nodes are added in the order they are listed. A flow splitter or a section must come **after** its destinations (the network checks it). A node can be listed only once. Several links rules are allowed; they are applied in file order. Their names don't matter, but `<Network>` is the convention.

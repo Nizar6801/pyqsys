@@ -18,17 +18,20 @@ class FlowSplitter(qn_abstract_object):
 
         self.rng = random.default_rng(seed)
 
-        self.queue_indexes=[]
-        self.probability_list = probability_list
-        i=0
-        probability_somme = 0
-        for x in self.probability_list:
-            self.queue_indexes.append(i)
-            probability_somme += x
-            i +=1
-        
-        if probability_somme > 1 :
-            raise ValueError("flow_splitter '%s': the probabilities add up to %r, more than 1" % (name, probability_somme))
+        # one probability per destination, each >= 0, adding up to 1
+        if isinstance(probability_list, (str, bytes)) or not hasattr(probability_list, "__len__") \
+                or len(probability_list) == 0:
+            raise ValueError("flow_splitter '%s': probability_list must be a non-empty list" % name)
+        for p in probability_list:
+            if isinstance(p, bool) or not isinstance(p, (int, float)) or p < 0:
+                raise ValueError("flow_splitter '%s': every probability must be a number >= 0, got %r"
+                                 % (name, p))
+        probability_somme = sum(probability_list)
+        if abs(probability_somme - 1) > 1e-9:
+            raise ValueError("flow_splitter '%s': the probabilities add up to %.10g instead of 1"
+                             % (name, probability_somme))
+        self.probability_list = [float(p) for p in probability_list]
+        self.queue_indexes = list(range(len(self.probability_list)))
 
     def event_enter(self, customer, time):
         """Trigeres the 'Enter' event

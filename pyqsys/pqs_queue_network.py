@@ -11,12 +11,18 @@ import numbers
 
 class QueueNetwork():
  
-    def __init__(self,cbk_scheduler):
+    def __init__(self, cbk_scheduler, on_exit=None):
+        """
+        cbk_scheduler: schedule(event_type, node, customer, time) of the simulation.
+        on_exit: on_exit(time, customer, rejected), called when a customer has no
+            destination left. None: it leaves the system (the main network). A
+            sub-network uses it to hand the customer back to its parent network.
+        """
         self.queue_network= []
         # routing table: node -> its entry in queue_network (first entry wins)
         self._routes = {}
         self.schedule =cbk_scheduler
-        #self.send_to_next = cbk_move_customer
+        self._on_exit = on_exit
 
     def _register(self, entry):
         """Add a (type, node, destinations, rejection destination) entry."""
@@ -207,6 +213,9 @@ class QueueNetwork():
                 raise ValueError("destination '%s' must be added to the network before the node that sends customers to it" % x.get_queue_name())
             
         node.set_environment ( self.schedule, self.send_to_next)
+        if len(destination) != len(node.probability_list):
+            raise ValueError("flow_splitter '%s' has %d probabilities but %d destinations"
+                             % (node.get_queue_name(), len(node.probability_list), len(destination)))
         self._register(("SPLITTER",node, destination, None))
 
     def add_section_edge(self, node: section_edge, destination:list):
@@ -284,16 +293,19 @@ class QueueNetwork():
         
         route = self._routes.get(current_queue)
         if route is None:
-            # the node is not part of this network: the customer leaves the system
+            # the node is not part of this network: the customer leaves it
+            self._leave(time, customer_leaving, rejected=False)
             return
         destinations, rejection_destination = route[2], route[3]
 
         if rejection_indicator == True:
             # A rejected customer goes to the rejection destination if there is
-            # one, otherwise it leaves the system. It must never continue to the
+            # one, otherwise it leaves the network. It must never continue to the
             # normal destination.
             if rejection_destination is not None:
                 self.schedule("EVENT_ENTER_QUEUE", rejection_destination, customer_leaving, time)
+            else:
+                self._leave(time, customer_leaving, rejected=True)
             return
 
         if destinations is not None:
@@ -303,7 +315,14 @@ class QueueNetwork():
             destination = destinations[destination_queue_index]
             if destination is not None:
                 self.schedule("EVENT_ENTER_QUEUE", destination, customer_leaving, time)
-        # otherwise: no destination, the customer leaves the system
+                return
+        # no destination: the customer leaves the network
+        self._leave(time, customer_leaving, rejected=False)
+
+    def _leave(self, time, customer_leaving, rejected):
+        if self._on_exit is not None:
+            self._on_exit(time, customer_leaving, rejected)
+        # otherwise the customer leaves the system: nothing to do
 
 
 # Old name, kept so that existing code and .pqs files keep working
