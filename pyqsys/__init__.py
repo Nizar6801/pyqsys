@@ -30,7 +30,8 @@ from pyqsys.pqs_queue_network import QueueNetwork, queue_network
 from pyqsys.pqs_queue_system import QueueSystem, SimulationEvent, queue_system
 from pyqsys.lang.pqs import ParserException
 from pyqsys.statistics import (Estimate, Seeds, batch_means, compare, confidence_interval,
-                               profile, replicate, replicate_to_precision)
+                               cost_rate, profile, replicate, replicate_to_precision,
+                               suggest_warmup, to_dataframe, to_rows)
 
 __all__ = [
     # simulation
@@ -40,6 +41,7 @@ __all__ = [
     "Node", "Customer", "Scheduler", "QueueNetwork", "RandomGenerator",
     # statistics
     "replicate", "replicate_to_precision", "compare", "profile", "batch_means",
+    "suggest_warmup", "cost_rate", "to_rows", "to_dataframe",
     "confidence_interval", "Estimate", "Seeds",
     # .pqs models
     "ParserException",

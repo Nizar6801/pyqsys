@@ -23,8 +23,9 @@ from collections import namedtuple
 
 import numpy as np
 
-__all__ = ["Estimate", "Seeds", "batch_means", "compare", "confidence_interval", "profile",
-           "replicate", "replicate_to_precision", "t_quantile"]
+__all__ = ["Estimate", "Seeds", "batch_means", "compare", "confidence_interval", "cost_rate",
+           "profile", "replicate", "replicate_to_precision", "suggest_warmup", "t_quantile",
+           "to_dataframe", "to_rows"]
 
 
 Estimate = namedtuple("Estimate", ["mean", "half_width", "low", "high", "confidence", "n", "values"])
@@ -100,22 +101,25 @@ def confidence_interval(values, confidence=0.95):
     return Estimate(mean, half_width, mean - half_width, mean + half_width, confidence, n, values)
 
 
-# the key of the whole network's results in replicate()
+# the keys of the whole network's results and of the costs in replicate()
 NETWORK = "(network)"
+COST = "(cost)"
 
 
-def _run(model, child, warmup, customer_number, until, drain, target_wait):
-    """One replication: (summary, network summary). `child` is copied, so the
-    same child given twice gives the same seeds (common random numbers)."""
+def _run(model, child, warmup, customer_number, until, drain, target_wait, costs=None):
+    """One replication: (summary, network summary, cost or None). `child` is
+    copied, so the same child given twice gives the same seeds (common random
+    numbers)."""
     fresh = np.random.SeedSequence(child.entropy, spawn_key=child.spawn_key)
     qs = model(Seeds(fresh))
     qs.run(customer_number=customer_number, until=until, drain=drain)
-    return qs.summary(warmup, target_wait=target_wait), qs.network_summary(warmup)
+    cost = _flat_cost(cost_rate(qs, warmup, **costs)) if costs else None
+    return qs.summary(warmup, target_wait=target_wait), qs.network_summary(warmup), cost
 
 
 def _combine(runs, confidence):
     """{node: {measure: Estimate}} from a list of (summary, network summary)."""
-    summaries = [summary for summary, _ in runs]
+    summaries = [run[0] for run in runs]
     results = {}
     for name in summaries[0]:
         results[name] = _estimates([run[name] for run in summaries], confidence)
@@ -126,9 +130,11 @@ def _combine(runs, confidence):
                 if all(p is not None for p in per_run):
                     classes[cls] = _estimates(per_run, confidence)
             results[name]["classes"] = classes
-    networks = [network for _, network in runs]
+    networks = [run[1] for run in runs]
     if all(n is not None for n in networks):
         results[NETWORK] = _estimates(networks, confidence)
+    if all(run[2] is not None for run in runs):
+        results[COST] = _estimates([run[2] for run in runs], confidence)
     return results
 
 
@@ -138,7 +144,7 @@ def _check_replications(replications, name="replications"):
 
 
 def replicate(model, replications=30, seed=None, warmup=0.0, confidence=0.95,
-              customer_number=None, until=None, drain=False, target_wait=None):
+              customer_number=None, until=None, drain=False, target_wait=None, costs=None):
     """Run `model` several times with independent random streams.
 
     Args:
@@ -150,6 +156,9 @@ def replicate(model, replications=30, seed=None, warmup=0.0, confidence=0.95,
         confidence: 0.90, 0.95 or 0.99.
         customer_number, until, drain: how long each run lasts (see QueueSystem.run()).
         target_wait: adds each queue's service_level (see QueueSystem.summary()).
+        costs: a dict of cost_rate() arguments, e.g. {"server": 1, "waiting": 5}:
+            adds "(cost)" with an Estimate of the total cost per unit of time
+            and of each node's.
 
     Returns:
         {node name: {measure: Estimate}} for every node with stat_indicator=True,
@@ -161,7 +170,7 @@ def replicate(model, replications=30, seed=None, warmup=0.0, confidence=0.95,
     """
     _check_replications(replications)
     master = np.random.SeedSequence(seed)
-    runs = [_run(model, child, warmup, customer_number, until, drain, target_wait)
+    runs = [_run(model, child, warmup, customer_number, until, drain, target_wait, costs)
             for child in master.spawn(replications)]
     return _combine(runs, confidence)
 
@@ -216,7 +225,7 @@ def replicate_to_precision(model, node, measure="W", relative=0.02, absolute=Non
 
 
 def compare(model_a, model_b, replications=30, seed=None, warmup=0.0, confidence=0.95,
-            customer_number=None, until=None, drain=False, target_wait=None):
+            customer_number=None, until=None, drain=False, target_wait=None, costs=None):
     """Compare two designs with common random numbers.
 
     Each replication runs both models with the same seeds: model_a(seeds) and
@@ -227,15 +236,16 @@ def compare(model_a, model_b, replications=30, seed=None, warmup=0.0, confidence
 
     Returns {"A": results of model_a, "B": results of model_b,
              "difference": {node: {measure: Estimate of B - A}}} for the nodes
-    and measures present in both (and "(network)"). If the interval of a
-    difference does not contain 0, the designs differ for that measure.
+    and measures present in both (and "(network)", and "(cost)" with costs=).
+    If the interval of a difference does not contain 0, the designs differ
+    for that measure.
     """
     _check_replications(replications)
     master = np.random.SeedSequence(seed)
     runs_a, runs_b = [], []
     for child in master.spawn(replications):
-        runs_a.append(_run(model_a, child, warmup, customer_number, until, drain, target_wait))
-        runs_b.append(_run(model_b, child, warmup, customer_number, until, drain, target_wait))
+        runs_a.append(_run(model_a, child, warmup, customer_number, until, drain, target_wait, costs))
+        runs_b.append(_run(model_b, child, warmup, customer_number, until, drain, target_wait, costs))
 
     def differences(get):
         out = {}
@@ -256,6 +266,8 @@ def compare(model_a, model_b, replications=30, seed=None, warmup=0.0, confidence
     network = differences(lambda run: run[1])
     if network:
         difference[NETWORK] = network
+    if costs:
+        difference[COST] = differences(lambda run: run[2])
     return {"A": _combine(runs_a, confidence), "B": _combine(runs_b, confidence),
             "difference": difference}
 
@@ -461,3 +473,157 @@ def profile(system, node, period, slots, skip_periods=0, target_wait=None, confi
             slot[m] = confidence_interval(v, confidence) if len(v) >= 2 else None
         result.append(slot)
     return result
+
+
+# --- costs ---------------------------------------------------------------------
+
+def _per_node(value, name):
+    if isinstance(value, dict):
+        return value.get(name, 0)
+    return value
+
+
+def cost_rate(system, warmup=0.0, waiting=0.0, in_system=0.0, server=0.0, lost=0.0):
+    """Cost per unit of time of each queue and of the whole system, over
+    [warmup, end of the run]:
+
+        waiting * Lq + in_system * L + server * servers + lost * (lost customers / time)
+
+    waiting: cost per customer and unit of time spent waiting.
+    in_system: cost per customer and unit of time spent in the queue (waiting
+        or being served).
+    server: cost per server and unit of time (paid whether busy or not).
+    lost: cost per customer rejected, balking or abandoning.
+    Each can be a number (the same for every queue) or a dict {node name: value}
+    (missing names cost 0). Only nodes that collect statistics are counted.
+
+    Returns {"total": rate, "nodes": {name: {"waiting", "in_system", "servers",
+    "lost", "total"}}}. replicate(costs={...}) and compare(costs={...}) give
+    confidence intervals for them.
+    """
+    summaries = system.summary(warmup)
+    nodes = {}
+    for name, s in summaries.items():
+        if "Lq" not in s:                      # a section: no costs
+            continue
+        duration = s["end_time"] - s["warmup"]
+        servers = len(s["server_utilization"]) if s.get("server_utilization") else 1
+        lost_customers = s["rejected"] + s["balked"] + s["abandoned"]
+        parts = {"waiting": _per_node(waiting, name) * s["Lq"],
+                 "in_system": _per_node(in_system, name) * s["L"],
+                 "servers": _per_node(server, name) * servers,
+                 "lost": _per_node(lost, name) * lost_customers / duration}
+        parts["total"] = sum(parts.values())
+        nodes[name] = parts
+    return {"total": sum(n["total"] for n in nodes.values()), "nodes": nodes}
+
+
+def _flat_cost(cost):
+    """{"total": x, "<node>": node total} for replicate()."""
+    flat = {"total": cost["total"]}
+    for name, parts in cost["nodes"].items():
+        flat[name] = parts["total"]
+    return flat
+
+
+# --- warm-up detection ---------------------------------------------------------------
+
+def suggest_warmup(node, measure="L", end_time=None, observations=500, batch=5):
+    """Suggest a warm-up with the MSER-5 rule (White, 1997).
+
+    The run is turned into a series: for "L", the time-average number of
+    customers over `observations` equal slices of [0, end_time]; for "W" or
+    "Wq", the times of the customers in the order they arrived. The series is
+    averaged in batches of `batch` values, and the warm-up is the start d that
+    minimizes the variance of the mean of what is left, sum((y - mean)^2) /
+    (n - d)^2, over the first half of the batches.
+
+    Returns {"warmup": time to pass to summary(warmup=...), "measure",
+    "batches", "truncated" (batches removed), "reliable"}. reliable is False
+    when the best truncation is at the end of the first half: the run is too
+    short to see the end of the transient; make it longer.
+    """
+    if measure == "L":
+        end = end_time if end_time is not None else node.metrics_2.last_event_time
+        if end <= 0:
+            raise ValueError("nothing to analyse: run the simulation first")
+        intervals = np.array(node.metrics_2.intervals(end), dtype=float)
+        edges = np.linspace(0, end, observations + 1)
+        values = []
+        for a, b in zip(edges[:-1], edges[1:]):
+            overlap = np.clip(np.minimum(intervals[:, 1], b) - np.maximum(intervals[:, 0], a), 0, None)
+            values.append(float(np.dot(overlap, intervals[:, 2] + intervals[:, 3])) / (b - a))
+        times = edges[:-1]
+    elif measure in ("W", "Wq"):
+        rows = node.metrics_2.schape_times[1:]
+        if end_time is not None:
+            rows = [r for r in rows if r[0] <= end_time]
+        rows = sorted(rows, key=lambda r: r[0] - r[3])          # by arrival
+        values = [r[3] if measure == "W" else r[1] for r in rows]
+        times = [r[0] - r[3] for r in rows]
+    else:
+        raise ValueError("measure must be 'L', 'W' or 'Wq'")
+    n = len(values) // batch
+    if n < 10:
+        raise ValueError("too few observations for MSER (%d batches): run longer" % n)
+    y = np.array(values[:n * batch], dtype=float).reshape(n, batch).mean(axis=1)
+    best, best_d = math.inf, 0
+    for d in range(n // 2 + 1):
+        rest = y[d:]
+        stat = float(((rest - rest.mean()) ** 2).sum()) / (n - d) ** 2
+        if stat < best:
+            best, best_d = stat, d
+    return {"warmup": float(times[best_d * batch]) if best_d else 0.0,
+            "measure": measure, "batches": n, "truncated": best_d,
+            "reliable": best_d < n // 2}
+
+
+# --- results as a table -------------------------------------------------------------
+
+def to_rows(results):
+    """Turn summary(), network_summary() or replicate() results into a list of
+    rows (dicts), one per node and measure, for a spreadsheet or pandas:
+
+    - summary(): {"node", "measure", "value"};
+    - replicate()/compare()["difference"]: {"node", "measure", "mean",
+      "half_width", "low", "high", "n"}.
+    Per-class results get the node "node/class"; a list (server_utilization)
+    gives one row per server, "server_utilization[1]", ...
+    """
+    rows = []
+
+    def add(node, measure, value):
+        if isinstance(value, Estimate):
+            rows.append({"node": node, "measure": measure, "mean": value.mean,
+                         "half_width": value.half_width, "low": value.low,
+                         "high": value.high, "n": value.n})
+        elif isinstance(value, list):
+            for i, v in enumerate(value, 1):
+                add(node, "%s[%d]" % (measure, i), v)
+        elif value is None or _is_number(value):
+            rows.append({"node": node, "measure": measure, "value": value})
+
+    if "warmup" in results and "end_time" in results:
+        results = {"": results}                   # a single node's summary
+    for node, measures in results.items():
+        if not isinstance(measures, dict):
+            continue                              # "replications", "precision_reached"
+        for measure, value in measures.items():
+            if measure in ("warmup", "end_time"):
+                continue
+            if measure == "classes":
+                for cls, per_class in value.items():
+                    for m, v in per_class.items():
+                        add("%s/%s" % (node, cls), m, v)
+            else:
+                add(node, measure, value)
+    return rows
+
+
+def to_dataframe(results):
+    """to_rows() as a pandas DataFrame (pandas must be installed)."""
+    try:
+        import pandas as pd
+    except ImportError:
+        raise ImportError("to_dataframe needs pandas: pip install pandas, or use to_rows()") from None
+    return pd.DataFrame(to_rows(results))

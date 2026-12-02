@@ -218,6 +218,25 @@ class _queue_metrics_2():
         if self.collect_data and period is not None:
             self.blocked_log[period][1] = time
 
+    def _busy_periods(self, intervals, warmup, end_time):
+        """Busy periods (at least one customer present) and idle periods that
+        start and end inside [warmup, end_time]: (number of busy periods,
+        mean busy length, mean idle length)."""
+        busy, idle = [], []
+        state, since = None, None              # None until the window starts
+        for start, end, waiting, in_service in intervals:
+            if end <= warmup or start >= end_time or end <= start:
+                continue
+            present = waiting + in_service > 0
+            if state is None:
+                state, since = present, None   # entered mid-period: not counted
+                continue
+            if present != state:
+                if since is not None:
+                    (idle if present else busy).append(start - since)
+                state, since = present, start
+        return len(busy), _mean(busy), _mean(idle)
+
     def _blocked_average(self, warmup, end_time):
         """Time-average number of servers holding a blocked customer."""
         total = 0.0
@@ -382,6 +401,8 @@ class _queue_metrics_2():
         arrivals = rejected + balked + in_window.count("in")
 
         L = (area_queue + area_service) / duration
+        busy_periods, busy_period_mean, idle_period_mean = self._busy_periods(
+            intervals, warmup, end_time)
         servers_down, servers_on_vacation = self._server_averages(warmup, end_time)
 
         # per customer class: rows of the times table with their class
@@ -451,6 +472,9 @@ class _queue_metrics_2():
                               if target_wait is not None else None),
             "target_wait": target_wait,
             "N_max": n_max,
+            "busy_periods": busy_periods,
+            "busy_period_mean": busy_period_mean,
+            "idle_period_mean": idle_period_mean,
             **spread("W", totals),
             **spread("Wq", waits),
             "customers_measured": len(measured),

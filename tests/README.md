@@ -41,6 +41,7 @@ Run from the repository root. The pytest settings in `pyproject.toml` restrict c
 | `test_breakdowns_batches.py` | Breakdowns against the exact Markov chain, resume and restart, interrupted customers finish, blocked customers on a broken server; vacations against the decomposition result; batches against M^X/M/1, one server per customer of a batch; the drain ends; `.pqs` |
 | `test_spread.py` | Percentiles of W and Wq (M/M/1, with replications), probability of waiting and service level (Erlang C), number distribution (M/M/1, M/M/1/K), whole-network times and losses (tandem, M/M/1/K), per-class results, blocked servers (Markov chain) |
 | `test_decisions.py` | `compare()` (exact difference, common random numbers narrow the interval), `replicate_to_precision()` (stops at the target, same runs as `replicate()`), utilization of each server (Erlang B with ordered entry, preemption, breakdowns, blocking), `profile()` (daily schedule, slots, waits counted by arrival) |
+| `test_analysis_tools.py` | MSER-5 warm-up (overloaded start, light queue, too-short run), busy periods (M/M/1 and fixed times), costs (M/M/c staffing optimum, parts, in `replicate()` and `compare()`), `to_rows()` and `to_dataframe()` |
 | `theory.py` | The closed-form formulas used as reference |
 | `helpers.py` | Model builders, `summary()` of a queue's metrics, and `ExitSpy`, which measures sojourn times and throughput *independently* of the library's metrics |
 

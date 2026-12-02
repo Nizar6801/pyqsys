@@ -34,6 +34,7 @@ print(s["QUEUE1"]["W"])
 | `waiting_probability` | fraction of the measured customers who had to wait |
 | `service_level`, `target_wait` | with `summary(target_wait=t)`: fraction of the measured customers who waited at most `t` |
 | `N_max` | largest number of customers present during the window |
+| `busy_periods`, `busy_period_mean`, `idle_period_mean` | periods with at least one customer present / with none, that start and end inside the window: their number and mean length |
 
 Nodes inside a sub-network (a station) are reported as `"station/node"`, for example `"S1/QUEUE1"`. A `section_edge` reports `L`, `W` (time spent inside the section) and `throughput`. You can also call `summary()` on a single node: `q1.summary(warmup=100, end_time=qs.end_time)`.
 
@@ -126,6 +127,30 @@ s = qs.summary(warmup=100)
 - `throughput`, `arrivals`, `rejected` count only the events after `warmup`.
 
 The warm-up is applied to the recorded data, so you can compare several warm-ups after a single run. A common way to choose it: plot the running average (for example the `numbers` table of `get_metrics("Full")`), and take a time after which the curve no longer drifts.
+
+### Choosing the warm-up automatically
+
+`suggest_warmup()` applies the **MSER-5** rule: it cuts the run into small batches, and chooses the start that makes the mean of what is left the most precise. Here the queue is overloaded for 300 time units, then normal; the backlog takes about 300 more units to clear:
+
+```python
+from pyqsys import QueueSystem, Queue, Generator, suggest_warmup
+
+qs = QueueSystem()
+q = Queue("Q", distribution_param={"scale": 1, "seed": 2}, stat_indicator=True)
+qs.add_queue(q)
+qs.add_generator(Generator("G", rate_schedule=[(0, 1.5), (300, 0.5)],
+                           distribution_param={"seed": 1}), q)
+qs.run(until=20_000)
+
+w = suggest_warmup(q, "L", end_time=qs.end_time)
+print("suggested warm-up:", w["warmup"])                                   # 600
+print("L with it:", round(qs.summary(warmup=w["warmup"])["Q"]["L"], 3))   # 0.977 (exact 1.0)
+print("L without:", round(qs.summary()["Q"]["L"], 3))                     # 2.446
+```
+
+- `measure` is `"L"` (the number of customers over time), `"W"` or `"Wq"` (the times of the customers in the order they arrived).
+- `w["reliable"]` is `False` when the best start is at the middle of the run, the latest the rule may choose: the transient lasts too long for this run, so make it longer.
+- With replications, choose the warm-up on one run, and use it for all of them.
 
 ## 3. `run(until=...)`: stop at a given time
 
@@ -319,3 +344,43 @@ With 8 agents, about 13 % of the callers hang up between 10:00 and 14:00, agains
 - `W`, `Wq` and `service_level` are those of the customers who **arrived** in the slot, even if they were served after it. The other measures are measured inside the slot.
 - `skip_periods` ignores the first periods (warm-up).
 - The days are treated as independent observations. This holds when the system empties between days, as here at night. Otherwise, use replications.
+
+### 6.5 Costs
+
+Many decisions are a trade-off: more servers cost more, but customers wait less. `cost_rate()` turns the results into a cost per unit of time:
+
+    waiting × Lq + in_system × L + server × servers + lost × (lost customers per unit of time)
+
+```python
+from pyqsys import cost_rate
+
+for servers in range(4, 8):
+    qs = QueueSystem()
+    q = Queue("Q", server_capacity=servers, distribution_param={"scale": 1, "seed": 2},
+              stat_indicator=True)
+    qs.add_queue(q)
+    qs.add_generator(Generator("G", distribution_param={"scale": 1 / 3, "seed": 1}), q)
+    qs.run(until=20_000)
+    cost = cost_rate(qs, warmup=200, server=1, waiting=5)
+    print(servers, "servers: cost per unit of time", round(cost["total"], 2))
+```
+
+A server costs 1 per unit of time and a waiting customer 5. The cost is lowest with **6 servers** (6.5 per unit of time, exact 6.50): with 5, the waiting costs more than the server saved, and with 7, the extra server costs more than the waiting it saves.
+
+- Each cost can be a number, or a dict `{node name: cost}` to give each queue its own.
+- `lost` is the cost of each customer rejected, balking or abandoning.
+- `replicate(..., costs={"server": 1, "waiting": 5})` and `compare(..., costs=...)` add `"(cost)"`, with confidence intervals for the total and for each queue.
+
+## 7. Results as a table
+
+`to_rows()` turns the results of `summary()`, `network_summary()`, `replicate()` or `compare()["difference"]` into a list of rows, one per node and measure. `to_dataframe()` gives the same as a pandas DataFrame (pandas must be installed):
+
+```python no-run
+from pyqsys import to_rows, to_dataframe
+
+rows = to_rows(results)          # [{"node": "Q", "measure": "W", "mean": ..., "half_width": ...}, ...]
+df = to_dataframe(results)       # pandas: filter, sort, pivot, export to Excel...
+df.pivot(index="measure", columns="node", values="mean")
+```
+
+Per-class results get the node name `"node/class"`, and the utilization of each server one row per server (`server_utilization[1]`, ...). To save the results of every node as a CSV file, see `save_summary_csv()` (section 1.3).
