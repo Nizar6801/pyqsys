@@ -11,6 +11,10 @@ All notable changes to PyQSys. The format follows [Keep a Changelog](https://kee
 - **Utilization of each server**: `summary()["server_utilization"]`, with ordered entry (a customer takes the free server with the lowest number); `replicate()` gives one interval per server; `plot_server_utilization()`; one CSV column per server in `save_summary_csv()`.
 - **Profiles**: `profile(system, node, period, slots)` gives results for each period of the day, with confidence intervals over the days; waits are counted in the slot where the customer arrived; `plot_profile()`.
 - Checked against the exact difference of two M/M/1 queues, Erlang B for ordered servers, and a daily schedule.
+- **Warm-up detection**: `suggest_warmup(node, "L" | "W" | "Wq")`, the MSER-5 rule, with a flag when the run is too short.
+- **Busy periods**: `summary()` reports `busy_periods`, `busy_period_mean` and `idle_period_mean` (checked against M/M/1: 1/(μ − λ) and 1/λ).
+- **Costs**: `cost_rate(qs, waiting=..., in_system=..., server=..., lost=...)`, and `costs=` in `replicate()` and `compare()` for confidence intervals (checked against the M/M/c staffing optimum).
+- **Results as a table**: `to_rows()` and `to_dataframe()` (pandas, optional).
 
 ## [0.2.0] - 2026-12-02
 

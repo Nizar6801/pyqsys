@@ -27,7 +27,9 @@ classifiers = [
 [project.optional-dependencies]
 # matplotlib is only needed to run the example scripts, which plot their results.
 plot = ["matplotlib"]
-dev = ["pytest>=7", "build", "matplotlib"]   # matplotlib: to test pyqsys.plot
+dev = ["pytest>=7", "build", "matplotlib", "pandas"]   # to test pyqsys.plot and to_dataframe
+# to_dataframe(): results as a pandas DataFrame
+tables = ["pandas"]
 # the teaching notebooks, and the documentation website (mkdocs build)
 notebooks = ["matplotlib", "jupyterlab", "nbclient", "ipykernel"]
 docs = ["mkdocs-material>=9.5"]
