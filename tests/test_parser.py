@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from helpers import make_generator, make_queue, summary
-from pyqsys.lang.parse_pqs_2 import ParserException, safe_eval
+from pyqsys.lang.pqs import ParserException, safe_eval
 from pyqsys.pqs_queue_system import queue_system
 
 PQS_DIR = Path(__file__).resolve().parent.parent / "Test_pqs_files"
@@ -142,7 +142,7 @@ def test_pqs_node_type_is_not_evaluated():
         "    X:\n"
         "        destination:None\n"
     )
-    with pytest.raises(ValueError, match="Unknown node type"):
+    with pytest.raises(ValueError, match="not a valid name"):
         queue_system().load_string(model)
 
 
@@ -176,8 +176,8 @@ def test_parser_traces_are_available_through_logging(caplog):
 
 
 @pytest.mark.parametrize("model, message", [
-    ("<Broken@Queue\n    id: 1\n", "must be inside <>"),
-    ("Root1:\n    x: 1\nRoot2:\n    x: 2\n", "Only one root object"),
+    ("<Broken@Queue\n    id: 1\n", "written inside <>"),
+    ("Root1:\n    x: 1\n", "a rule header"),
 ])
 def test_malformed_rules_are_errors(model, message):
     with pytest.raises(ParserException, match=message):

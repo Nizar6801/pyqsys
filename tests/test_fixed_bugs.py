@@ -20,9 +20,10 @@ def _ps(seed=1):
 
 
 def test_c2_pqs_filo_means_filo():
-    from pyqsys.lang.parse_pqs_2 import builder
-    b = builder(None, None)  # only builds the name -> value map
-    assert b.global_idmap["FILO"] == discipline.FILO
+    qs = queue_system()
+    qs.load_string('<Q@Queue>:\n    name: "q"\n    service_dicipline: "FILO"\n'
+                   '    distribution_param: {"scale": 1}\n<Network>:\n    Q:\n')
+    assert qs.get_queue_by_name("q").service_discipline == discipline.FILO
 
 
 def test_c3_closed_network_with_ps_queue():

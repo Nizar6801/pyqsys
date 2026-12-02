@@ -75,6 +75,7 @@ print(results["QUEUE1"]["W"])                    # mean ± half-width of the 95 
 - [Simulation step by step](Documentation/3_simulation%20step%20by%20step.md)
 - [Advanced samples](Documentation/4_advanced%20samples.md)
 - [Steady-state results and confidence intervals](Documentation/5_statistics.md)
+- [The `.pqs` model format](Documentation/6_pqs_format.md)
 - [Examples](examples/README.md): 15 runnable scripts, from M/M/1 to closed networks and confidence intervals. Example `.pqs` models: [`Test_pqs_files/`](Test_pqs_files)
 
 ## Running the tests

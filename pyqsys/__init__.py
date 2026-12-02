@@ -27,7 +27,7 @@ from pyqsys.node.pqs_nt_section_edge import SectionEdge, section_edge
 from pyqsys.node.pqs_sub_queue_network import SubNetwork, sub_network
 from pyqsys.pqs_queue_network import QueueNetwork, queue_network
 from pyqsys.pqs_queue_system import QueueSystem, queue_system
-from pyqsys.lang.parse_pqs_2 import ParserException, builder, Parser
+from pyqsys.lang.pqs import ParserException
 from pyqsys.statistics import Estimate, Seeds, confidence_interval, replicate
 
 __all__ = [

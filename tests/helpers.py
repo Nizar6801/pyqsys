@@ -87,3 +87,42 @@ def assert_close(measured, expected, rel, what=""):
     assert abs(measured - expected) <= rel * abs(expected), (
         f"{what}: simulated {measured:.4f} vs theory {expected:.4f} (tolerance {rel:.0%})"
     )
+
+
+def _random_params(rnd):
+    return {"dist": rnd.distribution.name, "seed": rnd.seed,
+            "scale": getattr(rnd, "scale", None), "shape": getattr(rnd, "shape", None)}
+
+
+def network_structure(entries):
+    """Plain-data description of a network (a queue_network list of entries):
+    for each node, its kind, type, name, parameters and destinations by name.
+    Used to compare how two parsers build the same .pqs file."""
+    from pyqsys import FlowSplitter, Generator, PSQueue, Queue, SectionEdge, SubNetwork
+
+    def name(node):
+        return None if node is None else node.get_queue_name()
+
+    out = []
+    for kind, node, destinations, rejection in entries:
+        item = {"kind": kind, "type": type(node).__name__, "name": node.get_queue_name()}
+        if isinstance(node, Generator):
+            item["random"] = _random_params(node.rnd_generator)
+        elif isinstance(node, (Queue, PSQueue)):
+            item.update(servers=node.server_capacity, waiting_room=node.waiting_room_capacity,
+                        discipline=node.service_discipline.name, random=_random_params(node.rnd_generator),
+                        stats=node.metrics_2.collect_data)
+            if isinstance(node, PSQueue):
+                item["quantum"] = node.quantum
+        elif isinstance(node, FlowSplitter):
+            item["probabilities"] = list(node.probability_list)
+        elif isinstance(node, SectionEdge):
+            item["stats"] = node.metrics_2.collect_data
+        if isinstance(node, SubNetwork):
+            item["type"] = "SubNetwork:" + type(node).__name__.lower()
+            item["members"] = network_structure(node.queue_network)
+        item["destinations"] = (None if destinations is None
+                                else [name(d) for d in destinations])
+        item["rejection"] = name(rejection)
+        out.append(item)
+    return out

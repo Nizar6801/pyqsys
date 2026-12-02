@@ -10,8 +10,6 @@ qs.load_file("model.pqs")        # or qs.load_string(text)
 qs.run(until=2000)
 ```
 
-> **Status:** this is the specification for the new parser, which is not written yet. Today's parser reads every example file as described here, except for the differences in §6, whose "Now" column is the target behaviour.
-
 This chapter is the reference for the format. The example files are in [`Test_pqs_files/`](../Test_pqs_files).
 
 ## 1. A first example
@@ -66,7 +64,7 @@ The file has three **rules**, each starting with a header in angle brackets:
 
 `Type` is one of the node types below, or a sub-network class declared in the file. Type names ignore case and underscores, so the old and new spellings both work: `PSQueue`, `ps_queue` and `Ps_queue` are the same type.
 
-Each level-1 line is a parameter, `key: value`. A value may continue on the following, more indented lines (they are joined with spaces):
+Each level-1 line is a parameter, `key: value`. A value that is empty on the key's line, or has an unclosed bracket, continues on the following, more indented lines. Those lines may be indented freely, and they are joined with spaces:
 
 ```
     distribution_param:
@@ -155,7 +153,7 @@ Typical errors: bad indentation, a rule header that is not `<...>`, a duplicate 
 
 ## 6. Differences with the previous parser
 
-The format above describes the example files. The previous parser accepted it with a few quirks, which the current parser handles differently:
+The format above describes the example files. The previous parser (`pyqsys/lang/parse_pqs_2.py`, replaced by `pyqsys/lang/pqs.py`) accepted it with a few quirks, which the current parser handles differently. The example files build exactly the same networks with both, apart from the first row:
 
 | Situation | Previous parser | Now |
 |---|---|---|

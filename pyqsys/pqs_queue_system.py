@@ -7,7 +7,7 @@ from pyqsys.node.pqs_queue_network_abstract_object import qn_abstract_object
 from pyqsys.pqs_customer import customer
 from pyqsys.node.pqs_sub_queue_network import sub_network
 
-from pyqsys.lang.parse_pqs_2 import builder, Parser
+from pyqsys.lang import pqs
 from pyqsys.pqs_queue_network import queue_network
 
 import numbers
@@ -159,9 +159,13 @@ class QueueSystem():
         self.queue_network.add_section_edge(node,destination)
     
     def load_string(self, content_string):
-        my_parser = Parser( content= content_string)
-        my_builder = builder(my_parser, self.queue_network)
-        my_builder.build()       
+        """Load a model written in the .pqs format (Documentation/6_pqs_format.md)
+        and add its nodes to this system.
+
+        Raises:
+            pyqsys.ParserException (a ValueError): a problem in the model, with its line.
+        """
+        pqs.load(content_string, self.queue_network)
 
     def load_file(self, file_name):
         """Load a model from a .pqs file.
