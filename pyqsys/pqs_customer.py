@@ -1,11 +1,13 @@
 class Customer():
-    def __init__(self, id):
+    def __init__(self, id, customer_class=None, priority=0):
         # customer identifier
         self.UUID = id
 
-        # customer priority
-        # not used for this version
-        self.priority = 0
+        # class label (any hashable, e.g. "A"): summary() reports measures per class
+        self.customer_class = customer_class
+
+        # priority for the PRIO and PRIO_PREEMPTIVE disciplines: lower is served first
+        self.priority = priority
 
         # customer event list
         # It records all events involving the customer.

@@ -113,7 +113,8 @@ def replicate(model, replications=30, seed=None, warmup=0.0, confidence=0.95,
         customer_number, until: how long each run lasts (see queue_system.run()).
 
     Returns:
-        {node name: {measure: Estimate}} for every node with stat_indicator=True.
+        {node name: {measure: Estimate}} for every node with stat_indicator=True,
+        plus {"classes": {class: {measure: Estimate}}} when customers have classes.
         A measure is left out when it could not be computed in some replication
         (e.g. blocking_probability with no arrival).
     """
@@ -128,13 +129,25 @@ def replicate(model, replications=30, seed=None, warmup=0.0, confidence=0.95,
 
     results = {}
     for name in runs[0]:
-        measures = {}
-        for key, first in runs[0][name].items():
-            if key in ("warmup", "end_time"):
-                continue
-            values = [run[name][key] for run in runs]
-            if first is None or any(v is None for v in values):
-                continue
-            measures[key] = confidence_interval(values, confidence)
-        results[name] = measures
+        results[name] = _estimates([run[name] for run in runs], confidence)
+        if "classes" in runs[0][name]:
+            classes = {}
+            for cls in runs[0][name]["classes"]:
+                per_run = [run[name]["classes"].get(cls) for run in runs]
+                if all(p is not None for p in per_run):
+                    classes[cls] = _estimates(per_run, confidence)
+            results[name]["classes"] = classes
     return results
+
+
+def _estimates(summaries, confidence):
+    """Estimate of each numeric measure present in every summary."""
+    measures = {}
+    for key, first in summaries[0].items():
+        if key in ("warmup", "end_time", "classes"):
+            continue
+        values = [s.get(key) for s in summaries]
+        if first is None or any(v is None for v in values):
+            continue
+        measures[key] = confidence_interval(values, confidence)
+    return measures

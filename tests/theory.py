@@ -91,3 +91,27 @@ def mva(mus, P, N):
         X = n / float(np.sum(v * W))
         L = X * v * W
     return {"L": L, "W": W, "X": X * v}
+
+
+def mm1_priority(lams, mu, preemptive):
+    """M/M/1 with priority classes (class 0 first), same exponential service rate.
+
+    Non-preemptive (Cobham): Wq_k = W0 / ((1 - s_{k-1}) (1 - s_k)), W0 = sum(lam_i) / mu^2.
+    Preemptive resume: W_k = (1/mu) / (1 - s_{k-1})
+                             + (sum_{i<=k} lam_i / mu^2) / ((1 - s_{k-1}) (1 - s_k)),
+    where s_k = sum_{i<=k} lam_i / mu. Returns the list of W_k.
+    """
+    sigma = [0.0]
+    for lam in lams:
+        sigma.append(sigma[-1] + lam / mu)
+    assert sigma[-1] < 1, "unstable queue"
+    W = []
+    for k in range(len(lams)):
+        before, upto = sigma[k], sigma[k + 1]
+        if preemptive:
+            residual = sum(lams[:k + 1]) / mu**2
+            W.append((1 / mu) / (1 - before) + residual / ((1 - before) * (1 - upto)))
+        else:
+            W0 = sum(lams) / mu**2
+            W.append(W0 / ((1 - before) * (1 - upto)) + 1 / mu)
+    return W
