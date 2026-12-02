@@ -145,6 +145,11 @@ class QueueSystem():
         """
         self.queue_network.add_flow_splitter(node, destination_list)
 
+    def add_router(self, node, destination: list):
+        """Add a Router (state-dependent routing: shortest queue, round robin)
+        with the list of nodes it chooses from. They must already be added."""
+        self.queue_network.add_router(node, destination)
+
     def add_section_edge(self, node: section_edge, destination:list):
         """Add a new node of type 'section_edge' to the queue Network. 
         The section_edge consists of two parts: the beginning edge and the ending edge of the section.

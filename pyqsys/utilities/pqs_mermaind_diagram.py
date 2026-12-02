@@ -125,7 +125,7 @@ class mermaid_graph ():
                     for y in x[2]:
                         if y != None:
                             if x[0] == 'SPLITTER':
-                                self.add_graph_row(x , y , x[1].probability_list[i])  
+                                self.add_graph_row(x , y , x[1].probability_list[i] if x[1].probability_list is not None else "by class")  
                                 i+=1
                             else:
                                 self.add_graph_row( x , y )

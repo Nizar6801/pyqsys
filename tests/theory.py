@@ -145,3 +145,55 @@ def mm1_impatient(lam, mu, theta, nmax=400):
     abandon_rate = theta * Lq
     return {"L": L, "Lq": Lq, "P_abandon": abandon_rate / lam,
             "throughput": lam - abandon_rate, "W": L / lam}
+
+
+def e2m1_round_robin(lam, mu):
+    """Poisson(lam) arrivals split round robin between 2 queues: each receives
+    every second customer, i.e. Erlang-2 inter-arrival times (phase rate lam).
+    E2/M/1 (GI/M/1): W = 1 / (mu (1 - sigma)), sigma = (lam / (lam + mu (1 - sigma)))^2."""
+    sigma = 0.5
+    for _ in range(10_000):
+        sigma = (lam / (lam + mu * (1 - sigma))) ** 2
+    return {"W": 1 / (mu * (1 - sigma)), "sigma": sigma}
+
+
+def tandem_blocking(lam, mu1, mu2, waiting2, nmax=150):
+    """Two single-server queues in tandem: Poisson(lam) -> Q1 (mu1) -> Q2 (mu2),
+    Q2 with `waiting2` waiting places and blocking after service: when Q2 is
+    full, Q1's server holds its finished customer until Q2 has room.
+
+    Exact continuous-time Markov chain on (n1, n2, blocked), n1 truncated at nmax.
+    n1 counts Q1's customers, including a blocked one; n2 counts Q2's.
+    """
+    cap2 = 1 + waiting2
+    states = [(n1, n2, b) for n1 in range(nmax + 1) for n2 in range(cap2 + 1) for b in (0, 1)
+              if not (b == 1 and (n1 == 0 or n2 < cap2))]
+    index = {s: i for i, s in enumerate(states)}
+    Q = np.zeros((len(states), len(states)))
+
+    def add(s, t, rate):
+        Q[index[s], index[t]] += rate
+        Q[index[s], index[s]] -= rate
+
+    for (n1, n2, b) in states:
+        if n1 < nmax:
+            add((n1, n2, b), (n1 + 1, n2, b), lam)
+        if n1 >= 1 and b == 0:                       # Q1 finishes a service
+            if n2 < cap2:
+                add((n1, n2, 0), (n1 - 1, n2 + 1, 0), mu1)
+            else:
+                add((n1, n2, 0), (n1, n2, 1), mu1)   # Q2 full: Q1 blocked
+        if n2 >= 1:                                  # Q2 finishes a service
+            if b == 1:                               # the blocked customer moves in
+                add((n1, n2, 1), (n1 - 1, n2, 0), mu2)
+            else:
+                add((n1, n2, 0), (n1, n2 - 1, 0), mu2)
+    A = np.vstack([Q.T, np.ones(len(states))])
+    rhs = np.zeros(len(states) + 1)
+    rhs[-1] = 1
+    p = np.linalg.lstsq(A, rhs, rcond=None)[0]
+    n1 = np.array([s[0] for s in states])
+    n2 = np.array([s[1] for s in states])
+    blocked = np.array([s[2] for s in states])
+    return {"L1": float(p @ n1), "L2": float(p @ n2), "P_blocked": float(p @ blocked),
+            "throughput": float(mu2 * p[n2 >= 1].sum())}
