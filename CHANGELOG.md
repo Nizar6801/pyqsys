@@ -4,6 +4,10 @@ All notable changes to PyQSys. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-02
+
+Statistics for decisions: compare designs with common random numbers, run to a chosen precision, the utilization of each server, hour-by-hour profiles, costs, automatic warm-up detection, busy periods, and results as tables. Each is checked against exact queueing theory. Models written for 0.2.0 run unchanged, with the same results.
+
 ### Added
 
 - **Comparing two designs**: `compare(model_a, model_b, ...)` runs both with common random numbers and gives a confidence interval for each difference B − A (2 to 5 times fewer replications for close designs).
@@ -104,6 +108,7 @@ The first release. It follows the code review in [`Analysis/`](Analysis/README.m
 - Generated files from the repository: compiled `.pyc` files, the CSV files in `Data/` (the examples recreate them), draw.io temporary files.
 - The course PDF and the manual test scripts at the repository root.
 
-[Unreleased]: https://github.com/Nizar6801/pyqsys/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Nizar6801/pyqsys/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Nizar6801/pyqsys/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Nizar6801/pyqsys/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Nizar6801/pyqsys/releases/tag/v0.1.0
