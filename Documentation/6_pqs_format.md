@@ -81,8 +81,8 @@ All other keys are passed to the node's constructor as keyword arguments:
 
 | Type | Parameters (see the Python API for their meaning) |
 |---|---|
-| `Generator` | `generation_process`, `distribution_param`, `customer_class`, `priority` |
-| `Queue` | `server_capacity`, `waiting_room_capacity`, `service_discipline` (or `service_dicipline`), `service_process`, `distribution_param`, `stat_indicator` |
+| `Generator` | `generation_process`, `distribution_param`, `customer_class`, `priority`, `rate_schedule`, `schedule_period` |
+| `Queue` | `server_capacity`, `waiting_room_capacity`, `service_discipline` (or `service_dicipline`), `service_process`, `distribution_param`, `stat_indicator`, `balking` (a list), `patience_process`, `patience_param` |
 | `PSQueue` | the same as `Queue` (the discipline must be `"PS"`), plus `quantum` |
 | `FlowSplitter` | `probability_list`, `seed` |
 | `SectionEdge` | `stat_indicator` |

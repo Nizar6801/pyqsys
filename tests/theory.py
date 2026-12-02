@@ -115,3 +115,33 @@ def mm1_priority(lams, mu, preemptive):
             W0 = sum(lams) / mu**2
             W.append(W0 / ((1 - before) * (1 - upto)) + 1 / mu)
     return W
+
+
+def birth_death(birth, death, nmax=400):
+    """Stationary distribution of a birth-death process with rates birth(n)
+    (n -> n+1) and death(n) (n -> n-1), truncated at nmax."""
+    p = [1.0]
+    for n in range(1, nmax + 1):
+        p.append(p[-1] * birth(n - 1) / death(n))
+    p = np.array(p)
+    return p / p.sum()
+
+
+def mm1_balking(lam, mu):
+    """M/M/1 where an arrival seeing n customers joins with probability 1/(n+1):
+    the number in the system is Poisson(rho) (even for rho > 1)."""
+    rho = lam / mu
+    p_balk = 1 - (1 - np.exp(-rho)) / rho
+    return {"L": rho, "P_balk": p_balk, "throughput": mu * (1 - np.exp(-rho))}
+
+
+def mm1_impatient(lam, mu, theta, nmax=400):
+    """M/M/1+M: a waiting customer abandons at rate theta (exponential patience,
+    mean 1/theta); the customer in service does not."""
+    p = birth_death(lambda n: lam, lambda n: mu + (n - 1) * theta, nmax)
+    n = np.arange(len(p))
+    L = float((n * p).sum())
+    Lq = float((np.maximum(n - 1, 0) * p).sum())
+    abandon_rate = theta * Lq
+    return {"L": L, "Lq": Lq, "P_abandon": abandon_rate / lam,
+            "throughput": lam - abandon_rate, "W": L / lam}
