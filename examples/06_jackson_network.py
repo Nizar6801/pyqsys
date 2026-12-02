@@ -1,9 +1,12 @@
+import os
 
-from pyqsys.pqs_generator import generator, distribution
-from pyqsys.pqs_queue import queue
-from pyqsys.pqs_flow_splitter import flow_splitter
-from pyqsys.pqs_nt_section_edge import section_edge
+from pyqsys.node.pqs_generator import generator, distribution
+from pyqsys.node.pqs_queue import queue
+from pyqsys.node.pqs_flow_splitter import flow_splitter
+from pyqsys.node.pqs_nt_section_edge import section_edge
 from pyqsys.pqs_queue_system import queue_system
+
+from pyqsys.utilities.pqs_mermaind_diagram import draw_network
 
 # for test only
 
@@ -46,9 +49,12 @@ def plot_data (title, shape_numbers, shape_times):
 
     plt.show()        
 
+# CSV files go to the Data/ folder of the repository, wherever the script is run from
+DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "Data", "")
+
 def save_csv(name,shape_numbers, shape_times):
-    np.savetxt("./Data/"+name+'_metrics.csv', shape_numbers[1:], fmt='%f', delimiter=',')
-    np.savetxt("./Data/"+name+'_metrics_time.csv', shape_times[1:], fmt='%f', delimiter=',')
+    np.savetxt(DATA_DIR+name+'_metrics.csv', shape_numbers[1:], fmt='%f', delimiter=',')
+    np.savetxt(DATA_DIR+name+'_metrics_time.csv', shape_times[1:], fmt='%f', delimiter=',')
 
 
 
@@ -115,6 +121,9 @@ if __name__ == '__main__':
     qs.add_flow_splitter(split2,[q1, q3,section])
     qs.add_flow_splitter(split3,[q1, q2,section])
 
+        # Draw the system diagram
+    draw_network(qs.queue_network.queue_network)
+
     # Run the simulation - 50000 customers will be generated
     # before the simulation stops
     qs.run(50000)
@@ -123,7 +132,7 @@ if __name__ == '__main__':
     Shape1, Shape2 = section.get_metrics()
 
     # Save the simulation data as a CSV file
-    save_csv("Sample_6",Shape1, Shape2)
+    save_csv("06_jackson_network",Shape1, Shape2)
 
     # Plot a Graphe
     title = r'A Jakson network sample'

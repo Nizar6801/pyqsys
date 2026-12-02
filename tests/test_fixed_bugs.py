@@ -271,3 +271,48 @@ def test_c9_invalid_capacity(value, exc):
         queue("Q", waiting_room_capacity=value, distribution_param={"scale": 1.0})
     with pytest.raises(exc):
         ps_queue("PS", waiting_room_capacity=value, distribution_param={"scale": 1.0})
+
+
+# --- E1-E4: no more silent failures ----------------------------------------------
+
+def test_e2_load_file_reports_a_missing_file(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        queue_system().load_file(str(tmp_path / "missing.pqs"))
+
+
+def test_e4_unknown_event_type_is_an_error():
+    qs = queue_system()
+    q = make_queue(1)
+    qs.add_queue(q)
+    qs.add_generator(make_generator(1), q)
+    qs.scheduler.schedule("EVENT_TYPO", q, None, 0.0)
+    with pytest.raises(ValueError, match="Unknown event type 'EVENT_TYPO'"):
+        qs.run(5)
+
+
+def test_queue_rejects_a_discipline_it_cannot_serve():
+    """A queue with discipline.PS used to lose every customer that had to wait."""
+    from pyqsys.node.pqs_queue import queue
+    with pytest.raises(ValueError, match="Use ps_queue"):
+        queue("Q", service_dicipline=discipline.PS, distribution_param={"scale": 1.0})
+
+
+def test_e3_errors_explain_what_is_wrong():
+    from pyqsys.node.pqs_flow_splitter import flow_splitter
+    qs = queue_system()
+    not_added = make_queue(1, name="LATER")
+    with pytest.raises(ValueError, match="'LATER' must be added to the network"):
+        qs.add_flow_splitter(flow_splitter("S", [1.0]), [not_added])
+    with pytest.raises(TypeError, match="expected a queue node, got str"):
+        qs.add_queue("Q1")
+    with pytest.raises(ValueError, match="add up to"):
+        flow_splitter("S", [0.7, 0.6])
+    with pytest.raises(TypeError, match="customer_number must be an int"):
+        qs.run(10.0)
+
+
+def test_run_cqn_accepts_an_integer_horizon():
+    qs = queue_system(seed=1)
+    q = make_queue(1)
+    qs.add_queue(q, q)
+    qs.run_CQN(2, 10)  # used to require 10.0

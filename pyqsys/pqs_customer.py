@@ -30,18 +30,18 @@ class customer():
 
     def set_processing_time(self, processing_time:float):
         if type(processing_time) != float:
-            raise TypeError
+            raise TypeError("processing time must be a float, got %s" % type(processing_time).__name__)
         if processing_time <= 0 :
-            raise ValueError
+            raise ValueError("processing time must be > 0, got %r" % (processing_time,))
         
         self.processing_time = processing_time
         self.consumed_time = 0
 
     def update_consumed_time(self, time:float):
         if type(time) != float:
-            raise TypeError
+            raise TypeError("consumed time must be a float, got %s" % type(time).__name__)
         if time <= 0  or self.consumed_time + time > self.processing_time:
-            raise ValueError
+            raise ValueError("consumed time %r is not > 0 or exceeds the remaining processing time" % (time,))
         
         self.consumed_time += time
 

@@ -22,11 +22,11 @@ class scheduler():
             additional_data (DICT): additional data needed to dispach the event inside a sub-Network
         """
         if not isinstance (queue, qn_abstract_object):
-            raise TypeError
+            raise TypeError("events must target a node, got %s" % type(queue).__name__)
         if customer_event is not None and not isinstance(customer_event , customer) :
-            raise TypeError
+            raise TypeError("expected a customer or None, got %s" % type(customer_event).__name__)
         if time < 0 :
-            raise ValueError
+            raise ValueError("cannot schedule an event at a negative time (%r)" % (time,))
          
         new_event = self.event_tuple(time, event_type, queue, customer_event,additional_data  )
         insort(self.event_list,new_event, key=self.critairia )
@@ -69,23 +69,3 @@ class scheduler():
                 " customer: "+str(ev.customer) + "\n"
             event_list_str = event_list_str + ev_str
         return event_list_str
-
-
-if __name__ == '__main__':
-    sche = scheduler()
-    sche.schedule("TYPE1", "queue1", "customer1", 0)
-    sche.schedule("TYPE2", "queue1", "customer1", 10)
-    sche.schedule("TYPE3", "queue1", "customer1", 5)
-
-    ev = sche.get_next_event()
-    print(ev)
-    print("........time     :", ev.time)
-    print("........type     :", ev.type)
-    print("........queue    :", ev.queue)
-    print("........customer:", ev.customer)
-    print(sche.get_next_event())
-    print(sche.get_next_event())
-    print(sche.get_next_event())
-
-
-        

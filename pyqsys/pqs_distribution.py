@@ -74,36 +74,3 @@ class random_generator ():
             return self.rng.exponential(self.scale)
         else:  # Ek and G are both drawn from a gamma distribution
             return self.rng.gamma(self.shape, self.scale)
-
-if __name__ == '__main__':
-    # GEN_EXP = generator_exponential(scale= 2)
-    # for i in range(0,10):
-    #     print(i," : ", GEN_EXP.get_random())
-    argEXP = {"scale": 2, "seed": 12347}
-    argEk = {"scale": 2, "seed": 12347, "shape":1}
-    
-    #GEN_EXP = random_generator(distribution = "H", scale= 2, seed = 12347)
-    print("Poisson")
-    GEN_EXP = random_generator(distribution.M, **argEXP)
-    for i in range(0,10):
-        print(i," : ", GEN_EXP.get_random())
-    print("Erlang")
-    GEN_ERLANG = random_generator(distribution.Ek, **argEk)
-    for i in range(0,10):
-        print(i," : ", GEN_ERLANG.get_random())
-
-    print( type(distribution.M))
-
-    dist_value = distribution.M
-    if type(dist_value) == distribution:
-        print ("ouuuuuuui")
-    else:
-        print("falsse")
-
-    dist_value = 3
-    if type(dist_value) == distribution:
-        print ("ouuuuuuui")
-    else:
-        print("false")
-
-

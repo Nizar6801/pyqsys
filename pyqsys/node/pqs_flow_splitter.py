@@ -28,7 +28,7 @@ class flow_splitter(qn_abstract_object):
             i +=1
         
         if probability_somme > 1 :
-            raise ValueError
+            raise ValueError("flow_splitter '%s': the probabilities add up to %r, more than 1" % (name, probability_somme))
 
     def event_enter(self, customer, time):
         """Trigeres the 'Enter' event

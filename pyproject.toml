@@ -23,7 +23,7 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
-# matplotlib is only needed to run the sample scripts that plot results.
+# matplotlib is only needed to run the example scripts, which plot their results.
 plot = ["matplotlib"]
 dev = ["pytest>=7", "build"]
 

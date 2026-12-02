@@ -23,7 +23,7 @@ or, from a clone of the repository:
 
 ```bash
 pip install -e ".[dev]"     # editable install, with the test tools
-pip install -e ".[plot]"    # adds matplotlib, used by the sample scripts
+pip install -e ".[plot]"    # adds matplotlib, used by the example scripts
 ```
 
 ## Quick start: an M/M/1 queue
@@ -61,7 +61,7 @@ print("mean time in system   W =", round(times[-1][4], 3))     # theory: 0.5
 - [System overview](Documentation/2_System_Overview.md)
 - [Simulation step by step](Documentation/3_simulation%20step%20by%20step.md)
 - [Advanced samples](Documentation/4_advanced%20samples.md)
-- Sample scripts: `sample*.py` at the repository root. Example `.pqs` models: [`Test_pqs_files/`](Test_pqs_files)
+- [Examples](examples/README.md): 14 runnable scripts, from M/M/1 to closed networks. Example `.pqs` models: [`Test_pqs_files/`](Test_pqs_files)
 
 ## Running the tests
 
@@ -71,7 +71,7 @@ pytest                  # full suite, about 45 s
 pytest -m "not slow"    # quick checks, about 2 s
 ```
 
-GitHub Actions runs the suite on every push to `main` and every pull request: Python 3.10 to 3.14 on Linux, plus Windows and macOS. It also builds the package and tests the built wheel.
+GitHub Actions runs the suite on every push to `main` and every pull request: Python 3.10 to 3.14 on Linux, plus Windows. It also builds the package and tests the built wheel. macOS is tested after each merge to `main` (its runners are often too busy for pull requests).
 
 ## Project status
 

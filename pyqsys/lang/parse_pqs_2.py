@@ -1,5 +1,6 @@
 import ast
 import importlib
+import logging
 import operator
 import traceback
 from pyqsys.pqs_discipline import discipline
@@ -14,6 +15,9 @@ from os import listdir
 from os.path import isfile, join
 import pyqsys.node
 import inspect
+
+
+logger = logging.getLogger("pyqsys")
 
 
 class ParserException(Exception):
@@ -126,7 +130,8 @@ class parse_node():
     def _forbid_selectors(self):
         c = self.name[0]
         if c == '<' or c == '[':
-            print('Selectors rules are allowed only at the first level')
+            raise ParserException(self.ctx, self.line,
+                                  'Rules (<...>) are allowed only at the first level')
 
     def _detect_selectors(self):
         c = self.name[0]
@@ -136,14 +141,14 @@ class parse_node():
         #     self._build_template()
         else:
             if self.ctx.root is not None:
-                print('Only one root object is allowed')
+                raise ParserException(self.ctx, self.line, 'Only one root object is allowed')
             self.ctx.root = self 
     
     def _build_rule(self):
         name = self.name
-        print('Builder: build rule for %s' % name)
+        logger.debug('build rule for %s', name)
         if name[0] != '<' or name[-1] != '>':
-            print('Invalid node (must be inside <>)')
+            raise ParserException(self.ctx, self.line, 'Invalid rule %r: it must be inside <>' % name)
 
         name = name[1:-1]       
         crule = None
@@ -201,6 +206,7 @@ class Parser():
     def __init__(self, **kwargs):
         self.rules = []
         self.network=[]
+        self.root = None  # the single top-level object without <...>, if any
         self.dynamic_instance = {}
         self.dynamic_class = {}
 
@@ -292,7 +298,7 @@ class Parser():
             rlevel = count // spaces if spaces > 0 else 0
 
             # log Nizar
-            print("      count:",count,"indent:", indent, "spaces:", spaces)
+            logger.debug("line %d: indent %d, level indent %d, spaces %d", ln + 1, count, indent, spaces)
 
             # Now we are ready to start:
             
@@ -309,7 +315,7 @@ class Parser():
                     current_object = parse_node(self, ln, name, rlevel)
                     current_property = None
                     objects.append(current_object)
-                    print("Object :", name)
+                    logger.debug("object %s", name)
 
                 elif not x[0]:
                     raise ParserException(self, ln, 'Identifier missing')
@@ -360,7 +366,7 @@ class Parser():
                         current_property = name
                         current_propobject = None
 
-                    print("Object :", current_object.name, "Property Name:", name, "Property value:", value  )
+                    logger.debug("object %s: property %s = %s", current_object.name, name, value)
 
 
             # Two more levels?
@@ -491,7 +497,7 @@ class builder():
         list_dict_param =[]
         dict_param ={}
         for c in node[1].children:
-            print ("\t\t add node:",c.name)
+            logger.debug("add node %s", c.name)
             #cmd = "self.queue_system" .add_"+self.parser_result.dynamic_instance[c.name].lower()+"(__PARAM__)"
             for i in self.parser_result.rules:
                 if i[0] ==  c.name :
@@ -504,7 +510,7 @@ class builder():
                 raise ParserException(c.ctx, c.line, "Undefined node :"+ c.name)
                 
             for d,v in c.properties.items():
-                print ("\t\t\t ",d," id:", v.value)
+                logger.debug("  %s: %s", d, v.value)
                 # LANG_00001 --handle a list of value
                 try:
                     destination_list = safe_eval(v.value)
@@ -519,7 +525,7 @@ class builder():
                             if destination_node == None:
                                 raise ParserException(v.ctx, v.line, "Undefined node id :"+ v.value)
                             
-                            print ("\t\t\t\t id= ",v.value, "-->", destination_node.instance if destination_node != None else None )
+                            logger.debug("  id %s -> %s", v.value, destination_node.instance)
                             dict_param[d] = destination_node.instance if destination_node != None else None
                         else:
                             dict_param[d]= destination_node
@@ -571,11 +577,11 @@ class builder():
             else:
                     value = z.co_value                    
 
-            print("\t\t property ",y, "=" ,value )
+            logger.debug("  property %s = %r", y, value)
             
             dict_param[y] = value
         
-        print("\t\t\t parameter list=", dict_param)
+        logger.debug("  parameters: %r", dict_param)
         if do_instantion : 
             node[1].instance = self.instantiate(self.parser_result.dynamic_instance[node[0]], dict_param)
         else:
@@ -638,144 +644,21 @@ class builder():
             node[0].lower(), base, instance_list, node_list, self.instantiate)
 
     def build(self):
-        node = False
-        
-        # for new_class, sub_class in self.parser_result.dynamic_class.items():
-        #     print("----- Processing ------:", new_class[0])
-        #     
-        # 
-        #       for x in self.parser_result.rules:
-        #         if x[0] == new_class:
-        #             for class_member in x[1].children:
-        #                 dict_param = {}
-        #                 for rule in class_member.ctx.rules:
-        #                     if rule[0] == class_member.name:
-        #                         for y ,z in rule[1].properties.items():
-        #                             value =None
-                                    
-        #                             if type(z.co_value) != dict and type(z.co_value) != list:
-        #                                 base = self.global_idmap.get(z.co_value)
-        #                                 if base is None:
-        #                                     value = z.co_value
-        #                                 else:
-        #                                     value = base
-        #                             else:
-        #                                     value = z.co_value                    
-
-        #                             print("\t\t property ",y, "=" ,value )
-                                    
-        #                             dict_param[y] = value
-                                
-        #                         print("\t\t\t parameter list=", dict_param)
-
-        #                         x[1].instance = self.instantiate(self.parser_result.dynamic_instance[x[0]], dict_param)
-        #                     else:
-        #                         # not a member of the class
-        #                         pass
-        #         else:
-        #             #it is not a class rule
-        #             pass
-        
-
-        # build the dynamic classes
+        # 1. user-defined classes (<Name@@Sub_network>)
         for x in self.parser_result.rules:
-            print("----- Processing ------:", x[0])
-            if x[0] in self.parser_result.dynamic_class: 
+            if x[0] in self.parser_result.dynamic_class:
+                logger.debug("building class %s", x[0])
                 self.build_node_class(x)
-            else:
-                pass
 
-        # build the node instances
+        # 2. node instances (<Name@Type>)
         for x in self.parser_result.rules:
-            print("----- Processing ------:", x[0])
-            if  x[0] in self.parser_result.dynamic_instance and \
-                x[0] not in self.parser_result.dynamic_class : # and \
-                # self.parser_result.dynamic_instance[x[0]] not in self.parser_result.dynamic_class : # not an instance of a customer class
-                print("\t instantiate :",x[0] , 'from:',self.parser_result.dynamic_instance[x[0]] )
-                node = True
-            else:
-                print("\t Node interconnection:",x[0])
-                node = False
-                pass            
-            if node :
+            if x[0] in self.parser_result.dynamic_instance and \
+                    x[0] not in self.parser_result.dynamic_class:
+                logger.debug("instantiating %s from %s", x[0], self.parser_result.dynamic_instance[x[0]])
                 self.build_node(x)
-                
-                # # adding nodes to the queue_network
-                # dict_param = {}
-                # for y ,z in x[1].properties.items():
-                #     value =None
-                    
-                #     if type(z.co_value) != dict and type(z.co_value) != list:
-                #         base = self.global_idmap.get(z.co_value)
-                #         if base is None:
-                #             value = z.co_value
-                #         else:
-                #             value = base
-                #     else:
-                #             value = z.co_value                    
 
-                #     print("\t\t property ",y, "=" ,value )
-                    
-                #     dict_param[y] = value
-                
-                # print("\t\t\t parameter list=", dict_param)
-
-                # x[1].instance = self.instantiate(self.parser_result.dynamic_instance[x[0]], dict_param)
-
-        # create the queue network
+        # 3. the links between nodes (<Network>)
         for x in self.parser_result.rules:
-            print("----- Processing ------:", x[0])
-            if x[0] in self.parser_result.dynamic_instance: 
-                pass
-            else:
+            if x[0] not in self.parser_result.dynamic_instance:
+                logger.debug("building the links of %s", x[0])
                 self.build_network(self.queue_network, x)
-                # # adding links between nodes
-                # dict_param ={}
-                # for c in x[1].children:
-                #     print ("\t\t add node:",c.name)
-                #     #cmd = "self.queue_system" .add_"+self.parser_result.dynamic_instance[c.name].lower()+"(__PARAM__)"
-                #     for i in self.parser_result.rules:
-                #         if i[0] ==  c.name :
-                #             dict_param["node"] = i[1].instance
-                #             break
-                #     else:
-                #         raise ParserException(c.ctx, c.line, "Undefined node :"+ c.name)
-                        
-                #     for d,v in c.properties.items():
-                #         print ("\t\t\t ",d," id:", v.value)
-                #         # LANG_00001 --handle a list of value
-                #         destination_list = eval(compile(v.value, '', 'eval'))
-                #         if (type(destination_list)==tuple and len( destination_list ) == 1 ) or  type(destination_list) != tuple :
-                #             if v.value != "None":
-                #                 destination_node=  self.get_node_by_id(destination_list)
-                                
-                #                 if destination_node == None:
-                #                     raise ParserException(v.ctx, v.line, "Undefined node id :"+ v.value)
-                                
-                #                 print ("\t\t\t\t id= ",v.value, "-->", destination_node.instance if destination_node != None else None )
-                #                 dict_param[d] = destination_node.instance if destination_node != None else None
-                #             else:
-                #                 dict_param[d] = None
-                #         else:
-                #             queue_list=[]
-                #             for dest in destination_list:
-                #                 if dest != None:
-                #                     destination_node=  self.get_node_by_id(dest)
-                                    
-                #                     if destination_node == None:
-                #                         raise ParserException(v.ctx, v.line, "Undefined node id :"+ v.value)
-
-                #                     queue_list.append(destination_node.instance if destination_node != None else None)
-                #                 else:
-                #                     queue_list.append(None)
-                #             dict_param[d] =   queue_list  
-                #             pass                       
-
-                    
-
-                #     cmd2 = getattr(self.queue_network, "add_"+self.parser_result.dynamic_instance[c.name].lower())
-                #     cmd2(**dict_param) 
-
-
-
-

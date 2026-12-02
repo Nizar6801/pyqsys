@@ -24,7 +24,7 @@ class ps_queue(qn_abstract_object):
         super(ps_queue, self).__init__(name)
 
         if service_dicipline != discipline.PS :
-            raise ValueError
+            raise ValueError("ps_queue only supports the PS discipline, got %s" % (service_dicipline,))
 
         # Maximum number of customers waiting (not counting those in service):
         # None = unlimited, 0 = no waiting room, n = at most n waiting.
@@ -57,67 +57,14 @@ class ps_queue(qn_abstract_object):
         self.quantum = quantum
 
     def _get_customer_from_waiting_list(self):
-        """Select from the waiting room, the next customer to be served according to the service discipline 
+        """Next customer to admit to the processor-sharing round: the oldest one.
 
         Returns:
             object: the customer object or 'None' if no customer is waiting
         """
-        customer = None
-        try:
-            if self.service_discipline == discipline.FIFO :
-                customer = self.list_waiting_customers.pop(0)
-            
-            elif self.service_discipline == discipline.FILO :
-                customer = self.list_waiting_customers.pop(-1)
-
-            elif self.service_discipline == discipline.PS:
-                customer = self.list_waiting_customers.pop(0)
-
-            elif self.service_discipline == discipline.SIRO :
-                index = int(self.selection_rng.integers(len(self.list_waiting_customers)))
-                # log 
-                #print ("customer:",index,"choosen from:",len(self.list_waiting_customers))
-                customer = self.list_waiting_customers.pop(index)
-            
-            elif self.service_discipline == discipline.SPT :
-                min = self.list_waiting_customers[0].get_processing_time()[0]
-                index = 0
-                str_log = str(min)+","
-                for i in range( 1, len(self.list_waiting_customers)):
-                    if self.list_waiting_customers[i].get_processing_time()[0] < min:
-                        index = i
-                        min = self.list_waiting_customers[i].get_processing_time()[0]
-                    
-                    str_log = str_log + str(self.list_waiting_customers[i].get_processing_time()[0]) + ","
-                # log 
-                # print ("customer:",min,"list:",str_log)                
-                
-                if index != None :
-                    customer = self.list_waiting_customers.pop(index)
-            
-            elif self.service_discipline == discipline.BIFS :
-                max = self.list_waiting_customers[0].get_processing_time()[0]
-                index = 0
-                str_log = str(max)+","
-                for i in range( 1, len(self.list_waiting_customers)):
-                    if max < self.list_waiting_customers[i].get_processing_time()[0] :
-                        index = i
-                        max = self.list_waiting_customers[i].get_processing_time()[0]
-                    
-                    str_log = str_log + str(self.list_waiting_customers[i].get_processing_time()[0]) + ","
-
-                # log 
-                
-                #print ("customer:",max,"list:",str_log)                
-                
-                if index != None :
-                    customer = self.list_waiting_customers.pop(index)
-
-        except:
-            # case the waiting list is empty
-            pass
-        
-        return customer
+        if not self.list_waiting_customers:
+            return None
+        return self.list_waiting_customers.pop(0)
 
     def _get_customer_to_be_served(self, customer_index):
         """ Returns the customer that will be served from the service list. 
@@ -153,7 +100,7 @@ class ps_queue(qn_abstract_object):
         """
         # Check if the the_customer variable is an instance of customer class
         if not isinstance(the_customer, customer ):
-            raise TypeError
+            raise TypeError("expected a customer, got %s" % type(the_customer).__name__)
 
         # log the customer event 
         the_customer.add_event(self, "EVENT_ENTER_QUEUE", time)
@@ -185,7 +132,7 @@ class ps_queue(qn_abstract_object):
         """
         # Check if the the_customer variable is an instance of customer class
         if not isinstance(the_customer, customer ):
-            raise TypeError
+            raise TypeError("expected a customer, got %s" % type(the_customer).__name__)
 
         # log the customer event 
         the_customer.add_event(self, "EVENT_START_PROC", time)
@@ -221,7 +168,7 @@ class ps_queue(qn_abstract_object):
         """
         # Check if the the_customer variable is an instance of customer class
         if not isinstance(the_customer, customer ):
-            raise TypeError
+            raise TypeError("expected a customer, got %s" % type(the_customer).__name__)
         
         # log the customer event 
         the_customer.add_event(self, "EVENT_QUANTUM_END", time)
@@ -282,7 +229,7 @@ class ps_queue(qn_abstract_object):
         """
         # Check if the the_customer variable is an instance of customer class
         if not isinstance(the_customer, customer ):
-            raise TypeError
+            raise TypeError("expected a customer, got %s" % type(the_customer).__name__)
         
         # log the customer event
         the_customer.add_event(self, "EVENT_END_PROC", time)
@@ -353,7 +300,7 @@ class ps_queue(qn_abstract_object):
         """   
         # Check if the the_customer variable is an instance of customer class
         if not isinstance(the_customer, customer ):
-            raise TypeError
+            raise TypeError("expected a customer, got %s" % type(the_customer).__name__)
         
         # log the customer event
         the_customer.add_event(self, "EVENT_REJECT", time)

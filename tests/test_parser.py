@@ -159,3 +159,26 @@ def test_pqs_class_can_only_extend_sub_network():
     )
     with pytest.raises(ParserException, match="cannot be extended"):
         queue_system().load_string(model)
+
+
+# --- the parser is quiet: debug traces go to logging, real errors raise -----------
+
+def test_loading_a_model_prints_nothing(capsys):
+    queue_system().load_file(str(PQS_DIR / "Sample6- jackson network.pqs"))
+    assert capsys.readouterr().out == ""
+
+
+def test_parser_traces_are_available_through_logging(caplog):
+    import logging
+    with caplog.at_level(logging.DEBUG, logger="pyqsys"):
+        queue_system().load_file(str(PQS_DIR / "Sample_MM1_Queue.pqs"))
+    assert any("instantiating My_queue" in r.getMessage() for r in caplog.records)
+
+
+@pytest.mark.parametrize("model, message", [
+    ("<Broken@Queue\n    id: 1\n", "must be inside <>"),
+    ("Root1:\n    x: 1\nRoot2:\n    x: 2\n", "Only one root object"),
+])
+def test_malformed_rules_are_errors(model, message):
+    with pytest.raises(ParserException, match=message):
+        queue_system().load_string(model)
