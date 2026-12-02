@@ -102,6 +102,8 @@ print("server utilisation         =", round(s["utilization"], 3))   # theory: 0.
 * **W**, the mean time in the system, is the average time a customer spends in the queue, waiting plus being served.
 * **L**, the mean number of customers, is the time-average number of customers in the system, waiting or being served.
 
+Averages are not the whole story: `summary()` also gives percentiles of the times (`W_p90`, `Wq_p95`, ...), the probability of waiting and, with `summary(target_wait=t)`, the fraction of customers who waited at most `t` ([chapter 5](5_statistics.md)).
+
 To see how these averages settle over time, plot them:
 
 ```python

@@ -118,7 +118,7 @@ print("Wq =", round(s["Wq"], 3), " (theory 0.25)")      # mean waiting time
 print("utilisation =", round(s["utilization"], 3), " (theory 0.5)")
 ```
 
-`summary()` also gives the throughput, the blocking probability, and counts of arrivals and departures. To know how precise these values are, use replications or batch means ([chapter 5](5_statistics.md)).
+`summary()` also gives the throughput, the blocking probability, counts of arrivals and departures, and the spread of the times: percentiles (`W_p90`, `Wq_p95`, ...), maximum, standard deviation, the probability of waiting and the service level. To know how precise these values are, use replications or batch means ([chapter 5](5_statistics.md)).
 
 The detailed history is available too. `get_metrics("Full")` returns two tables. The first row of each holds the column names, and each following row is one event:
 
@@ -162,6 +162,8 @@ save_csv(q1, "Data/mm1")                    # Data/mm1_metrics.csv, Data/mm1_met
 ```
 
 ![](./Images/introduction_fing1.png)
+
+The distributions have their own plots, `plot_time_distribution()` and `plot_number_distribution()`, and `save_summary_csv()` saves the results of every node as one table ([chapter 5, section 1.1](5_statistics.md#11-beyond-the-averages-spread-service-level-distributions)).
 
 ![](./Images/MM1_customer_number.png)
 

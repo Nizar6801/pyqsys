@@ -309,7 +309,7 @@ class PSQueue(qn_abstract_object):
         # log the customer event
         the_customer.add_event(self, "EVENT_REJECT", time)
 
-        self.update_metrics("REJECT",time)
+        self.update_metrics("REJECT", time, customer=the_customer)
         self.send_to_next ( time, self, the_customer, rejection_indicator = True)
 
     def update_metrics(self, action, time, cunsummer_starting = False, event_list = (), customer = None):
@@ -334,12 +334,12 @@ class PSQueue(qn_abstract_object):
                 self.metrics_2.customer_departure(len(self.list_waiting_customers), len(self.list_customers_benning_served),time,event_list, self, customer)                
 
         elif action == "REJECT":
-            self.metrics_2.customer_rejection(time)
+            self.metrics_2.customer_rejection(time, customer)
 
         else:
             pass
 
-    def summary(self, warmup=0.0, end_time=None):
+    def summary(self, warmup=0.0, end_time=None, target_wait=None):
         """Steady-state performance measures of this node, over [warmup, end_time].
 
         Returns a dict: L, Lq, W, Wq, utilization, throughput,
@@ -348,7 +348,15 @@ class PSQueue(qn_abstract_object):
         this for every node with the right end_time.
         """
         # processor sharing: utilisation = fraction of time the queue is busy
-        return self.metrics_2.summary(warmup, end_time, servers=None)
+        return self.metrics_2.summary(warmup, end_time, servers=None, target_wait=target_wait)
+
+    def number_distribution(self, warmup=0.0, end_time=None):
+        """p[n] = fraction of the time with n customers present, over [warmup, end_time]."""
+        return self.metrics_2.number_distribution(warmup, end_time)
+
+    def times(self, warmup=0.0, end_time=None):
+        """{"W": [...], "Wq": [...]} of the customers measured over [warmup, end_time]."""
+        return self.metrics_2.times(warmup, end_time)
 
     def get_metrics(self, type="Full" ): 
         """Ruturs back the metrics 
