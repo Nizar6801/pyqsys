@@ -1,110 +1,113 @@
-# About PYQSYS
-**PYQSYS** is a Python API for simulating queuing systems:
+# About PyQSys
 
-* **Theoretical Alignment**: **PYQSYS** closely aligns with queueing theory by incorporating essential concepts such as [Kandell's notation](`https://en.wikipedia.org/wiki/Kendall%27s_notation`), [Jackson network](`https://en.wikipedia.org/wiki/Jackson_network`), [Gordon–Newell network](`https://en.wikipedia.org/wiki/Gordon%E2%80%93Newell_theorem`). These theoretical foundations enhance its accuracy and applicability.  
-* **User-Friendly**: **PYQSYS** prioritizes ease of use. Simulating any queueing network involves just three straightforward steps: modeling the system, launching the simulation, and analyzing the collected data.  
-* **Adaptability**: As systems evolve, so does **PYQSYS**. It simplifies the integration of new queue types, service distributions, and disciplines, ensuring flexibility and adaptability.
+**PyQSys** is a Python library for simulating queueing systems and queueing networks:
 
-**PYQSYS** relies on a discrete-event simulation approach. In this framework:
+* **Theoretical alignment**: PyQSys follows the concepts of queueing theory, such as [Kendall's notation](https://en.wikipedia.org/wiki/Kendall%27s_notation), [Jackson networks](https://en.wikipedia.org/wiki/Jackson_network) and [Gordon–Newell (closed) networks](https://en.wikipedia.org/wiki/Gordon%E2%80%93Newell_theorem). Its test suite checks the simulation against the corresponding formulas.
+* **Ease of use**: simulating a queueing network takes three steps: build the model, run the simulation, and analyse the results.
+* **Adaptability**: new queue types, service distributions and disciplines fit into the same framework.
 
-  *   **Nodes** within the system have the capability to generate events and also handle them once they occur.  
-  * A **scheduler** plays a crucial role by maintaining a list of pending events. It determines the “next-event” and effectively manages the virtual time of the system.  
-   
-This design allows **PYQSYS** to model and simulate queuing systems efficiently, capturing the dynamic behavior of events as they unfold in time.
+PyQSys uses discrete-event simulation:
 
----
-## First Simulation 
-Before diving into a detailed description of all that **PYQSYS** offers, let’s explore how to simulate an M/M/1 Queue.
-
-> An M/M/1 queue represents the queue length in a system having a single server, where arrivals are determined by a Poisson process and job service times have an exponential distribution. The model name is written in Kendall's notation.   
-> *Source Wikipedia*: `https://en.wikipedia.org/wiki/M/M/1_queue`  
-
-
-### Step 1 -- Create the model 
-* To set up this system, we begin by creating an instance of a **queue_system**.
-
-```python
-from pyqsys.pqs_queue_system import queue_system
-
-# Instantiate a queing system
-qs= queue_system()
-```
-
-* Next, we create a customer or job **generator** that represents the arrivals occurring at a rate of (&lambda;) following a Poisson process.
-
-```python
-from pyqsys.node.pqs_generator import generator, distribution
-
-lambda_rate = 2    
-
-# Create a generator
-arrival_param = {"scale": 1/lambda_rate, "seed": 12347}
-source = generator("GEN1",distribution.M ,distribution_param=arrival_param)
-```
-
-* Following the setup, we create a **queue** characterized by the following components:
-
-  * Buffer or Waiting Room: The queue has an unlimited number of places to accommodate waiting customers.  
-  * Server: There is a single server responsible for serving customers.  
-  * Service Time: The service time follows an Exponential distribution with a rate parameter of (&mu;).  
-
-
-```python
-from pyqsys.node.pqs_generator import generator, distribution
-from pyqsys.node.pqs_queue import queue
-from pyqsys.pqs_discipline import discipline
-
-mu_rate = 4
-
-# Create a queue
-service_param = {"scale": 1/mu_rate, "seed": 23456}
-q1 = queue("QUEUE1",
-            server_capacity = 1,
-            waiting_room_capacity = None,
-            service_process = distribution.M,
-            distribution_param = service_param,
-            service_dicipline= discipline.FIFO,
-            stat_indicator= True )
-```
-
-* To finalize the setup, we must incorporate the nodes into the system. 
-
-```python
-# Add the generator to the system
-qs.add_generator(source, q1)
-
-# Add the queue to the system
-qs.add_queue(q1)
-```
-
-### Step 2 : Run the simulation
-With all the components in place, it’s time to execute the simulation.
-
-```python
-# Run the simulation - 50000 customers will be generated and pushed in the system
-# before the simulation stops
-qs.run(50000)
-```
-
-### Step 3 -- Exploit the simulation result 
-Let’s delve into the behavior of our M/M/1 queue and analyze key metrics, for example:
-
-* Mean Customer Time in the System: This metric represents the average time a customer spends in the entire system, including both waiting time in the queue and service time by the server.  
-* Mean Number of Customers: This metric provides insight into the average number of customers present in the system (both in the queue and being served) over a given period.  
-By observing these metrics, we can evaluate the efficiency and performance of our M/M/1 queue
-
-```python
-# Get the simulation data
-Shape1, Shape2 = q1.get_metrics()
-```
-
-Let’s delve into the key metrics of the M/M/1 queue using **matplotlib**. The graph below illustrates the relevant information.
-
-![](./Images/introduction_fing1.png)
-
----
-## Compatibility and Dependencies 
+* **Nodes** (generators, queues, splitters, ...) create events and handle them when they occur.
+* A **scheduler** keeps the list of pending events. It picks the next event and moves the simulated time forward.
 
 ---
 ## Installation
 
+PyQSys needs Python 3.10 or later and numpy.
+
+```bash
+pip install "git+https://github.com/Nizar6801/pyqsys.git"
+```
+
+From a clone of the repository:
+
+```bash
+pip install -e ".[plot]"     # adds matplotlib, for the plots
+pip install -e ".[dev]"      # adds the test tools
+```
+
+It runs on Linux, Windows and macOS. The test suite runs on Python 3.10 to 3.14.
+
+---
+## First simulation
+
+Before describing everything PyQSys offers, let's simulate an M/M/1 queue.
+
+> An M/M/1 queue represents the queue length in a system having a single server, where arrivals are determined by a Poisson process and job service times have an exponential distribution. The model name is written in Kendall's notation.
+> *Source: [Wikipedia](https://en.wikipedia.org/wiki/M/M/1_queue)*
+
+### Step 1 -- Create the model
+
+* We start with a **QueueSystem**, which holds the network and runs the simulation.
+
+```python
+from pyqsys import QueueSystem, Generator, Queue, Distribution, Discipline
+
+qs = QueueSystem()
+```
+
+* Next, a **Generator** creates the customers. Arrivals follow a Poisson process with rate λ, so the times between arrivals are exponential with mean 1/λ.
+
+```python
+lambda_rate = 2
+
+source = Generator("GEN1", Distribution.M,
+                   distribution_param={"scale": 1 / lambda_rate, "seed": 12347})
+```
+
+* Then a **Queue**, with:
+  * a waiting room with unlimited places (the default),
+  * a single server,
+  * exponential service times with rate μ (mean 1/μ).
+
+```python
+mu_rate = 4
+
+q1 = Queue("QUEUE1",
+           server_capacity=1,
+           waiting_room_capacity=None,          # unlimited
+           service_process=Distribution.M,
+           distribution_param={"scale": 1 / mu_rate, "seed": 23456},
+           service_discipline=Discipline.FIFO,
+           stat_indicator=True)                 # collect statistics
+```
+
+* Finally, we add the nodes to the system. This also says where customers go: from the generator to `q1`, and out of the system after `q1`.
+
+```python
+qs.add_queue(q1)                 # no destination: customers leave after q1
+qs.add_generator(source, q1)     # the generator sends its customers to q1
+```
+
+### Step 2 -- Run the simulation
+
+```python
+qs.run(until=25_000)             # simulate 25,000 units of time
+```
+
+### Step 3 -- Analyse the results
+
+`summary()` gives the usual performance measures. The `warmup` argument ignores the start of the run, when the system is still empty:
+
+```python
+s = qs.summary(warmup=100)["QUEUE1"]
+print("mean number of customers L =", round(s["L"], 3))      # theory: 1.0
+print("mean time in the system  W =", round(s["W"], 3))      # theory: 0.5
+print("server utilisation         =", round(s["utilization"], 3))   # theory: 0.5
+```
+
+* **W**, the mean time in the system, is the average time a customer spends in the queue, waiting plus being served.
+* **L**, the mean number of customers, is the time-average number of customers in the system, waiting or being served.
+
+To see how these averages settle over time, plot them:
+
+```python
+from pyqsys.plot import plot_running_averages
+
+plot_running_averages(q1, "M/M/1 queue")     # add show=True to open the window
+```
+
+![](./Images/introduction_fing1.png)
+
+The next chapters describe the components of PyQSys ([System overview](2_System_Overview.md)), more queues step by step ([Simulation step by step](3_simulation%20step%20by%20step.md)) and networks ([Advanced samples](4_advanced%20samples.md)).

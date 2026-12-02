@@ -12,7 +12,7 @@ A simulation run produces *one* value for each measure, and that value is random
 
 After a run, `summary()` returns the usual performance measures of every node created with `stat_indicator=True`:
 
-```python
+```python no-run
 qs.run(until=2000)
 s = qs.summary()                    # {node name: {measure: value}}
 print(s["QUEUE1"]["W"])
@@ -36,7 +36,7 @@ A simulation usually starts with an empty system, which is not typical of the lo
 
 `summary(warmup=t)` ignores everything before time `t`:
 
-```python
+```python no-run
 s = qs.summary(warmup=100)
 ```
 
@@ -48,7 +48,7 @@ The warm-up is applied to the recorded data, so you can compare several warm-ups
 
 ## 3. `run(until=...)`: stop at a given time
 
-```python
+```python no-run
 qs.run(until=2000)                         # simulate 2000 time units
 qs.run(customer_number=50_000)             # as before: stop after 50,000 arrivals
 qs.run(customer_number=50_000, until=2000) # whichever comes first
@@ -60,7 +60,7 @@ After the run, `qs.end_time` is the end of the simulated period, and `summary()`
 
 When a run stops, the customers still in the system are never measured: their time in the system is unknown. With `drain=True`, the run stops creating customers at the limit, but keeps going until every customer inside has left:
 
-```python
+```python no-run
 qs.run(customer_number=1000, drain=True)   # all 1000 customers leave and are measured
 qs.run(until=2000, drain=True)             # nobody arrives after t = 2000
 ```

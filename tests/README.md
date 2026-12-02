@@ -6,7 +6,7 @@ This is step 1 of the migration plan in [`Analysis/3_decision.md`](../Analysis/3
 
 ```bash
 pip install -e ".[dev]"   # pyqsys + pytest
-pytest                      # full suite, ~45 s
+pytest                      # full suite, about 2 minutes
 pytest -m "not slow"        # quick checks only, ~1 s
 pytest -rxX                 # also list the known bugs (xfail) and their reasons
 ```
@@ -31,6 +31,7 @@ Run from the repository root. The pytest settings in `pyproject.toml` restrict c
 | `test_distributions.py` | D, U, H2, Empirical: moments, seeds, M/G/1 against Pollaczek–Khinchine, parameter checks, use in `.pqs` |
 | `test_routing.py` | Flow-splitter probabilities (≥ 0, adding up to 1) and destination counts, checked when the model is built, in Python and in `.pqs` files |
 | `test_plot.py` | `pyqsys.plot`: CSV tables, the two plots for queues and sections, the message without matplotlib |
+| `test_docs.py` | The code of every documentation chapter and of the README runs as written, and every complete `.pqs` example in them loads |
 | `test_callbacks.py` | `add_listener()`: every event in order, filters, sub-network inner nodes, no stale end of service, `stop()`, results unchanged |
 | `test_priorities.py` | Customer classes, PRIO and PRIO_PREEMPTIVE against Cobham's and the preemptive-resume formulas; one priority level = FIFO exactly; classes in `replicate()` and `.pqs` |
 | `test_drain.py` | `run(..., drain=True)`: every customer leaves, no arrival after the limit, the run before the limit unchanged, listeners and `stop()` during the drain |

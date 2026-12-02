@@ -1,9 +1,9 @@
 """
-:::mermaid
+```mermaid
 flowchart LR
     A(Generator) --> B(MM1 Queue)
     B --> C( )
-:::
+```
 """
 from pyqsys.node.pqs_generator import generator, distribution
 from pyqsys.node.pqs_queue import queue
@@ -79,7 +79,7 @@ class mermaid_graph ():
         self.index += 1
     
     def draw_graph(self):
-        graph = ":::mermaid\nflowchart LR\n"
+        graph = "```mermaid\nflowchart LR\n"
         for x in self.graph_table:
             line = "\t"+x["id"]+"("+x["name"]+")"
             
@@ -94,7 +94,7 @@ class mermaid_graph ():
             else:
                 line = line + "End"+"("+x["destination"]+")\n"
             graph = graph +line
-        graph = graph + ":::\n"
+        graph = graph + "```\n"
         print(graph)
 
     def   walk_throw_network(self, level, queue_name):
