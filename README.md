@@ -7,7 +7,7 @@ A discrete-event simulator for **queueing systems and queueing networks**, in pu
 - **Nodes:** generators, queues (FIFO, FILO, SIRO, SPT, BIFS, priority with or without preemption), processor-sharing queues, flow splitters, sections, and reusable sub-networks
 - **Customer classes and priorities:** per-class W, Wq and throughput
 - **Live callbacks:** follow a run event by event, collect your own statistics, stop it on a condition
-- **Laws:** exponential (`M`), Erlang (`Ek`), general with a given mean and variance (`G`)
+- **Laws:** exponential (`M`), Erlang (`Ek`), general with a given mean and variance (`G`), deterministic (`D`), uniform (`U`), hyper-exponential (`H2`), empirical (from observed values)
 - **Networks:** multi-server queues, finite or no waiting room with rejection routing, open (Jackson) networks, and closed networks, including closed networks of sub-networks (stations)
 - **Models in Python, or declared in a `.pqs` text file**
 - **Metrics:** time series of the number of customers and of waiting / service times, per queue and per section, plus `summary()` (L, W, utilisation, throughput, blocking) with warm-up removal
