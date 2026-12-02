@@ -12,7 +12,7 @@
 The older lower-case names (queue_system, queue, generator, distribution, ...)
 are kept as aliases of the same classes, so existing code keeps working.
 """
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 from pyqsys.pqs_discipline import Discipline, discipline
 from pyqsys.pqs_distribution import Distribution, RandomGenerator, distribution, random_generator
