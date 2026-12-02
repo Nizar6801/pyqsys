@@ -26,14 +26,14 @@ from pyqsys.node.pqs_flow_splitter import FlowSplitter, flow_splitter
 from pyqsys.node.pqs_nt_section_edge import SectionEdge, section_edge
 from pyqsys.node.pqs_sub_queue_network import SubNetwork, sub_network
 from pyqsys.pqs_queue_network import QueueNetwork, queue_network
-from pyqsys.pqs_queue_system import QueueSystem, queue_system
+from pyqsys.pqs_queue_system import QueueSystem, SimulationEvent, queue_system
 from pyqsys.lang.pqs import ParserException
 from pyqsys.statistics import Estimate, Seeds, confidence_interval, replicate
 
 __all__ = [
     # simulation
     "QueueSystem", "Queue", "PSQueue", "Generator", "FlowSplitter", "SectionEdge",
-    "SubNetwork", "Distribution", "Discipline",
+    "SubNetwork", "Distribution", "Discipline", "SimulationEvent",
     # building blocks
     "Node", "Customer", "Scheduler", "QueueNetwork", "RandomGenerator",
     # statistics

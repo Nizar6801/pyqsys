@@ -11,8 +11,13 @@ from pyqsys.lang import pqs
 from pyqsys.pqs_queue_network import queue_network
 
 import numbers
+from collections import namedtuple
 
 from numpy import random
+
+SimulationEvent = namedtuple("SimulationEvent", ("time", "type", "node", "customer"))
+SimulationEvent.__doc__ = "An event reported to the callbacks of QueueSystem.add_listener()."
+
 
 def _check_time_limit(name, value):
     if value is None:
@@ -35,6 +40,9 @@ class QueueSystem():
         self.scheduler = scheduler()
         # end of the simulated period, set by run() and run_CQN()
         self.end_time = None
+        # live callbacks: (callback, set of event types or None for all)
+        self._listeners = []
+        self._stop_requested = False
         self.queue_network= queue_network(self.scheduler.schedule)
 
     def add_generator( self, node :generator , destination : qn_abstract_object):
@@ -251,6 +259,7 @@ class QueueSystem():
         generated = 0
         last_time = self.scheduler.get_current_time()
         reached_time_limit = False
+        self._stop_requested = False
         while self.scheduler.get_event_count() != 0:
             if customer_number is not None and generated >= customer_number:
                 break
@@ -258,14 +267,59 @@ class QueueSystem():
                 reached_time_limit = True
                 break
             ev = self.scheduler.get_next_event()
+            notification = self._notification(ev) if self._listeners else None
             self._dispatch(ev)
             last_time = ev.time
             if ev.type == "EVENT_GENERATE":
                 generated += 1
+            if notification is not None:
+                self._notify(notification)
+                if self._stop_requested:
+                    break
         else:
             # no event left: with a time limit, the system just stays idle until it
             reached_time_limit = until is not None
         self.end_time = until if reached_time_limit else last_time
+
+    # --- live callbacks ---------------------------------------------------------
+
+    def add_listener(self, callback, event_types=None):
+        """Call callback(event) after each event of the simulation.
+
+        event is a SimulationEvent with: time, type (e.g. "EVENT_ENTER_QUEUE",
+        "EVENT_START_PROC", "EVENT_END_PROC", "EVENT_REJECT_ENTER",
+        "EVENT_GENERATE", "EVENT_QUANTUM_END"), node and customer (None for
+        EVENT_GENERATE). Events inside a sub-network are reported with the inner
+        node. event_types: an iterable of types to receive (default: all).
+        The callback may call stop() to end the run after this event.
+        Returns the callback, for remove_listener().
+        """
+        types = frozenset(event_types) if event_types is not None else None
+        self._listeners.append((callback, types))
+        return callback
+
+    def remove_listener(self, callback):
+        """Stop calling a callback added with add_listener()."""
+        self._listeners = [(c, t) for c, t in self._listeners if c is not callback]
+
+    def stop(self):
+        """End the current run after the event being processed (for callbacks)."""
+        self._stop_requested = True
+
+    def _notification(self, ev):
+        """The SimulationEvent to report for a scheduler event, or None."""
+        event_type, node = ev.type, ev.queue
+        if event_type == "EVENT_DISPATCH_SUB_NT" and ev.additional_data:
+            event_type, node = ev.additional_data["event"], ev.additional_data["queue"]
+        if event_type == "EVENT_END_PROC" and ev.customer is not None and \
+                getattr(ev.customer, "_end_time", ev.time) != ev.time:
+            return None          # the end of an interrupted service: it does not happen
+        return SimulationEvent(ev.time, event_type, node, ev.customer)
+
+    def _notify(self, event):
+        for callback, types in list(self._listeners):
+            if types is None or event.type in types:
+                callback(event)
 
     def _dispatch(self, ev):
         """Send one event to the node that must handle it."""
