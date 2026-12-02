@@ -23,7 +23,7 @@ from collections import namedtuple
 
 import numpy as np
 
-__all__ = ["Estimate", "Seeds", "confidence_interval", "replicate", "t_quantile"]
+__all__ = ["Estimate", "Seeds", "batch_means", "confidence_interval", "replicate", "t_quantile"]
 
 
 Estimate = namedtuple("Estimate", ["mean", "half_width", "low", "high", "confidence", "n", "values"])
@@ -151,3 +151,101 @@ def _estimates(summaries, confidence):
             continue
         measures[key] = confidence_interval(values, confidence)
     return measures
+
+
+# --- batch means: a confidence interval from one long run --------------------
+
+def batch_means(node, batches=20, warmup=0.0, end_time=None, confidence=0.95):
+    """Confidence intervals from a single long run, by the method of batch means.
+
+    The observation window [warmup, end_time] is split into `batches` parts:
+    - time averages (L, Lq, utilization, throughput): equal slices of time;
+    - per-customer times (W, Wq): equal groups of consecutive customers (in the
+      order they left), among those who arrived after the warm-up.
+    The batch averages are treated as independent observations: each measure
+    gets an Estimate (mean, Student-t interval, and the batch averages as
+    `values`).
+
+    Batches are only nearly independent when they are long compared with the
+    time the system "remembers". result["lag1_autocorrelation"] gives, for each
+    measure, the correlation between consecutive batch averages. A clearly
+    positive value (above about 2 / sqrt(batches), i.e. 0.45 for 20 batches)
+    means the batches are too short and the interval too narrow: use fewer,
+    longer batches or a longer run. Smaller values, and negative ones, are
+    consistent with independent batches.
+
+    Args:
+        node: a Queue, PSQueue or SectionEdge created with stat_indicator=True,
+            after the run.
+        end_time: end of the window (default: the node's last event; pass
+            qs.end_time to include the time after it).
+
+    Returns:
+        {measure: Estimate, ..., "lag1_autocorrelation": {measure: float}}
+    """
+    if isinstance(batches, bool) or not isinstance(batches, int) or batches < 2:
+        raise ValueError("batches must be an int >= 2, got %r" % (batches,))
+    whole = node.summary(warmup=warmup, end_time=end_time)
+    start, end = whole["warmup"], whole["end_time"]
+
+    series = {}
+    # time averages over equal slices of [start, end], in one pass over the
+    # recorded intervals (vectorised)
+    from pyqsys.node.pqs_queue import Queue
+    from pyqsys.node.pqs_nt_section_edge import SectionEdge
+    intervals = np.array(node.metrics_2.intervals(end), dtype=float)
+    departures = np.array([row[0] for row in node.get_metrics("Basic")[1][1:]], dtype=float)
+    edges = np.linspace(start, end, batches + 1)
+    for i in range(batches):
+        a, b = edges[i], edges[i + 1]
+        overlap = np.clip(np.minimum(intervals[:, 1], b) - np.maximum(intervals[:, 0], a), 0, None) \
+            if len(intervals) else np.zeros(0)
+        width = b - a
+        # departures in [a, b) (the last slice includes b)
+        left = np.searchsorted(departures, a, side="left")
+        right = np.searchsorted(departures, b, side="right" if i == batches - 1 else "left")
+        series.setdefault("throughput", []).append((right - left) / width)
+        if isinstance(node, SectionEdge):
+            series.setdefault("L", []).append(float(np.dot(overlap, intervals[:, 2])) / width)
+            continue
+        waiting, in_service = intervals[:, 2], intervals[:, 3]
+        series.setdefault("L", []).append(float(np.dot(overlap, waiting + in_service)) / width)
+        series.setdefault("Lq", []).append(float(np.dot(overlap, waiting)) / width)
+        if isinstance(node, Queue):
+            busy = float(np.dot(overlap, in_service)) / width / node.server_capacity
+        else:      # processor sharing: fraction of time the queue is not empty
+            busy = float(overlap[(waiting + in_service) > 0].sum()) / width
+        series.setdefault("utilization", []).append(busy)
+
+    # per-customer times: equal groups of customers, in departure order
+    times = node.get_metrics("Basic")[1]
+    queue_like = len(times[0]) >= 4          # queues: [time, waiting, service, total]
+    if queue_like:
+        measured = [(row[3], row[1]) for row in times[1:]
+                    if row[0] - row[3] >= start and row[0] <= end]
+    else:                                     # sections: [time, time in section]
+        measured = [(row[1], None) for row in times[1:]
+                    if row[0] - row[1] >= start and row[0] <= end]
+    size = len(measured) // batches
+    if size < 1:
+        raise ValueError("only %d customers were measured: not enough for %d batches"
+                         % (len(measured), batches))
+    for i in range(batches):
+        group = measured[i * size:(i + 1) * size]
+        series.setdefault("W", []).append(sum(w for w, _ in group) / size)
+        if queue_like:
+            series.setdefault("Wq", []).append(sum(q for _, q in group) / size)
+
+    result = {key: confidence_interval(values, confidence) for key, values in series.items()}
+    result["lag1_autocorrelation"] = {key: _lag1(values) for key, values in series.items()}
+    return result
+
+
+def _lag1(values):
+    """Lag-1 autocorrelation of a series (0 when it is constant)."""
+    n = len(values)
+    mean = sum(values) / n
+    var = sum((v - mean) ** 2 for v in values)
+    if var == 0:
+        return 0.0
+    return sum((values[i] - mean) * (values[i + 1] - mean) for i in range(n - 1)) / var

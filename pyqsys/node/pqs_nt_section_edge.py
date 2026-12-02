@@ -60,6 +60,14 @@ class _section_metrics_2():
                     self.time_in_section  #1              
                 ])        
     
+    def intervals(self, end_time):
+        """Every recorded interval (start, end, customers in the section), plus the
+        interval from the last event to end_time with the current number."""
+        out = [(row[0] - row[1], row[0], row[2]) for row in self.schape_customer_number[1:]]
+        if end_time > self.last_transition_time:
+            out.append((self.last_transition_time, end_time, self.last_nb_customer_in_section))
+        return out
+
     def summary(self, warmup=0.0, end_time=None):
         """L (mean number in the section), W (mean time in the section, customers
         who entered after the warm-up) and throughput (exits per unit of time)
@@ -73,9 +81,7 @@ class _section_metrics_2():
         _check_window(warmup, end_time)
         duration = end_time - warmup
 
-        intervals = [(row[0] - row[1], row[0], row[2]) for row in self.schape_customer_number[1:]]
-        if end_time > self.last_transition_time:
-            intervals.append((self.last_transition_time, end_time, self.last_nb_customer_in_section))
+        intervals = self.intervals(end_time)
         area = 0.0
         for start, end, number in intervals:
             overlap = min(end, end_time) - max(start, warmup)

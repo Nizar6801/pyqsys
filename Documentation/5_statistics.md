@@ -5,7 +5,8 @@ A simulation run produces *one* value for each measure, and that value is random
 1. read the measures directly with `summary()`;
 2. ignore the start of the run (warm-up);
 3. stop the run at a given time with `run(until=...)`;
-4. run several independent replications and report a confidence interval.
+4. run several independent replications and report a confidence interval;
+5. or get a confidence interval from one long run (batch means).
 
 ## 1. `summary()`: the measures of a node
 
@@ -107,3 +108,28 @@ W            0.4989 ± 0.0082      0.5000
 utilization  0.5004 ± 0.0041      0.5000
 throughput   2.0045 ± 0.0147      2.0000
 ```
+
+## 5. Batch means: a confidence interval from one long run
+
+Replications need the model to be rebuilt and rerun many times. When a single long run is more convenient, `batch_means()` estimates the precision from that run alone. It splits the observation window into batches and treats the batch averages as independent observations:
+
+```python
+from pyqsys import QueueSystem, Queue, Generator, batch_means
+
+qs = QueueSystem()
+q1 = Queue("QUEUE1", distribution_param={"scale": 1/4, "seed": 1}, stat_indicator=True)
+qs.add_queue(q1)
+qs.add_generator(Generator("GEN1", distribution_param={"scale": 1/2, "seed": 2}), q1)
+qs.run(until=40_000)
+
+r = batch_means(q1, batches=20, warmup=100, end_time=qs.end_time)
+print("W = %.4f ± %.4f" % (r["W"].mean, r["W"].half_width))          # theory: 0.5
+print("lag-1 autocorrelation of W:", round(r["lag1_autocorrelation"]["W"], 2))
+```
+
+- Time averages (`L`, `Lq`, `utilization`, `throughput`) use equal slices of time. `W` and `Wq` use equal groups of consecutive customers, among those who arrived after the warm-up.
+- It works for a `Queue`, a `PSQueue` and a `SectionEdge`, created with `stat_indicator=True`.
+- **Check the batches are long enough.** Consecutive batches of a queue are correlated: a long queue at the end of one batch is still long at the start of the next. That *positive* correlation makes the interval too narrow. `r["lag1_autocorrelation"]` gives, for each measure, the correlation between consecutive batch averages. Estimated from only k batches, it varies by about ±2/√k even when the batches are independent: ±0.45 for 20 batches, so the −0.29 above is just noise. A value clearly above 2/√k means the batches are too short: use fewer, longer batches, or a longer run. Negative values are not a concern.
+- 10 to 30 batches is usual. The first batches come after the warm-up, which still has to be removed.
+
+Replications or batch means? Replications are simpler to trust: their runs are truly independent. Batch means save the cost of rerunning the warm-up, which matters when the warm-up is long.
