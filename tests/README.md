@@ -29,6 +29,7 @@ Run from the repository root. The pytest settings in `pyproject.toml` restrict c
 | `test_pqs_format.py` | The `.pqs` specification (Documentation/6_pqs_format.md): every example file builds its reference network (`data/pqs_structures.json`), each rule of the format, each difference with the previous parser, error messages |
 | `test_closed_subnetworks.py` | Closed networks of stations (and a station with a plain queue) against MVA; `start_nodes`; `summary()` names `station/node` |
 | `test_distributions.py` | D, U, H2, Empirical: moments, seeds, M/G/1 against Pollaczek–Khinchine, parameter checks, use in `.pqs` |
+| `test_routing.py` | Flow-splitter probabilities (≥ 0, adding up to 1) and destination counts, checked when the model is built, in Python and in `.pqs` files |
 | `test_callbacks.py` | `add_listener()`: every event in order, filters, sub-network inner nodes, no stale end of service, `stop()`, results unchanged |
 | `test_priorities.py` | Customer classes, PRIO and PRIO_PREEMPTIVE against Cobham's and the preemptive-resume formulas; one priority level = FIFO exactly; classes in `replicate()` and `.pqs` |
 | `test_statistics.py` | `summary()` and its warm-up window (with an exact hand-computed case), `run(until=...)`, replications, confidence intervals, the Student-t table |

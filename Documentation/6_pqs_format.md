@@ -116,7 +116,7 @@ Each level-1 line names a declared node, `Name:`, and adds it to the network. It
 A destination is written as the `id` of a node, or `None` (the customer leaves the system). Some nodes take a list, written with commas:
 
 - `Generator`, `Queue`, `PSQueue`, sub-network: one destination (`destination: 2`).
-- `FlowSplitter`: one destination per probability, in the same order (`destination: "q1", "q2", "q3"`). A single destination is allowed.
+- `FlowSplitter`: one destination per probability, in the same order (`destination: "q1", "q2", "q3"`). A single destination is allowed. The probabilities must be numbers ≥ 0 that add up to 1, and there must be exactly as many destinations as probabilities; otherwise loading the model fails with the line concerned.
 - `SectionEdge`: two destinations: the first node inside the section, then the first node after it, or `None` (`destination: 4, None`).
 
 Nodes are added in the order they are listed. A flow splitter or a section must come **after** its destinations (the network checks it). A node can be listed only once. Several links rules are allowed; they are applied in file order. Their names don't matter, but `<Network>` is the convention.

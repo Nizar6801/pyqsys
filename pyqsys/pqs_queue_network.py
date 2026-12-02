@@ -207,6 +207,9 @@ class QueueNetwork():
                 raise ValueError("destination '%s' must be added to the network before the node that sends customers to it" % x.get_queue_name())
             
         node.set_environment ( self.schedule, self.send_to_next)
+        if len(destination) != len(node.probability_list):
+            raise ValueError("flow_splitter '%s' has %d probabilities but %d destinations"
+                             % (node.get_queue_name(), len(node.probability_list), len(destination)))
         self._register(("SPLITTER",node, destination, None))
 
     def add_section_edge(self, node: section_edge, destination:list):
