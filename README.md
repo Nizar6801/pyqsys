@@ -8,7 +8,8 @@ A discrete-event simulator for **queueing systems and queueing networks**, in pu
 - **Laws:** exponential (`M`), Erlang (`Ek`), general with a given mean and variance (`G`)
 - **Networks:** multi-server queues, finite or no waiting room with rejection routing, open (Jackson) networks, and closed networks
 - **Models in Python, or declared in a `.pqs` text file**
-- **Metrics:** time series of the number of customers and of waiting / service times, per queue and per section
+- **Metrics:** time series of the number of customers and of waiting / service times, per queue and per section, plus `summary()` (L, W, utilisation, throughput, blocking) with warm-up removal
+- **Statistics:** time-limited runs, independent replications with Student-t confidence intervals
 - **Validated against queueing theory:** M/M/1, M/M/c, M/M/c/c, M/M/1/K, M/G/1, M/M/1-PS, Jackson networks and closed networks (MVA). See [`tests/`](tests/README.md)
 
 ## Installation
@@ -55,13 +56,27 @@ print("mean time in system   W =", round(times[-1][4], 3))     # theory: 0.5
 
 `waiting_room_capacity` limits the queue: `None` (default) is unlimited, `0` means no waiting room, and `n` lets at most `n` customers wait.
 
+## Results you can trust: warm-up, replications, confidence intervals
+
+```python
+qs.run(until=2000)                               # simulate 2000 time units
+print(qs.summary(warmup=100)["QUEUE1"])          # L, Lq, W, Wq, utilization, throughput, ...
+
+from pyqsys.statistics import replicate
+results = replicate(model, replications=30, seed=1, warmup=100, until=2000)
+print(results["QUEUE1"]["W"])                    # mean ± half-width of the 95 % interval
+```
+
+`model(seeds)` builds a fresh system and seeds every random element with `seeds.next()`. See [Steady-state results and confidence intervals](Documentation/5_statistics.md) and [`examples/12_confidence_intervals.py`](examples/12_confidence_intervals.py).
+
 ## Documentation
 
 - [Introduction](Documentation/1_Introduction.md)
 - [System overview](Documentation/2_System_Overview.md)
 - [Simulation step by step](Documentation/3_simulation%20step%20by%20step.md)
 - [Advanced samples](Documentation/4_advanced%20samples.md)
-- [Examples](examples/README.md): 14 runnable scripts, from M/M/1 to closed networks. Example `.pqs` models: [`Test_pqs_files/`](Test_pqs_files)
+- [Steady-state results and confidence intervals](Documentation/5_statistics.md)
+- [Examples](examples/README.md): 15 runnable scripts, from M/M/1 to closed networks and confidence intervals. Example `.pqs` models: [`Test_pqs_files/`](Test_pqs_files)
 
 ## Running the tests
 
@@ -75,7 +90,7 @@ GitHub Actions runs the suite on every push to `main` and every pull request: Py
 
 ## Project status
 
-The code was reviewed in [`Analysis/`](Analysis/README.md), with a prioritised improvement plan. The confirmed bugs are fixed, and packaging and CI are in place. Next steps: repository clean-up, internal refactors (scheduler, metrics, parser), and statistical features (warm-up removal, replications, confidence intervals).
+The code was reviewed in [`Analysis/`](Analysis/README.md), with a prioritised improvement plan. The confirmed bugs are fixed, and packaging and CI are in place. Next steps: internal refactors (scheduler, metrics, parser) and new features (priorities, live callbacks, multi-class customers).
 
 ## License
 

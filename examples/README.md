@@ -1,6 +1,6 @@
 # Examples
 
-Each script builds a model, runs it, saves its metrics as CSV files in [`../Data`](../Data/README.md), and plots the running averages.
+Each script builds a model, runs it, saves its metrics as CSV files in [`../Data`](../Data/README.md), and plots the running averages (except 12, which prints a table).
 
 ```bash
 pip install -e ".[plot]"                  # pyqsys + matplotlib
@@ -24,5 +24,6 @@ MPLBACKEND=Agg python examples/01_mm1_queue.py   # no window (e.g. on a server)
 | `10_sub_network.py` | A sub-network ("station") holding one queue |
 | `10b_sub_network_stations.py` | Several stations built from the same sub-network |
 | `11_closed_network.py` | Closed network: a fixed population circulating between three queues |
+| `12_confidence_intervals.py` | M/M/1 with warm-up and 30 replications: 95 % confidence intervals next to theory (no plot, no CSV) |
 
 The same kind of models, written as declarative `.pqs` files, are in [`../Test_pqs_files`](../Test_pqs_files).
