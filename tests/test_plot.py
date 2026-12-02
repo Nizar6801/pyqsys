@@ -74,5 +74,5 @@ def test_plot_compare(pyplot):
 def test_clear_message_without_matplotlib(monkeypatch):
     monkeypatch.setitem(sys.modules, "matplotlib", None)
     monkeypatch.setitem(sys.modules, "matplotlib.pyplot", None)
-    with pytest.raises(ImportError, match=r'pip install "pyqns\[plot\]"'):
+    with pytest.raises(ImportError, match=r"pip install matplotlib"):
         plot_running_averages(mm1())

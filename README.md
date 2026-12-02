@@ -18,19 +18,16 @@ A discrete-event simulator for **queueing systems and queueing networks**, in pu
 
 Requires Python 3.10 or later.
 
-```bash
-pip install pyqns                  # from PyPI
-pip install "pyqns[plot]"          # with matplotlib, for the plots
-```
-
-On PyPI the package is called **`pyqns`** (Queue Network System), because the name `pyqsys` is used there by an unrelated project. In Python it is still **`import pyqsys`**.
-
-The latest development version, or a given release, can be installed from GitHub:
+From GitHub (a given release, or the latest version):
 
 ```bash
-pip install "git+https://github.com/Nizar6801/pyqsys.git"
 pip install "git+https://github.com/Nizar6801/pyqsys.git@v0.1.0"
+pip install "git+https://github.com/Nizar6801/pyqsys.git"
 ```
+
+Each [release](https://github.com/Nizar6801/pyqsys/releases) also has the package files attached: `pip install pyqns-0.1.0-py3-none-any.whl`.
+
+The package is named **`pyqns`** (Queue Network System), and imported as **`import pyqsys`**. It will be published on PyPI under that name (`pip install pyqns`); the name `pyqsys` is used there by an unrelated project.
 
 or, from a clone of the repository:
 
@@ -90,7 +87,7 @@ plot_compare([q1, q2, q3], "Three queues", show=True)  # L of several nodes on o
 save_csv(q1, "Data/mm1")                               # Data/mm1_metrics.csv, Data/mm1_metrics_time.csv
 ```
 
-The plots need matplotlib (`pip install "pyqns[plot]"`).
+The plots need matplotlib (`pip install matplotlib`, or the `[plot]` extra).
 
 ## Documentation
 
