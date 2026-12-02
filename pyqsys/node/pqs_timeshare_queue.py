@@ -354,6 +354,10 @@ class PSQueue(qn_abstract_object):
         """p[n] = fraction of the time with n customers present, over [warmup, end_time]."""
         return self.metrics_2.number_distribution(warmup, end_time)
 
+    def times(self, warmup=0.0, end_time=None):
+        """{"W": [...], "Wq": [...]} of the customers measured over [warmup, end_time]."""
+        return self.metrics_2.times(warmup, end_time)
+
     def get_metrics(self, type="Full" ): 
         """Ruturs back the metrics 
 

@@ -204,6 +204,18 @@ class _queue_metrics_2():
                 total += overlap
         return total / (end_time - warmup)
 
+    def times(self, warmup=0.0, end_time=None):
+        """{"W": [...], "Wq": [...]}: the time in the system and the waiting time
+        of every customer measured by summary() over [warmup, end_time] (arrived
+        after the warm-up, left before end_time)."""
+        self._check_collected()
+        if end_time is None:
+            end_time = self.last_event_time
+        _check_window(warmup, end_time)
+        measured = [row for row in self.schape_times[1:]
+                    if row[0] - row[3] >= warmup and row[0] <= end_time]
+        return {"W": [row[3] for row in measured], "Wq": [row[1] for row in measured]}
+
     def number_distribution(self, warmup=0.0, end_time=None):
         """Time-weighted distribution of the number of customers present
         (waiting or in service) over [warmup, end_time]: a list p with p[n] the
@@ -971,6 +983,10 @@ class Queue(qn_abstract_object):
     def number_distribution(self, warmup=0.0, end_time=None):
         """p[n] = fraction of the time with n customers present, over [warmup, end_time]."""
         return self.metrics_2.number_distribution(warmup, end_time)
+
+    def times(self, warmup=0.0, end_time=None):
+        """{"W": [...], "Wq": [...]} of the customers measured over [warmup, end_time]."""
+        return self.metrics_2.times(warmup, end_time)
 
     def get_metrics(self, type="Full" ):
         """Ruturs back the metrics 

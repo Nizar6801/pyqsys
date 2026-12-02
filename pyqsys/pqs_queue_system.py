@@ -426,6 +426,19 @@ class QueueSystem():
         created = customer.events[0]["time"] if customer.events else time
         self._exits.append((created, time, rejected))
 
+    def network_times(self, warmup=0.0, end_time=None):
+        """{"W": [...]}: the time from creation to leaving the network of every
+        customer measured by network_summary() (left normally, created after
+        the warm-up, gone before end_time)."""
+        from pyqsys.node.pqs_queue import _check_window
+        if end_time is None:
+            end_time = self.end_time
+        if end_time is None:
+            raise RuntimeError("run the simulation first")
+        _check_window(warmup, end_time)
+        return {"W": [t - c for c, t, lost in self._exits
+                      if not lost and c >= warmup and t <= end_time]}
+
     def network_summary(self, warmup=0.0, end_time=None):
         """Results for the whole network, from the moment a customer is created
         to the moment it leaves: W (and its spread), throughput, departures,

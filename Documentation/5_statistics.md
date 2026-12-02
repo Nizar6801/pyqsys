@@ -61,12 +61,31 @@ print("waited <= 0.5      :", round(s["service_level"], 3), " (exact: 0.691)")
 - With impatient customers, these measures cover the customers who were *served*; the others are counted by `abandonment_probability`.
 - `replicate()` gives a confidence interval for each of them, like for the means. Use it for the high percentiles: the tail of a single run is noisy.
 
+`plot_time_distribution` draws the distribution of `W` or `Wq`: a histogram, and the cumulative curve with the 50, 90 and 95 % percentiles and the service level marked:
+
+```python
+from pyqsys.plot import plot_time_distribution
+
+plot_time_distribution(q, "Wq", warmup=500, target_wait=0.5)    # add show=True to open the window
+```
+
+![](./Images/wait_distribution.png)
+
+About half of the customers do not wait (Erlang C: 1 − 0.509). The histogram shows those who did; the cumulative curve includes everybody, and starts at the fraction who did not wait.
+
+`q.times(warmup=...)` returns the measured times themselves, `{"W": [...], "Wq": [...]}`, for your own analysis.
+
 **Distribution of the number of customers.** `q.number_distribution(warmup=...)` returns a list `p`, where `p[n]` is the fraction of the time with `n` customers present. It is used to size a waiting room: the room must hold the numbers that are reached often enough.
 
 ```python
+from pyqsys.plot import plot_number_distribution
+
 p = q.number_distribution(warmup=500)
 print("P(more than 8 present):", round(sum(p[9:]), 4))
+plot_number_distribution(q, warmup=500)      # theory=[...] adds exact values as points
 ```
+
+![](./Images/number_distribution.png)
 
 **Per class**, `summary()["Q"]["classes"]` now also gives `L` and `Lq` (by Little's law, counting the customers who abandoned too), `arrivals`, `rejected`, `balked`, `abandoned` and `abandonment_probability`.
 
@@ -80,7 +99,17 @@ print("P(more than 8 present):", round(sum(p[9:]), 4))
 | `throughput`, `departures` | customers leaving normally |
 | `lost`, `loss_probability` | customers who left because they were rejected, balked or abandoned with no rejection destination |
 
-It is `None` in a closed network, where nobody leaves. `replicate()` reports it as `"(network)"`. `summary()` keeps one entry per node, so code that loops over it is not affected.
+It is `None` in a closed network, where nobody leaves. `replicate()` reports it as `"(network)"`. `summary()` keeps one entry per node, so code that loops over it is not affected. `plot_time_distribution(qs, "W")` draws the distribution of the time through the whole network.
+
+### 1.3 Saving the results table
+
+`save_summary_csv` writes every measure of every node in a CSV file, one row per node, with a last row `"(network)"` for the whole network. It opens directly in a spreadsheet:
+
+```python no-run
+from pyqsys.plot import save_summary_csv
+
+save_summary_csv(qs, "results.csv", warmup=500, target_wait=0.5)
+```
 
 ## 2. Warm-up: ignore the start of the run
 

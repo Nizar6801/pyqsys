@@ -193,6 +193,20 @@ class SectionEdge(qn_abstract_object):
         throughput. Needs stat_indicator=True."""
         return self.metrics_2.summary(warmup, end_time)
 
+    def times(self, warmup=0.0, end_time=None):
+        """{"W": [...]}: the time spent in the section by every customer measured
+        by summary() over [warmup, end_time]."""
+        from pyqsys.node.pqs_queue import _check_window
+        m = self.metrics_2
+        if not m.collect_data:
+            raise RuntimeError("No metrics were collected for '%s': create it with "
+                               "stat_indicator=True" % self.queue_name)
+        if end_time is None:
+            end_time = m.last_transition_time
+        _check_window(warmup, end_time)
+        return {"W": [row[1] for row in m.schape_times[1:]
+                      if row[0] - row[1] >= warmup and row[0] <= end_time]}
+
     def get_metrics(self, type="Full" ): 
         """Ruturs back the metrics 
 
