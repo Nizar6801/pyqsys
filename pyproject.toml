@@ -25,7 +25,7 @@ classifiers = [
 [project.optional-dependencies]
 # matplotlib is only needed to run the example scripts, which plot their results.
 plot = ["matplotlib"]
-dev = ["pytest>=7", "build"]
+dev = ["pytest>=7", "build", "matplotlib"]   # matplotlib: to test pyqsys.plot
 
 [project.urls]
 Repository = "https://github.com/Nizar6801/pyqsys"

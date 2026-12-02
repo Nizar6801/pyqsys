@@ -1,9 +1,6 @@
 import os
-# for plotting
-from matplotlib import pyplot as plt 
-from matplotlib import ticker as tik 
-import  numpy as np
 
+from pyqsys.plot import plot_running_averages, save_csv
 # for simulation
 from pyqsys.node.pqs_generator import generator, distribution
 from pyqsys.node.pqs_queue import queue
@@ -11,47 +8,8 @@ from pyqsys.node.pqs_nt_section_edge import section_edge
 from pyqsys.pqs_queue_system import queue_system
 
 
-def plot_data (title, shape_numbers, shape_times):
-    shape1_indice = 3  # index of the column "average number of customers in system"
-    shape2_indice = 2  # index of the column "mean time in system"
-
-    x1= np.array(shape_numbers[1:])[:,0]
-    y1= np.array(shape_numbers[1:])[:,shape1_indice]  
-
-    x2= np.array(shape_times[1:])[:,0]
-    y2= np.array(shape_times[1:])[:,shape2_indice]  
-
-    plt.figure()
-    plt.suptitle(title)
-    plt.subplot(211)
-    color = "tab:blue"
-    plt.plot(x1,y1,  color =color)
-    plt.xlim(0,)
-    plt.title(Shape1[0][shape1_indice], color =color)
-    plt.ylabel ("Number of customers")
-    plt.xlabel("Time (in unit of time)")
-    plt.grid(True)
-
-    plt.subplot(212)
-    color = "tab:red"
-    plt.plot(x2,y2,  color =color)
-    plt.xlim(0,)
-    plt.title(Shape2[0][shape2_indice], color =color)
-    plt.ylabel ("Time (in unit of time)")
-    plt.xlabel("Time (in unit of time)")
-    plt.grid(True)
-
-    plt.subplots_adjust(top=0.9, bottom=0.08, left=0.10, right=0.95, hspace=0.40)
-
-    plt.show()        
-
 # CSV files go to the Data/ folder of the repository, wherever the script is run from
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "Data", "")
-
-def save_csv(name,shape_numbers, shape_times):
-    np.savetxt(DATA_DIR+name+'_metrics.csv', shape_numbers[1:], fmt='%f', delimiter=',')
-    np.savetxt(DATA_DIR+name+'_metrics_time.csv', shape_times[1:], fmt='%f', delimiter=',')
-
 
 
 if __name__ == '__main__':
@@ -94,13 +52,12 @@ if __name__ == '__main__':
     # before the simulation stops
     qs.run(50000)
 
-    Shape1, Shape2 = section.get_metrics()
     # Save the simulation data as a CSV file
-    save_csv("02_network_with_one_queue",Shape1, Shape2)
+    save_csv(section, os.path.join(DATA_DIR, "02_network_with_one_queue"))
 
     # Plot a Graphe
     title = r'A simple queue network with only one M/M/1 queue'
-    plot_data (title, Shape1, Shape2)
+    plot_running_averages(section, title, show=True)
 
 
  

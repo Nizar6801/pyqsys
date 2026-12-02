@@ -70,6 +70,18 @@ print(results["QUEUE1"]["W"])                    # mean ± half-width of the 95 
 
 `model(seeds)` builds a fresh system and seeds every random element with `seeds.next()`. See [Steady-state results and confidence intervals](Documentation/5_statistics.md) and [`examples/12_confidence_intervals.py`](examples/12_confidence_intervals.py).
 
+## Plots and CSV export
+
+```python
+from pyqsys.plot import plot_running_averages, plot_compare, save_csv
+
+plot_running_averages(q1, "M/M/1 queue", show=True)   # running averages of L and W over time
+plot_compare([q1, q2, q3], "Three queues", show=True)  # L of several nodes on one chart
+save_csv(q1, "Data/mm1")                               # Data/mm1_metrics.csv, Data/mm1_metrics_time.csv
+```
+
+The plots need matplotlib (`pip install "pyqsys[plot]"`).
+
 ## Documentation
 
 - [Introduction](Documentation/1_Introduction.md)

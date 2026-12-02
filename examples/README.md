@@ -1,6 +1,6 @@
 # Examples
 
-Each script builds a model, runs it, saves its metrics as CSV files in [`../Data`](../Data/README.md), and plots the running averages (except 12, which prints a table).
+Each script builds a model, runs it, saves its metrics as CSV files in [`../Data`](../Data/README.md), and plots the running averages (except 12, which prints a table). The plots and CSV files come from `pyqsys.plot` (`plot_running_averages`, `plot_compare`, `save_csv`).
 
 ```bash
 pip install -e ".[plot]"                  # pyqsys + matplotlib
