@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=77"]  # 77+: SPDX license expressions
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pyqsys"
+dynamic = ["version"]
+description = "Discrete-event simulator for queueing systems and queueing networks"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = [
+    "numpy>=1.22",
+]
+keywords = ["queueing", "queueing-theory", "simulation", "discrete-event", "jackson-network"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: Education",
+    "Topic :: Scientific/Engineering :: Mathematics",
+]
+
+[project.optional-dependencies]
+# matplotlib is only needed to run the sample scripts that plot results.
+plot = ["matplotlib"]
+dev = ["pytest>=7", "build"]
+
+[project.urls]
+Repository = "https://github.com/Nizar6801/pyqsys"
+
+[tool.setuptools.dynamic]
+version = { attr = "pyqsys.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["pyqsys", "pyqsys.*"]
+
+[tool.pytest.ini_options]
+# Only collect the real test suite: the test*.py scripts at the repository root
+# are manual experiments, not tests.
+testpaths = ["tests"]
+# The tests import their helpers (helpers.py, theory.py) from tests/.
+# pyqsys itself must be installed: pip install -e ".[dev]"
+pythonpath = ["tests"]
+markers = [
+    'slow: long statistical runs (deselect with -m "not slow")',
+]
+xfail_strict = true

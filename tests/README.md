@@ -5,13 +5,13 @@ This is step 1 of the migration plan in [`Analysis/3_decision.md`](../Analysis/3
 ## Running
 
 ```bash
-pip install numpy pytest
+pip install -e ".[dev]"   # pyqsys + pytest
 pytest                      # full suite, ~45 s
 pytest -m "not slow"        # quick checks only, ~1 s
 pytest -rxX                 # also list the known bugs (xfail) and their reasons
 ```
 
-Run from the repository root. `pytest.ini` restricts collection to `tests/`, because the `test*.py` scripts at the root are manual experiments. It also puts the repository on the import path until the project is packaged.
+Run from the repository root. The pytest settings in `pyproject.toml` restrict collection to `tests/`, because the `test*.py` scripts at the root are manual experiments. GitHub Actions (`.github/workflows/tests.yml`) runs the suite on every push to `main` and every pull request.
 
 ## What the files check
 

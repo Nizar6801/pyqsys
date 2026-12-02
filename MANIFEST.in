@@ -1,0 +1,5 @@
+# Source distribution: ship the complete test suite with the .pqs files it uses,
+# so that the tests can be run from an unpacked sdist.
+graft tests
+graft Test_pqs_files
+global-exclude *.py[cod] __pycache__

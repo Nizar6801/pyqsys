@@ -1,2 +1,82 @@
-# PQS / PYQSYS
- Queueing system simulator
+# PyQSys
+
+[![Tests](https://github.com/Nizar6801/pyqsys/actions/workflows/tests.yml/badge.svg)](https://github.com/Nizar6801/pyqsys/actions/workflows/tests.yml)
+
+A discrete-event simulator for **queueing systems and queueing networks**, in pure Python + NumPy.
+
+- **Nodes:** generators, queues (FIFO, FILO, SIRO, SPT, BIFS), processor-sharing queues, flow splitters, sections, and reusable sub-networks
+- **Laws:** exponential (`M`), Erlang (`Ek`), general with a given mean and variance (`G`)
+- **Networks:** multi-server queues, finite or no waiting room with rejection routing, open (Jackson) networks, and closed networks
+- **Models in Python, or declared in a `.pqs` text file**
+- **Metrics:** time series of the number of customers and of waiting / service times, per queue and per section
+- **Validated against queueing theory:** M/M/1, M/M/c, M/M/c/c, M/M/1/K, M/G/1, M/M/1-PS, Jackson networks and closed networks (MVA). See [`tests/`](tests/README.md)
+
+## Installation
+
+Requires Python 3.10 or later.
+
+```bash
+pip install "git+https://github.com/Nizar6801/pyqsys.git"
+```
+
+or, from a clone of the repository:
+
+```bash
+pip install -e ".[dev]"     # editable install, with the test tools
+pip install -e ".[plot]"    # adds matplotlib, used by the sample scripts
+```
+
+## Quick start: an M/M/1 queue
+
+```python
+from pyqsys.pqs_queue_system import queue_system
+from pyqsys.node.pqs_generator import generator
+from pyqsys.node.pqs_queue import queue
+from pyqsys.pqs_distribution import distribution
+
+lam, mu = 2, 4                                   # arrival and service rates
+
+qs = queue_system()
+q1 = queue("QUEUE1", server_capacity=1,
+           service_process=distribution.M,
+           distribution_param={"scale": 1 / mu, "seed": 23456},
+           stat_indicator=True)
+source = generator("GEN1", distribution.M,
+                   distribution_param={"scale": 1 / lam, "seed": 12347})
+
+qs.add_queue(q1)                                 # no destination: customers leave
+qs.add_generator(source, q1)
+qs.run(50_000)                                   # simulate 50,000 arrivals
+
+numbers, times = q1.get_metrics("Full")
+print("mean number in system L =", round(numbers[-1][6], 3))   # theory: 1.0
+print("mean time in system   W =", round(times[-1][4], 3))     # theory: 0.5
+```
+
+`waiting_room_capacity` limits the queue: `None` (default) is unlimited, `0` means no waiting room, and `n` lets at most `n` customers wait.
+
+## Documentation
+
+- [Introduction](Documentation/1_Introduction.md)
+- [System overview](Documentation/2_System_Overview.md)
+- [Simulation step by step](Documentation/3_simulation%20step%20by%20step.md)
+- [Advanced samples](Documentation/4_advanced%20samples.md)
+- Sample scripts: `sample*.py` at the repository root. Example `.pqs` models: [`Test_pqs_files/`](Test_pqs_files)
+
+## Running the tests
+
+```bash
+pip install -e ".[dev]"
+pytest                  # full suite, about 45 s
+pytest -m "not slow"    # quick checks, about 2 s
+```
+
+GitHub Actions runs the suite on every push to `main` and every pull request: Python 3.10 to 3.14 on Linux, plus Windows and macOS. It also builds the package and tests the built wheel.
+
+## Project status
+
+The code was reviewed in [`Analysis/`](Analysis/README.md), with a prioritised improvement plan. The confirmed bugs are fixed, and packaging and CI are in place. Next steps: repository clean-up, internal refactors (scheduler, metrics, parser), and statistical features (warm-up removal, replications, confidence intervals).
+
+## License
+
+PyQSys is released under the [MIT License](LICENSE).
