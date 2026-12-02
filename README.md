@@ -19,8 +19,11 @@ A discrete-event simulator for **queueing systems and queueing networks**, in pu
 Requires Python 3.10 or later.
 
 ```bash
-pip install "git+https://github.com/Nizar6801/pyqsys.git"
+pip install "git+https://github.com/Nizar6801/pyqsys.git"           # the latest version
+pip install "git+https://github.com/Nizar6801/pyqsys.git@v0.1.0"    # a given release
 ```
+
+PyQSys is not on PyPI: the name `pyqsys` is used there by an unrelated project.
 
 or, from a clone of the repository:
 
@@ -59,7 +62,7 @@ All classes are available from `pyqsys` directly. The older lower-case names (`q
 
 ## Results you can trust: warm-up, replications, confidence intervals
 
-```python
+```python no-run
 qs.run(until=2000)                               # simulate 2000 time units
 print(qs.summary(warmup=100)["QUEUE1"])          # L, Lq, W, Wq, utilization, throughput, ...
 
@@ -72,7 +75,7 @@ print(results["QUEUE1"]["W"])                    # mean ± half-width of the 95 
 
 ## Plots and CSV export
 
-```python
+```python no-run
 from pyqsys.plot import plot_running_averages, plot_compare, save_csv
 
 plot_running_averages(q1, "M/M/1 queue", show=True)   # running averages of L and W over time
@@ -98,7 +101,7 @@ The plots need matplotlib (`pip install "pyqsys[plot]"`).
 
 ```bash
 pip install -e ".[dev]"
-pytest                  # full suite, about 45 s
+pytest                  # full suite, about 2 minutes
 pytest -m "not slow"    # quick checks, about 2 s
 ```
 
@@ -106,7 +109,11 @@ GitHub Actions runs the suite on every push to `main` and every pull request: Py
 
 ## Project status
 
-The code was reviewed in [`Analysis/`](Analysis/README.md), with a prioritised improvement plan. The confirmed bugs are fixed, and packaging and CI are in place. Next steps: internal refactors (scheduler, metrics, parser) and new features (priorities, live callbacks, multi-class customers).
+The code was reviewed in [`Analysis/`](Analysis/README.md), with a prioritised improvement plan, which is now complete. See [CHANGELOG.md](CHANGELOG.md) for everything that changed.
+
+## Releases
+
+The changes of each version are in [CHANGELOG.md](CHANGELOG.md). To publish a version, set `__version__` in `pyqsys/__init__.py`, add its section to the changelog, and push a tag `vX.Y.Z` on `main`. The release workflow then tests and builds the package, and creates the GitHub release.
 
 ## License
 
