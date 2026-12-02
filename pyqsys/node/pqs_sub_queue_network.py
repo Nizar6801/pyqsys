@@ -165,7 +165,7 @@ class sub_network(qn_abstract_object):
                 elif additional_data["event"] == "EVENT_START_PROC":
                     additional_data["queue"].event_start(customer, time)
                 elif additional_data["event"] == "EVENT_QUANTUM_END":
-                    additional_data["queue"].event_delta_t(customer, time)
+                    additional_data["queue"].event_quantum_t(customer, time)
                 elif additional_data["event"] == "EVENT_END_PROC":
                     additional_data["queue"].event_end(customer, time) 
                 elif additional_data["event"] == "EVENT_REJECT_ENTER":

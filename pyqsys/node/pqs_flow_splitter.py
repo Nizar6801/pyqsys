@@ -42,7 +42,7 @@ class flow_splitter(qn_abstract_object):
         """
 
         # log the customer event
-        customer.add_event(self, "EVENT_END_PROC", time)   
+        customer.add_event(self, "EVENT_ROUTE", time)
 
         destination_queue_index = random.choice(self.queue_indexes, p=self.probability_list)
 

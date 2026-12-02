@@ -209,7 +209,7 @@ class queue_system():
             elif ev.type == "EVENT_START_PROC":
                 ev.queue.event_start(ev.customer, ev.time)
             elif ev.type == "EVENT_QUANTUM_END":
-                ev.queue.event_delta_t(ev.customer, ev.time)
+                ev.queue.event_quantum_t(ev.customer, ev.time)
             elif ev.type == "EVENT_END_PROC":
                 ev.queue.event_end(ev.customer, ev.time) 
             elif ev.type == "EVENT_REJECT_ENTER":

@@ -36,4 +36,4 @@ class qn_abstract_object():
         Returns:
             String: The UUID of the queue
         """
-        return self.self.UUID
+        return self.UUID
