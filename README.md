@@ -8,6 +8,7 @@ A discrete-event simulator for **queueing systems and queueing networks**, in pu
 - **Customer classes and priorities:** per-class W, Wq and throughput
 - **Impatient customers and busy hours:** balking, reneging (abandonment), arrival rates that vary over time
 - **Smarter routing:** join the shortest queue, round robin, routing by customer class, blocking when the next queue is full
+- **Unreliable servers and group arrivals:** breakdowns and repairs, server vacations, batch arrivals
 - **Live callbacks:** follow a run event by event, collect your own statistics, stop it on a condition
 - **Laws:** exponential (`M`), Erlang (`Ek`), general with a given mean and variance (`G`), deterministic (`D`), uniform (`U`), hyper-exponential (`H2`), empirical (from observed values)
 - **Networks:** multi-server queues, finite or no waiting room with rejection routing, open (Jackson) networks, and closed networks, including closed networks of sub-networks (stations)
@@ -103,6 +104,7 @@ The plots need matplotlib (`pip install matplotlib`, or the `[plot]` extra).
 - [Following a simulation live](https://github.com/Nizar6801/pyqsys/blob/main/Documentation/8_live_callbacks.md)
 - [Impatient customers and time-varying arrivals](https://github.com/Nizar6801/pyqsys/blob/main/Documentation/9_impatience_and_arrival_rates.md)
 - [Routing policies and blocking](https://github.com/Nizar6801/pyqsys/blob/main/Documentation/10_routing_and_blocking.md)
+- [Breakdowns, vacations and batch arrivals](https://github.com/Nizar6801/pyqsys/blob/main/Documentation/11_breakdowns_vacations_batches.md)
 - [Examples](https://github.com/Nizar6801/pyqsys/blob/main/examples/README.md): 15 runnable scripts, from M/M/1 to closed networks and confidence intervals. Example `.pqs` models: [`Test_pqs_files/`](https://github.com/Nizar6801/pyqsys/tree/main/Test_pqs_files)
 
 ## Running the tests

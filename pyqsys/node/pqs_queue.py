@@ -33,6 +33,14 @@ def _mean(values):
     return sum(values) / len(values) if values else None
 
 
+def _optional_distribution(process, param):
+    """A random_generator, or None when neither is given; a parameter alone
+    means exponential."""
+    if process is None and param is None:
+        return None
+    return random_generator(process if process is not None else distribution.M, **(param or {}))
+
+
 def _check_balking(balking):
     """balking: None, a function f(n), or a non-empty list of probabilities."""
     if balking is None or callable(balking):
@@ -92,6 +100,8 @@ class _queue_metrics_2():
         self.event_log = [] if collect_data else None
         # class of the customer of each row of the times table
         self.departure_classes = [] if collect_data else None
+        # (time, broken servers, servers on vacation) at each change
+        self.server_log = [(0.0, 0, 0)] if collect_data else None
 
     def _close_interval(self, time):
         """Record the interval [last event, time] with the state it had."""
@@ -130,6 +140,30 @@ class _queue_metrics_2():
                     self.schape_times.append([time, start_time - enter_time,
                                               time - start_time, time - enter_time])
                 self.departure_classes.append(getattr(customer, "customer_class", None))
+
+    def state_change(self, waiting_number, service_number, time):
+        """Customers moved between the waiting room and the servers (a breakdown,
+        a repair, the end of a vacation)."""
+        self._close_interval(time)
+        self.last_customer_number_in_waiting_room = waiting_number
+        self.last_customer_number_in_service = service_number
+
+    def servers_change(self, down, on_vacation, time):
+        """Number of broken servers and of servers on vacation, from `time` on."""
+        if self.collect_data:
+            self.server_log.append((time, down, on_vacation))
+
+    def _server_averages(self, warmup, end_time):
+        """Time averages of the broken servers and of the servers on vacation."""
+        log = self.server_log + [(end_time, 0, 0)]
+        down = vacation = 0.0
+        for (t0, d, v), (t1, _, _) in zip(log, log[1:]):
+            overlap = min(t1, end_time) - max(t0, warmup)
+            if overlap > 0:
+                down += overlap * d
+                vacation += overlap * v
+        duration = end_time - warmup
+        return down / duration, vacation / duration
 
     def customer_rejection(self, time):
         # The state does not change, but the interval up to now must be counted
@@ -210,6 +244,7 @@ class _queue_metrics_2():
         arrivals = rejected + balked + in_window.count("in")
 
         L = (area_queue + area_service) / duration
+        servers_down, servers_on_vacation = self._server_averages(warmup, end_time)
 
         # per customer class: rows of the times table with their class
         classes = {}
@@ -243,6 +278,8 @@ class _queue_metrics_2():
             "rejected": rejected,
             "balked": balked,
             "abandoned": abandoned,
+            "servers_down": servers_down,
+            "servers_on_vacation": servers_on_vacation,
             "customers_measured": len(measured),
             "classes": by_class,
             "warmup": warmup,
@@ -293,7 +330,14 @@ class Queue(qn_abstract_object):
                  balking=None,
                  patience_process=None,
                  patience_param=None,
-                 block_senders=False):
+                 block_senders=False,
+                 breakdown_process=None,
+                 breakdown_param=None,
+                 repair_process=None,
+                 repair_param=None,
+                 interrupted="resume",
+                 vacation_process=None,
+                 vacation_param=None):
         """
         service_discipline is the correctly spelled name of service_dicipline;
         either can be used (if both are given, service_discipline wins).
@@ -313,6 +357,19 @@ class Queue(qn_abstract_object):
             frees here, instead of the customer being rejected. Needs a finite
             waiting room. Customers from other nodes (a generator, a splitter)
             are still rejected when it is full.
+
+        Server breakdowns: each server works for a time drawn from
+        breakdown_process/breakdown_param (time to failure, counted whether it
+        is busy or idle), then is repaired in a time drawn from
+        repair_process/repair_param. The customer it was serving goes back to
+        the head of the waiting room, and later either resumes its service
+        (interrupted="resume") or starts it again from zero ("restart").
+        A *_param without its *_process means exponential.
+
+        Server vacations (vacation_process/vacation_param): a server that finds
+        nobody to serve leaves for a vacation; when it comes back, it serves
+        the waiting customers, or leaves again if there are none (multiple
+        vacations). Cannot be combined with breakdowns.
         """
         super(queue, self).__init__(name)
         if service_discipline is not None:
@@ -363,8 +420,116 @@ class Queue(qn_abstract_object):
         self.patience = (random_generator(patience_process, **(patience_param or {}))
                          if patience_process is not None else None)
 
+        # unreliable servers and vacations
+        self.uptime = _optional_distribution(breakdown_process, breakdown_param)
+        self.repair = _optional_distribution(repair_process, repair_param)
+        self.vacation = _optional_distribution(vacation_process, vacation_param)
+        if (self.uptime is None) != (self.repair is None):
+            raise ValueError("queue '%s': breakdowns need both a breakdown (time to failure) "
+                             "and a repair distribution" % name)
+        if self.uptime is not None and self.vacation is not None:
+            raise ValueError("queue '%s': breakdowns and vacations cannot be combined" % name)
+        if interrupted not in ("resume", "restart"):
+            raise ValueError("queue '%s': interrupted must be \"resume\" or \"restart\", got %r"
+                             % (name, interrupted))
+        self.interrupted = interrupted
+        self._servers_down = 0
+        self._on_vacation = 0
+        # customers whose service starts now but whose EVENT_START_PROC has not
+        # been processed yet: they already hold a server (batches arrive together)
+        self._starting = 0
+        self._servers_started = False
+
         #metrics
         self.metrics_2 = _queue_metrics_2(self.queue_name, stat_indicator)
+
+    # --- servers: breakdowns, repairs, vacations -----------------------------------
+
+    def _busy(self):
+        """Servers in use: customers in service, and those about to start."""
+        return len(self.list_customers_benning_served) + self._starting
+
+    def _schedule_start(self, the_customer, time):
+        self._starting += 1
+        self.schedule("EVENT_START_PROC", self, the_customer, time)
+
+    def servers_available(self):
+        """Servers that can serve now: neither broken nor on vacation."""
+        return self.server_capacity - self._servers_down - self._on_vacation
+
+    def start_servers(self, time):
+        """At the start of a run: schedule each server's first breakdown, or
+        send the (idle) servers on vacation."""
+        if self._servers_started:
+            return
+        self._servers_started = True
+        for _ in range(self.server_capacity):
+            if self.uptime is not None:
+                self.schedule("EVENT_BREAKDOWN", self, None, time + self.uptime.get_random())
+            elif self.vacation is not None:
+                self._start_vacation(time)
+
+    def _start_vacation(self, time):
+        self._on_vacation += 1
+        self.metrics_2.servers_change(self._servers_down, self._on_vacation, time)
+        self.schedule("EVENT_VACATION_END", self, None, time + self.vacation.get_random())
+
+    def _start_waiting_customers(self):
+        """Start serving waiting customers while servers are available.
+        Returns how many were started."""
+        started = 0
+        while self.list_waiting_customers and self._busy() < self.servers_available():
+            customer_next = self._get_customer_from_list()
+            if customer_next is None:
+                break
+            self._schedule_start(customer_next, self._now)
+            started += 1
+        return started
+
+    def event_server(self, event_type, time):
+        """EVENT_BREAKDOWN, EVENT_REPAIR or EVENT_VACATION_END of one server."""
+        self._now = time
+        if event_type == "EVENT_BREAKDOWN":
+            self._servers_down += 1
+            self._interrupt_if_needed(time)
+            self.schedule("EVENT_REPAIR", self, None, time + self.repair.get_random())
+            started = 0
+        elif event_type == "EVENT_REPAIR":
+            self._servers_down -= 1
+            self.schedule("EVENT_BREAKDOWN", self, None, time + self.uptime.get_random())
+            started = self._start_waiting_customers()
+        else:                                       # EVENT_VACATION_END
+            self._on_vacation -= 1
+            started = self._start_waiting_customers()
+            if started == 0:
+                # nobody to serve: another vacation
+                self._on_vacation += 1
+                self.schedule("EVENT_VACATION_END", self, None, time + self.vacation.get_random())
+        self.metrics_2.servers_change(self._servers_down, self._on_vacation, time)
+        self.metrics_2.state_change(len(self.list_waiting_customers), self._busy(), time)
+
+    def _interrupt_if_needed(self, time):
+        """A server broke: if more customers are in service than servers left,
+        the one that started last goes back to the head of the waiting room.
+        A blocked customer has finished its service and stays."""
+        if self._busy() <= self.servers_available():
+            return
+        busy = [c for c in self.list_customers_benning_served if not getattr(c, "_blocked", False)]
+        if not busy:
+            return
+        victim = max(busy, key=lambda c: c._service_start)
+        self.list_customers_benning_served.remove(victim)
+        if self.interrupted == "resume":
+            processing_time, consumed_time = victim.get_processing_time()
+            done = min(time - victim._service_start, processing_time - consumed_time)
+            if done > 0:
+                victim.update_consumed_time(float(done))
+        else:
+            victim.consumed_time = 0               # all the work again
+        victim._end_time = None                    # its pending end of service is stale
+        victim._preempted = True
+        victim.add_event(self, "EVENT_INTERRUPTED", time)
+        self.list_waiting_customers.insert(0, victim)
 
     def _get_customer_from_list(self):
         """Select from the waiting room, the next customer to be served according to the service discipline 
@@ -427,7 +592,7 @@ class Queue(qn_abstract_object):
 
         # Balking: the customer may refuse to join, depending on how many are here
         if self.balking is not None:
-            present = len(self.list_waiting_customers) + len(self.list_customers_benning_served)
+            present = len(self.list_waiting_customers) + self._busy()
             if self.balking_rng.random() < self._balk_probability(present):
                 the_customer.add_event(self, "EVENT_BALK", time)
                 self.metrics_2.customer_balk(time)
@@ -436,7 +601,7 @@ class Queue(qn_abstract_object):
 
         # Admission: a customer is rejected only when every server is busy AND
         # the waiting room is full (None = unlimited, 0 = no waiting room).
-        server_free = self.server_capacity > len(self.list_customers_benning_served)
+        server_free = self.servers_available() > self._busy()
         if (not server_free and self.service_discipline == discipline.PRIO_PREEMPTIVE
                 and self._preempt_for(the_customer, time)):
             server_free = True
@@ -455,7 +620,7 @@ class Queue(qn_abstract_object):
         # checking the server avaibility 
         the_customer._renege_at = None
         if server_free:
-            self.schedule("EVENT_START_PROC", self, the_customer, time)
+            self._schedule_start(the_customer, time)
         else :
             self.list_waiting_customers.append(the_customer)
             if self.patience is not None:
@@ -486,7 +651,7 @@ class Queue(qn_abstract_object):
         the_customer._renege_at = None
         the_customer.add_event(self, "EVENT_RENEGE", time)
         self.metrics_2.customer_abandon(len(self.list_waiting_customers),
-                                        len(self.list_customers_benning_served), time)
+                                        self._busy(), time)
         self.send_to_next(time, self, the_customer, rejection_indicator=True)
         self._release_blocked(time)
    
@@ -526,6 +691,7 @@ class Queue(qn_abstract_object):
         
         # log the customer event 
         the_customer.add_event(self, "EVENT_START_PROC", time)
+        self._starting -= 1
 
 
         if the_customer is not None :
@@ -587,17 +753,20 @@ class Queue(qn_abstract_object):
         customer_index = self.list_customers_benning_served.index(the_customer)
         self.list_customers_benning_served.pop(customer_index)
 
-        # check if there is a cusummer waiting
+        # check if there is a cusummer waiting (and a server to serve it: one
+        # may have broken down while this customer was blocked)
         customer_next = None
 
-        if len(self.list_waiting_customers) != 0 :
+        if self.list_waiting_customers and self._busy() < self.servers_available():
             customer_next = self._get_customer_from_list()
 
             if customer_next is not None :
-                self.schedule("EVENT_START_PROC", self, customer_next, time)
+                self._schedule_start(customer_next, time)
             else:
                 # need to handel this case:
                 return
+        elif self.vacation is not None and not self.list_waiting_customers:
+            self._start_vacation(time)             # nobody to serve: the server leaves
 
         # update the metrics
         self._update_metrics("OUT", time, customer_next != None, event_list = the_customer.events,
@@ -614,7 +783,7 @@ class Queue(qn_abstract_object):
         customers released from blocked senders."""
         if self.waiting_room_capacity is None:
             return False
-        present = (len(self.list_customers_benning_served) + len(self.list_waiting_customers)
+        present = (self._busy() + len(self.list_waiting_customers)
                    + self._reserved)
         return present >= self.server_capacity + self.waiting_room_capacity
 
@@ -652,16 +821,13 @@ class Queue(qn_abstract_object):
             event_list (list, optional): List of all the events happned on the customer
         """
         if action == "IN":
-            if self.server_capacity > len(self.list_customers_benning_served):
-                self.metrics_2.customer_arrival( len(self.list_waiting_customers) , len(self.list_customers_benning_served) + 1, time)
-            else:
-                self.metrics_2.customer_arrival( len(self.list_waiting_customers) , len(self.list_customers_benning_served), time)
+            # a customer who found a free server is already counted in _busy()
+            self.metrics_2.customer_arrival(len(self.list_waiting_customers), self._busy(), time)
         
         elif action == "OUT":
-            if cunsummer_starting == True :
-                self.metrics_2.customer_departure(len(self.list_waiting_customers), len(self.list_customers_benning_served) + 1,time,event_list, self, customer)
-            else:
-                self.metrics_2.customer_departure(len(self.list_waiting_customers), len(self.list_customers_benning_served),time,event_list, self, customer)
+            # the next customer, if one starts, is already counted in _busy()
+            self.metrics_2.customer_departure(len(self.list_waiting_customers), self._busy(),
+                                              time, event_list, self, customer)
 
         elif action == "REJECT":
             self.metrics_2.customer_rejection(time)

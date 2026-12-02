@@ -81,15 +81,15 @@ All other keys are passed to the node's constructor as keyword arguments:
 
 | Type | Parameters (see the Python API for their meaning) |
 |---|---|
-| `Generator` | `generation_process`, `distribution_param`, `customer_class`, `priority`, `rate_schedule`, `schedule_period` |
-| `Queue` | `server_capacity`, `waiting_room_capacity`, `service_discipline` (or `service_dicipline`), `service_process`, `distribution_param`, `stat_indicator`, `balking` (a list), `patience_process`, `patience_param`, `block_senders` |
+| `Generator` | `generation_process`, `distribution_param`, `customer_class`, `priority`, `rate_schedule`, `schedule_period`, `batch_size` |
+| `Queue` | `server_capacity`, `waiting_room_capacity`, `service_discipline` (or `service_dicipline`), `service_process`, `distribution_param`, `stat_indicator`, `balking` (a list), `patience_process`, `patience_param`, `block_senders`, `breakdown_process`, `breakdown_param`, `repair_process`, `repair_param`, `interrupted`, `vacation_process`, `vacation_param` |
 | `PSQueue` | the same as `Queue` (the discipline must be `"PS"`), plus `quantum` |
 | `FlowSplitter` | `probability_list`, `seed`, `class_probabilities` |
 | `Router` | `policy` (`"shortest_queue"` or `"round_robin"`), `seed` |
 | `SectionEdge` | `stat_indicator` |
 | a sub-network class | none besides `id` and `name` |
 
-`generation_process` and `service_process` take a distribution name: `"M"`, `"Ek"`, `"G"`, `"D"`, `"U"`, `"H2"` or `"Empirical"`. Its parameters go in `distribution_param`, see the table in section 3.4. `service_discipline` takes a discipline name (`"FIFO"`, `"FILO"`, `"SIRO"`, `"SPT"`, `"BIFS"`, `"PRIO"`, `"PRIO_PREEMPTIVE"`, `"PS"`). An unknown key is an error.
+`generation_process`, `service_process` and the other `*_process` parameters take a distribution name: `"M"`, `"Ek"`, `"G"`, `"D"`, `"U"`, `"H2"` or `"Empirical"`. Its parameters go in `distribution_param`, see the table in section 3.4. `service_discipline` takes a discipline name (`"FIFO"`, `"FILO"`, `"SIRO"`, `"SPT"`, `"BIFS"`, `"PRIO"`, `"PRIO_PREEMPTIVE"`, `"PS"`). An unknown key is an error.
 
 ### 3.4 Distributions and their parameters
 

@@ -197,3 +197,52 @@ def tandem_blocking(lam, mu1, mu2, waiting2, nmax=150):
     blocked = np.array([s[2] for s in states])
     return {"L1": float(p @ n1), "L2": float(p @ n2), "P_blocked": float(p @ blocked),
             "throughput": float(mu2 * p[n2 >= 1].sum())}
+
+
+def mm1_breakdowns(lam, mu, xi, eta, nmax=400):
+    """M/M/1 whose server fails at rate xi (busy or idle) and is repaired at
+    rate eta; an interrupted service resumes (for exponential services, the
+    same as restarting). Exact Markov chain on (n, server up or down)."""
+    states = [(n, d) for n in range(nmax + 1) for d in (0, 1)]
+    index = {s: i for i, s in enumerate(states)}
+    Q = np.zeros((len(states), len(states)))
+
+    def add(s, t, rate):
+        Q[index[s], index[t]] += rate
+        Q[index[s], index[s]] -= rate
+
+    for (n, d) in states:
+        if n < nmax:
+            add((n, d), (n + 1, d), lam)
+        if d == 0:
+            add((n, 0), (n, 1), xi)
+            if n >= 1:
+                add((n, 0), (n - 1, 0), mu)
+        else:
+            add((n, 1), (n, 0), eta)
+    A = np.vstack([Q.T, np.ones(len(states))])
+    rhs = np.zeros(len(states) + 1)
+    rhs[-1] = 1
+    p = np.linalg.lstsq(A, rhs, rcond=None)[0]
+    n = np.array([s[0] for s in states])
+    down = np.array([s[1] for s in states])
+    L = float(p @ n)
+    return {"L": L, "W": L / lam, "P_down": float(p @ down), "availability": eta / (xi + eta)}
+
+
+def mm1_vacations(lam, mu, vacation_mean, vacation_second_moment):
+    """M/M/1 with multiple vacations: the decomposition result
+    W = W(M/M/1) + E[V^2] / (2 E[V])."""
+    W = 1 / (mu - lam) + vacation_second_moment / (2 * vacation_mean)
+    return {"W": W, "L": lam * W}
+
+
+def mx_m1(lam, mu, batch_probabilities):
+    """M^X/M/1: batches arrive at rate lam, with P(size = k) = batch_probabilities[k-1].
+    L = rho (1 + E[X^2] / E[X]) / (2 (1 - rho)), rho = lam E[X] / mu."""
+    sizes = np.arange(1, len(batch_probabilities) + 1)
+    p = np.asarray(batch_probabilities, dtype=float)
+    ex, ex2 = float(p @ sizes), float(p @ sizes ** 2)
+    rho = lam * ex / mu
+    L = rho * (1 + ex2 / ex) / (2 * (1 - rho))
+    return {"L": L, "W": L / (lam * ex), "rho": rho}

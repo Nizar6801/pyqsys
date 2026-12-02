@@ -27,6 +27,8 @@ print(s["QUEUE1"]["W"])
 | `blocking_probability` | rejected arrivals / all arrivals (limited waiting room) |
 | `arrivals`, `departures`, `rejected` | counts inside the observation window |
 | `customers_measured` | number of customers used for `W` and `Wq` |
+| `balked`, `abandoned` and their probabilities | impatient customers ([chapter 9](9_impatience_and_arrival_rates.md)) |
+| `servers_down`, `servers_on_vacation` | time-average number of broken servers / of servers on vacation ([chapter 11](11_breakdowns_vacations_batches.md)) |
 
 Nodes inside a sub-network (a station) are reported as `"station/node"`, for example `"S1/QUEUE1"`. A `section_edge` reports `L`, `W` (time spent inside the section) and `throughput`. You can also call `summary()` on a single node: `q1.summary(warmup=100, end_time=qs.end_time)`.
 

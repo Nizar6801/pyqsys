@@ -8,6 +8,20 @@ from pyqsys.node.pqs_queue_network_abstract_object import qn_abstract_object
 
 Event = namedtuple('event_tuple', ('time', 'type', 'queue', 'customer', 'additional_data'))
 
+# events of the servers themselves (breakdowns, repairs, vacations): they go on
+# for ever, with or without customers
+SERVER_EVENTS = frozenset(("EVENT_BREAKDOWN", "EVENT_REPAIR", "EVENT_VACATION_END"))
+
+
+def _kind(event):
+    """'generate', 'server' or 'customer'."""
+    event_type = event.type
+    if event_type == "EVENT_DISPATCH_SUB_NT" and event.additional_data:
+        event_type = event.additional_data["event"]
+    if event_type == "EVENT_GENERATE":
+        return "generate"
+    return "server" if event_type in SERVER_EVENTS else "customer"
+
 
 class Scheduler():
     """The future event list of a simulation.
@@ -24,6 +38,8 @@ class Scheduler():
         self._heap = []
         self._sequence = itertools.count()
         self.time = 0
+        # pending events about customers (not creations, not server events)
+        self._customer_events = 0
 
     @property
     def event_list(self):
@@ -49,6 +65,8 @@ class Scheduler():
 
         event = Event(time, event_type, queue, customer_event, additional_data)
         heapq.heappush(self._heap, (time, next(self._sequence), event))
+        if _kind(event) == "customer":
+            self._customer_events += 1
 
     def get_next_event(self):
         """Pull the next event to be triggered
@@ -60,6 +78,8 @@ class Scheduler():
             return None
         event = heapq.heappop(self._heap)[2]
         self.time = event.time
+        if _kind(event) == "customer":
+            self._customer_events -= 1
         return event
 
     def next_event_time(self):
@@ -73,6 +93,10 @@ class Scheduler():
             int: the number of events in the scheduler, 0 if there is no event
         """
         return len(self._heap)
+
+    def customer_event_count(self):
+        """Pending events about customers: neither creations nor server events."""
+        return self._customer_events
 
     def get_current_time(self):
         """returns the time of the system, T0 = 0 when it start running
