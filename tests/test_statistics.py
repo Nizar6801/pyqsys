@@ -260,3 +260,65 @@ def test_t_quantile_validation():
         t_quantile(0.8, 10)
     with pytest.raises(ValueError):
         t_quantile(0.95, 0)
+
+
+# --- batch means: one long run ------------------------------------------------
+
+@pytest.fixture(scope="module")
+def long_mm1():
+    qs = queue_system()
+    q = make_queue(4)
+    qs.add_queue(q)
+    qs.add_generator(make_generator(2), q)
+    qs.run(until=40_000)
+    return qs, q
+
+
+@pytest.mark.slow
+def test_batch_means_cover_the_theory(long_mm1):
+    from pyqsys import batch_means
+    qs, q = long_mm1
+    r = batch_means(q, batches=20, warmup=100, end_time=qs.end_time)
+    th = theory.mm1(2, 4)
+    expected = dict(th, utilization=0.5, throughput=2.0)
+    for key in ("L", "Lq", "W", "Wq", "utilization", "throughput"):
+        assert r[key].low <= expected[key] <= r[key].high, (key, r[key])
+        assert r[key].n == 20 and len(r[key].values) == 20
+        # no sign of positive correlation (2 / sqrt(20) ~ 0.45 is the noise level)
+        assert r["lag1_autocorrelation"][key] < 2 / 20 ** 0.5, key
+
+
+@pytest.mark.slow
+def test_batch_time_slices_equal_summary_windows(long_mm1):
+    import numpy as np
+    from pyqsys import batch_means
+    qs, q = long_mm1
+    r = batch_means(q, batches=10, warmup=100, end_time=qs.end_time)
+    edges = np.linspace(100, qs.end_time, 11)
+    for i in range(10):
+        window = q.summary(warmup=edges[i], end_time=edges[i + 1])
+        for key in ("L", "Lq", "utilization"):
+            assert r[key].values[i] == pytest.approx(window[key], rel=1e-12, abs=1e-12)
+
+
+def test_batch_means_for_a_section_and_a_ps_queue():
+    from pyqsys import batch_means
+    qs = queue_system()
+    section = section_edge("SECTION", stat_indicator=True)
+    q = ps_queue("PS", quantum=0.01, stat_indicator=True, distribution_param={"scale": 0.25, "seed": 2})
+    qs.add_generator(make_generator(2), section)
+    qs.add_ps_queue(q, section)
+    qs.add_section_edge(section, [q, None])
+    qs.run(until=2000)
+    sec = batch_means(section, batches=5, warmup=50, end_time=qs.end_time)
+    assert set(sec) == {"L", "W", "throughput", "lag1_autocorrelation"}
+    ps = batch_means(q, batches=5, warmup=50, end_time=qs.end_time)
+    assert 0.3 < ps["utilization"].mean < 0.7          # busy fraction, rho = 0.5
+
+
+@pytest.mark.parametrize("batches, message", [(1, "batches must be"), (10_000, "not enough")])
+def test_batch_means_validation(batches, message):
+    from pyqsys import batch_means
+    _, q = single_queue(2, 4, 500)
+    with pytest.raises(ValueError, match=message):
+        batch_means(q, batches=batches)

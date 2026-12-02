@@ -33,7 +33,8 @@ Run from the repository root. The pytest settings in `pyproject.toml` restrict c
 | `test_plot.py` | `pyqsys.plot`: CSV tables, the two plots for queues and sections, the message without matplotlib |
 | `test_callbacks.py` | `add_listener()`: every event in order, filters, sub-network inner nodes, no stale end of service, `stop()`, results unchanged |
 | `test_priorities.py` | Customer classes, PRIO and PRIO_PREEMPTIVE against Cobham's and the preemptive-resume formulas; one priority level = FIFO exactly; classes in `replicate()` and `.pqs` |
-| `test_statistics.py` | `summary()` and its warm-up window (with an exact hand-computed case), `run(until=...)`, replications, confidence intervals, the Student-t table |
+| `test_drain.py` | `run(..., drain=True)`: every customer leaves, no arrival after the limit, the run before the limit unchanged, listeners and `stop()` during the drain |
+| `test_statistics.py` | `summary()` and its warm-up window (with an exact hand-computed case), `run(until=...)`, replications, confidence intervals, the Student-t table, batch means (theory, slices equal to `summary()` windows) |
 | `theory.py` | The closed-form formulas used as reference |
 | `helpers.py` | Model builders, `summary()` of a queue's metrics, and `ExitSpy`, which measures sojourn times and throughput *independently* of the library's metrics |
 

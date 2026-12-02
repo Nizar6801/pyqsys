@@ -132,6 +132,17 @@ class _queue_metrics_2():
             raise RuntimeError("No metrics were collected for '%s': create it with "
                                "stat_indicator=True" % self.queue_name)
 
+    def intervals(self, end_time):
+        """Every recorded interval (start, end, waiting, in service), plus the
+        interval from the last event to end_time with the current state."""
+        self._check_collected()
+        out = [(row[0] - row[1], row[0], row[2], row[3]) for row in self.schape_customer_number[1:]]
+        if end_time > self.last_event_time:
+            out.append((self.last_event_time, end_time,
+                        self.last_customer_number_in_waiting_room,
+                        self.last_customer_number_in_service))
+        return out
+
     def summary(self, warmup=0.0, end_time=None, servers=None):
         """Steady-state performance measures over the window [warmup, end_time].
 
@@ -153,14 +164,7 @@ class _queue_metrics_2():
         _check_window(warmup, end_time)
         duration = end_time - warmup
 
-        # every recorded interval [start, end] with its state, plus the interval
-        # from the last event to end_time
-        intervals = [(row[0] - row[1], row[0], row[2], row[3])
-                     for row in self.schape_customer_number[1:]]
-        if end_time > self.last_event_time:
-            intervals.append((self.last_event_time, end_time,
-                              self.last_customer_number_in_waiting_room,
-                              self.last_customer_number_in_service))
+        intervals = self.intervals(end_time)
         area_queue = area_service = busy_time = 0.0
         for start, end, waiting, in_service in intervals:
             overlap = min(end, end_time) - max(start, warmup)
