@@ -1,6 +1,8 @@
 
 import itertools
 
+import numpy as np
+
 from pyqsys.pqs_distribution import derived_rng, distribution, random_generator
 from pyqsys.pqs_discipline import discipline
 from pyqsys.pqs_customer import customer
@@ -39,6 +41,30 @@ def _optional_distribution(process, param):
     if process is None and param is None:
         return None
     return random_generator(process if process is not None else distribution.M, **(param or {}))
+
+
+# percentiles are only given with at least this many customers: fewer give
+# misleading values
+MIN_CUSTOMERS_FOR_PERCENTILES = 100
+PERCENTILES = (50, 90, 95, 99)
+
+
+def spread(prefix, values):
+    """Spread of a list of times: {prefix_std, prefix_max, prefix_p50, ...}.
+    std needs 2 values, max 1, and the percentiles MIN_CUSTOMERS_FOR_PERCENTILES."""
+    n = len(values)
+    out = {prefix + "_std": float(np.std(values, ddof=1)) if n >= 2 else None,
+           prefix + "_max": float(max(values)) if n else None}
+    enough = n >= MIN_CUSTOMERS_FOR_PERCENTILES
+    points = np.percentile(values, PERCENTILES) if enough else [None] * len(PERCENTILES)
+    for p, value in zip(PERCENTILES, points):
+        out["%s_p%d" % (prefix, p)] = float(value) if value is not None else None
+    return out
+
+
+def _fraction(flags):
+    flags = list(flags)
+    return sum(flags) / len(flags) if flags else None
 
 
 def _check_balking(balking):
@@ -102,6 +128,12 @@ class _queue_metrics_2():
         self.departure_classes = [] if collect_data else None
         # (time, broken servers, servers on vacation) at each change
         self.server_log = [(0.0, 0, 0)] if collect_data else None
+        # class of the customer of each event_log entry
+        self.event_classes = [] if collect_data else None
+        # [start, end or None] of each period a server spent blocked
+        self.blocked_log = [] if collect_data else None
+        # (time left, time spent waiting, class) of each customer who abandoned
+        self.abandon_times = [] if collect_data else None
 
     def _close_interval(self, time):
         """Record the interval [last event, time] with the state it had."""
@@ -113,16 +145,19 @@ class _queue_metrics_2():
                 waiting + in_service, self.customer_rejected])
         self.last_event_time = time
 
-    def customer_arrival(self, waiting_number, service_number, time):
+    def _log(self, time, kind, customer=None):
         if self.collect_data:
-            self.event_log.append((time, "in"))
+            self.event_log.append((time, kind))
+            self.event_classes.append(getattr(customer, "customer_class", None))
+
+    def customer_arrival(self, waiting_number, service_number, time, customer=None):
+        self._log(time, "in", customer)
         self._close_interval(time)
         self.last_customer_number_in_waiting_room = waiting_number
         self.last_customer_number_in_service = service_number
 
     def customer_departure(self, waiting_number, service_number, time, event_list, queue, customer=None):
-        if self.collect_data:
-            self.event_log.append((time, "out"))
+        self._log(time, "out", customer)
         self._close_interval(time)
         self.last_customer_number_in_waiting_room = waiting_number
         self.last_customer_number_in_service = service_number
@@ -148,6 +183,56 @@ class _queue_metrics_2():
         self.last_customer_number_in_waiting_room = waiting_number
         self.last_customer_number_in_service = service_number
 
+    def blocked_start(self, time):
+        """A server starts holding a blocked customer; returns its period number."""
+        if not self.collect_data:
+            return None
+        self.blocked_log.append([time, None])
+        return len(self.blocked_log) - 1
+
+    def blocked_end(self, period, time):
+        if self.collect_data and period is not None:
+            self.blocked_log[period][1] = time
+
+    def _blocked_average(self, warmup, end_time):
+        """Time-average number of servers holding a blocked customer."""
+        total = 0.0
+        for start, end in self.blocked_log:
+            end = end_time if end is None else end
+            overlap = min(end, end_time) - max(start, warmup)
+            if overlap > 0:
+                total += overlap
+        return total / (end_time - warmup)
+
+    def times(self, warmup=0.0, end_time=None):
+        """{"W": [...], "Wq": [...]}: the time in the system and the waiting time
+        of every customer measured by summary() over [warmup, end_time] (arrived
+        after the warm-up, left before end_time)."""
+        self._check_collected()
+        if end_time is None:
+            end_time = self.last_event_time
+        _check_window(warmup, end_time)
+        measured = [row for row in self.schape_times[1:]
+                    if row[0] - row[3] >= warmup and row[0] <= end_time]
+        return {"W": [row[3] for row in measured], "Wq": [row[1] for row in measured]}
+
+    def number_distribution(self, warmup=0.0, end_time=None):
+        """Time-weighted distribution of the number of customers present
+        (waiting or in service) over [warmup, end_time]: a list p with p[n] the
+        fraction of time with n customers."""
+        self._check_collected()
+        if end_time is None:
+            end_time = self.last_event_time
+        _check_window(warmup, end_time)
+        times = {}
+        for start, end, waiting, in_service in self.intervals(end_time):
+            overlap = min(end, end_time) - max(start, warmup)
+            if overlap > 0:
+                n = waiting + in_service
+                times[n] = times.get(n, 0.0) + overlap
+        duration = end_time - warmup
+        return [times.get(n, 0.0) / duration for n in range(max(times, default=-1) + 1)]
+
     def servers_change(self, down, on_vacation, time):
         """Number of broken servers and of servers on vacation, from `time` on."""
         if self.collect_data:
@@ -165,23 +250,25 @@ class _queue_metrics_2():
         duration = end_time - warmup
         return down / duration, vacation / duration
 
-    def customer_rejection(self, time):
+    def customer_rejection(self, time, customer=None):
         # The state does not change, but the interval up to now must be counted
         # exactly once (C14: it used to repeat the previous interval).
         self.customer_rejected += 1
-        if self.collect_data:
-            self.event_log.append((time, "reject"))
+        self._log(time, "reject", customer)
         self._close_interval(time)
 
-    def customer_balk(self, time):
+    def customer_balk(self, time, customer=None):
         """An arrival that refused to join: the state does not change."""
-        if self.collect_data:
-            self.event_log.append((time, "balk"))
+        self._log(time, "balk", customer)
 
-    def customer_abandon(self, waiting_number, service_number, time):
+    def customer_abandon(self, waiting_number, service_number, time, customer=None, queue=None):
         """A waiting customer ran out of patience and left (reneging)."""
-        if self.collect_data:
-            self.event_log.append((time, "abandon"))
+        self._log(time, "abandon", customer)
+        if self.collect_data and customer is not None:
+            enter_time, _ = _current_visit_times(customer.events, queue)
+            if enter_time is not None:
+                self.abandon_times.append((time, time - enter_time,
+                                           getattr(customer, "customer_class", None)))
         self._close_interval(time)
         self.last_customer_number_in_waiting_room = waiting_number
         self.last_customer_number_in_service = service_number
@@ -202,7 +289,7 @@ class _queue_metrics_2():
                         self.last_customer_number_in_service))
         return out
 
-    def summary(self, warmup=0.0, end_time=None, servers=None):
+    def summary(self, warmup=0.0, end_time=None, servers=None, target_wait=None):
         """Steady-state performance measures over the window [warmup, end_time].
 
         Args:
@@ -211,6 +298,8 @@ class _queue_metrics_2():
                 recorded by this queue.
             servers: number of servers, for the utilisation. None: utilisation is
                 the fraction of time the queue is not empty (processor sharing).
+            target_wait: adds service_level, the fraction of the measured
+                customers who waited at most this long.
 
         Time averages (L, Lq, utilisation) use the time inside the window. Times
         (W, Wq) use the customers who arrived after the warm-up and left before
@@ -225,11 +314,13 @@ class _queue_metrics_2():
 
         intervals = self.intervals(end_time)
         area_queue = area_service = busy_time = 0.0
+        n_max = 0
         for start, end, waiting, in_service in intervals:
             overlap = min(end, end_time) - max(start, warmup)
             if overlap > 0:
                 area_queue += overlap * waiting
                 area_service += overlap * in_service
+                n_max = max(n_max, waiting + in_service)
                 if waiting + in_service > 0:
                     busy_time += overlap
 
@@ -238,6 +329,10 @@ class _queue_metrics_2():
                     if row[0] - row[3] >= warmup and row[0] <= end_time]
         departures = sum(1 for row in self.schape_times[1:] if warmup <= row[0] <= end_time)
         in_window = [kind for time, kind in self.event_log if warmup <= time <= end_time]
+        events_by_class = {}
+        for (time, kind), cls in zip(self.event_log, self.event_classes):
+            if cls is not None and warmup <= time <= end_time:
+                events_by_class.setdefault(cls, []).append(kind)
         rejected = in_window.count("reject")
         balked = in_window.count("balk")
         abandoned = in_window.count("abandon")
@@ -247,7 +342,7 @@ class _queue_metrics_2():
         servers_down, servers_on_vacation = self._server_averages(warmup, end_time)
 
         # per customer class: rows of the times table with their class
-        classes = {}
+        classes = {cls: {"measured": [], "departures": 0} for cls in events_by_class}
         for row, cls in zip(self.schape_times[1:], self.departure_classes):
             if cls is None:
                 continue
@@ -256,12 +351,37 @@ class _queue_metrics_2():
                 c["departures"] += 1
             if row[0] - row[3] >= warmup and row[0] <= end_time:
                 c["measured"].append(row)
-        by_class = {cls: {"W": _mean(row[3] for row in c["measured"]),
-                          "Wq": _mean(row[1] for row in c["measured"]),
-                          "throughput": c["departures"] / duration,
-                          "departures": c["departures"],
-                          "customers_measured": len(c["measured"])}
-                    for cls, c in sorted(classes.items(), key=lambda kv: str(kv[0]))}
+        by_class = {}
+        for cls, c in sorted(classes.items(), key=lambda kv: str(kv[0])):
+            W_c = _mean(row[3] for row in c["measured"])
+            Wq_c = _mean(row[1] for row in c["measured"])
+            throughput_c = c["departures"] / duration
+            kinds = events_by_class.get(cls, [])
+            lost = {k: kinds.count(k) for k in ("reject", "balk", "abandon")}
+            arrivals_c = kinds.count("in") + lost["reject"] + lost["balk"]
+            # L and Lq per class by Little's law over the window, counting every
+            # customer who spent time here: the served ones and those who abandoned
+            gave_up = [t for left, t, c in self.abandon_times
+                       if c == cls and left - t >= warmup and left <= end_time]
+            passed = (c["departures"] + lost["abandon"]) / duration
+            sojourn = _mean([row[3] for row in c["measured"]] + gave_up)
+            waiting = _mean([row[1] for row in c["measured"]] + gave_up)
+            by_class[cls] = {
+                "L": passed * sojourn if sojourn is not None else None,
+                "Lq": passed * waiting if waiting is not None else None,
+                "W": W_c,
+                "Wq": Wq_c,
+                "throughput": throughput_c,
+                "arrivals": arrivals_c,
+                "departures": c["departures"],
+                "rejected": lost["reject"],
+                "balked": lost["balk"],
+                "abandoned": lost["abandon"],
+                "abandonment_probability": lost["abandon"] / arrivals_c if arrivals_c else None,
+                "customers_measured": len(c["measured"]),
+            }
+        waits = [row[1] for row in measured]
+        totals = [row[3] for row in measured]
 
         return {
             "L": L,
@@ -280,6 +400,14 @@ class _queue_metrics_2():
             "abandoned": abandoned,
             "servers_down": servers_down,
             "servers_on_vacation": servers_on_vacation,
+            "servers_blocked": self._blocked_average(warmup, end_time),
+            "waiting_probability": _fraction(w > 1e-12 for w in waits),
+            "service_level": (_fraction(w <= target_wait for w in waits)
+                              if target_wait is not None else None),
+            "target_wait": target_wait,
+            "N_max": n_max,
+            **spread("W", totals),
+            **spread("Wq", waits),
             "customers_measured": len(measured),
             "classes": by_class,
             "warmup": warmup,
@@ -595,7 +723,7 @@ class Queue(qn_abstract_object):
             present = len(self.list_waiting_customers) + self._busy()
             if self.balking_rng.random() < self._balk_probability(present):
                 the_customer.add_event(self, "EVENT_BALK", time)
-                self.metrics_2.customer_balk(time)
+                self.metrics_2.customer_balk(time, the_customer)
                 self.send_to_next(time, self, the_customer, rejection_indicator=True)
                 return
 
@@ -629,7 +757,7 @@ class Queue(qn_abstract_object):
                 self.schedule("EVENT_RENEGE", self, the_customer, the_customer._renege_at)
 
         # update the metrics
-        self._update_metrics("IN", time)
+        self._update_metrics("IN", time, customer=the_customer)
 
     def _balk_probability(self, present):
         if callable(self.balking):
@@ -651,7 +779,7 @@ class Queue(qn_abstract_object):
         the_customer._renege_at = None
         the_customer.add_event(self, "EVENT_RENEGE", time)
         self.metrics_2.customer_abandon(len(self.list_waiting_customers),
-                                        self._busy(), time)
+                                        self._busy(), time, the_customer, self)
         self.send_to_next(time, self, the_customer, rejection_indicator=True)
         self._release_blocked(time)
    
@@ -737,6 +865,7 @@ class Queue(qn_abstract_object):
             the_customer.add_event(self, "EVENT_BLOCKED", time)
             the_customer._end_time = None
             the_customer._blocked = True
+            the_customer._blocked_period = self.metrics_2.blocked_start(time)
             destination._blocked_senders.append((self, the_customer))
             return
 
@@ -745,6 +874,8 @@ class Queue(qn_abstract_object):
     def _finish(self, the_customer, time):
         """The customer leaves the server: start the next one, update the
         metrics, send the customer on, and release the senders blocked here."""
+        if getattr(the_customer, "_blocked", False):
+            self.metrics_2.blocked_end(the_customer._blocked_period, time)
         the_customer._blocked = False
         # log the customer event
         the_customer.add_event(self, "EVENT_END_PROC", time)
@@ -809,7 +940,7 @@ class Queue(qn_abstract_object):
         # log the customer event
         the_customer.add_event(self, "EVENT_REJECT", time)
 
-        self._update_metrics("REJECT",time)
+        self._update_metrics("REJECT", time, customer=the_customer)
         self.send_to_next ( time, self, the_customer, rejection_indicator = True)
 
     def _update_metrics(self, action, time, cunsummer_starting = False, event_list = (), customer = None):
@@ -822,7 +953,8 @@ class Queue(qn_abstract_object):
         """
         if action == "IN":
             # a customer who found a free server is already counted in _busy()
-            self.metrics_2.customer_arrival(len(self.list_waiting_customers), self._busy(), time)
+            self.metrics_2.customer_arrival(len(self.list_waiting_customers), self._busy(), time,
+                                            customer)
         
         elif action == "OUT":
             # the next customer, if one starts, is already counted in _busy()
@@ -830,20 +962,31 @@ class Queue(qn_abstract_object):
                                               time, event_list, self, customer)
 
         elif action == "REJECT":
-            self.metrics_2.customer_rejection(time)
+            self.metrics_2.customer_rejection(time, customer)
 
         else:
             pass
 
-    def summary(self, warmup=0.0, end_time=None):
+    def summary(self, warmup=0.0, end_time=None, target_wait=None):
         """Steady-state performance measures of this node, over [warmup, end_time].
 
-        Returns a dict: L, Lq, W, Wq, utilization, throughput,
-        blocking_probability, arrivals, departures, rejected, customers_measured,
-        warmup, end_time. Needs stat_indicator=True. queue_system.summary() calls
-        this for every node with the right end_time.
+        Returns a dict: L, Lq, W, Wq, utilization, throughput, the loss
+        probabilities and counts, the spread of W and Wq (std, max, p50, p90,
+        p95, p99), waiting_probability, service_level (with target_wait),
+        N_max, servers_down / on_vacation / blocked, per-class measures, ...
+        (see Documentation/5_statistics.md). Needs stat_indicator=True.
+        queue_system.summary() calls this for every node with the right end_time.
         """
-        return self.metrics_2.summary(warmup, end_time, servers=self.server_capacity)
+        return self.metrics_2.summary(warmup, end_time, servers=self.server_capacity,
+                                      target_wait=target_wait)
+
+    def number_distribution(self, warmup=0.0, end_time=None):
+        """p[n] = fraction of the time with n customers present, over [warmup, end_time]."""
+        return self.metrics_2.number_distribution(warmup, end_time)
+
+    def times(self, warmup=0.0, end_time=None):
+        """{"W": [...], "Wq": [...]} of the customers measured over [warmup, end_time]."""
+        return self.metrics_2.times(warmup, end_time)
 
     def get_metrics(self, type="Full" ):
         """Ruturs back the metrics 

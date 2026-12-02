@@ -48,7 +48,7 @@ They are the building blocks of a network. They all derive from the class `Node`
 ### Tools and extensions
 
 * **Statistics** (`pyqsys.statistics`): independent replications and batch means, with confidence intervals ([chapter 5](5_statistics.md)).
-* **Plots and CSV** (`pyqsys.plot`): `plot_running_averages()`, `plot_compare()` and `save_csv()`.
+* **Plots and CSV** (`pyqsys.plot`): `plot_running_averages()` and `plot_compare()` (averages over time), `plot_time_distribution()` and `plot_number_distribution()` (distributions, percentiles, service level), `save_csv()` (the recorded tables) and `save_summary_csv()` (the results of every node).
 * **The `.pqs` format**: a model can be written as text and loaded with `qs.load_file()` or `qs.load_string()` ([chapter 6](6_pqs_format.md)). For example:
 
 ```text
@@ -123,7 +123,7 @@ A larger example, the Jackson network of [chapter 4](4_advanced%20samples.md#jac
 
 ### Examples
 
-The folder [`examples/`](../examples/README.md) holds 15 runnable scripts, from an M/M/1 queue to closed networks and confidence intervals. [`Test_pqs_files/`](../Test_pqs_files) holds example `.pqs` models.
+The folder [`examples/`](../examples/README.md) holds 16 runnable scripts, from an M/M/1 queue to closed networks, confidence intervals and waiting-time distributions. [`Test_pqs_files/`](../Test_pqs_files) holds example `.pqs` models.
 
 ## PyQSys event management
 

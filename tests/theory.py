@@ -5,6 +5,7 @@ All rates are per unit of time. Notation:
     L = mean number in system, Lq = mean number waiting, W = mean time in system,
     Wq = mean waiting time.
 """
+import math
 from math import factorial
 
 import numpy as np
@@ -246,3 +247,18 @@ def mx_m1(lam, mu, batch_probabilities):
     rho = lam * ex / mu
     L = rho * (1 + ex2 / ex) / (2 * (1 - rho))
     return {"L": L, "W": L / (lam * ex), "rho": rho}
+
+
+def mm1_time_quantiles(lam, mu, p):
+    """M/M/1 FIFO: the time in the system is exponential with rate mu - lam;
+    the waiting time is 0 with probability 1 - rho, otherwise exponential.
+    Returns the p-quantiles of W and Wq."""
+    rho, r = lam / mu, mu - lam
+    W = -math.log(1 - p) / r
+    Wq = 0.0 if p <= 1 - rho else -math.log((1 - p) / rho) / r
+    return {"W": W, "Wq": Wq, "W_std": 1 / r}
+
+
+def mmc_wait_tail(lam, mu, c, t):
+    """M/M/c FIFO: P(Wq > t) = C(c, a) exp(-(c mu - lam) t)."""
+    return mmc(lam, mu, c)["P_wait"] * math.exp(-(c * mu - lam) * t)

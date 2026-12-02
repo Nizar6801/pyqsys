@@ -15,6 +15,7 @@ A discrete-event simulator for **queueing systems and queueing networks**, in pu
 - **Models in Python, or declared in a `.pqs` text file**
 - **Metrics:** time series of the number of customers and of waiting / service times, per queue and per section, plus `summary()` (L, W, utilisation, throughput, blocking) with warm-up removal
 - **Statistics:** time-limited runs, draining, independent replications or batch means with Student-t confidence intervals
+- **Beyond averages:** percentiles and spread of waiting times, service level, probability of waiting, distribution of the number of customers, whole-network times and losses, blocked servers
 - **Validated against queueing theory:** M/M/1, M/M/c, M/M/c/c, M/M/1/K, M/G/1, M/M/1-PS, Jackson networks and closed networks (MVA). See [`tests/`](https://github.com/Nizar6801/pyqsys/blob/main/tests/README.md)
 
 ## Installation
@@ -88,6 +89,12 @@ from pyqsys.plot import plot_running_averages, plot_compare, save_csv
 plot_running_averages(q1, "M/M/1 queue", show=True)   # running averages of L and W over time
 plot_compare([q1, q2, q3], "Three queues", show=True)  # L of several nodes on one chart
 save_csv(q1, "Data/mm1")                               # Data/mm1_metrics.csv, Data/mm1_metrics_time.csv
+
+from pyqsys.plot import plot_time_distribution, plot_number_distribution, save_summary_csv
+
+plot_time_distribution(q1, "Wq", warmup=500, target_wait=2, show=True)  # percentiles, service level
+plot_number_distribution(q1, warmup=500, show=True)                     # P(N = n)
+save_summary_csv(qs, "results.csv", warmup=500)                         # every measure of every node
 ```
 
 The plots need matplotlib (`pip install matplotlib`, or the `[plot]` extra).
@@ -109,7 +116,7 @@ The chapters below also form a website (`pip install -e ".[docs]"`, then `mkdocs
 - [Impatient customers and time-varying arrivals](https://github.com/Nizar6801/pyqsys/blob/main/Documentation/9_impatience_and_arrival_rates.md)
 - [Routing policies and blocking](https://github.com/Nizar6801/pyqsys/blob/main/Documentation/10_routing_and_blocking.md)
 - [Breakdowns, vacations and batch arrivals](https://github.com/Nizar6801/pyqsys/blob/main/Documentation/11_breakdowns_vacations_batches.md)
-- [Examples](https://github.com/Nizar6801/pyqsys/blob/main/examples/README.md): 15 runnable scripts, from M/M/1 to closed networks and confidence intervals. Example `.pqs` models: [`Test_pqs_files/`](https://github.com/Nizar6801/pyqsys/tree/main/Test_pqs_files)
+- [Examples](https://github.com/Nizar6801/pyqsys/blob/main/examples/README.md): 16 runnable scripts, from M/M/1 to closed networks and confidence intervals. Example `.pqs` models: [`Test_pqs_files/`](https://github.com/Nizar6801/pyqsys/tree/main/Test_pqs_files)
 
 ## Running the tests
 
