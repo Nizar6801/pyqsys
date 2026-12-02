@@ -3,7 +3,9 @@ requires = ["setuptools>=77"]  # 77+: SPDX license expressions
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "pyqsys"
+# Published on PyPI as "pyqns" (Queue Network System): the name "pyqsys" is used
+# there by an unrelated project. The package is still imported as `import pyqsys`.
+name = "pyqns"
 dynamic = ["version"]
 description = "Discrete-event simulator for queueing systems and queueing networks"
 readme = "README.md"
@@ -29,6 +31,8 @@ dev = ["pytest>=7", "build", "matplotlib"]   # matplotlib: to test pyqsys.plot
 
 [project.urls]
 Repository = "https://github.com/Nizar6801/pyqsys"
+Documentation = "https://github.com/Nizar6801/pyqsys/tree/main/Documentation"
+Changelog = "https://github.com/Nizar6801/pyqsys/blob/main/CHANGELOG.md"
 
 [tool.setuptools.dynamic]
 version = { attr = "pyqsys.__version__" }

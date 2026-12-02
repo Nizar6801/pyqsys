@@ -3,18 +3,30 @@ name: Release
 # Publishing a version:
 #   1. set __version__ in pyqsys/__init__.py and add its section to CHANGELOG.md
 #   2. on main:  git tag v0.1.0 && git push origin v0.1.0
-# This workflow then tests the package, builds it, and creates the GitHub
-# release with the changelog section as notes and the built files attached.
+# This workflow then tests and builds the package, creates the GitHub release
+# (changelog section as notes, built files attached) and, if enabled, publishes
+# the same files to PyPI as "pyqns".
+#
+# PyPI publishing (one-time setup, see CHANGELOG / README):
+#   - on pypi.org, add a "trusted publisher" for the project pyqns:
+#       owner Nizar6801, repository pyqsys, workflow release.yml, environment pypi
+#   - on GitHub: Settings > Environments > New environment "pypi"
+#   - on GitHub: Settings > Secrets and variables > Actions > Variables:
+#       PUBLISH_TO_PYPI = true
+#   No password or API token is stored: PyPI trusts this workflow directly.
 on:
   push:
     tags: ["v*"]
 
 permissions:
-  contents: write          # to create the release
+  contents: read
 
 jobs:
-  release:
+  build:
+    name: test and build
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -22,13 +34,14 @@ jobs:
           python-version: "3.12"
 
       - name: Check that the tag matches the package version
+        id: version
         run: |
           version=$(python -c "import ast, sys; t = ast.parse(open('pyqsys/__init__.py').read()); print(next(n.value.value for n in t.body if isinstance(n, ast.Assign) and n.targets[0].id == '__version__'))")
           if [ "v$version" != "$GITHUB_REF_NAME" ]; then
             echo "::error::tag $GITHUB_REF_NAME does not match __version__ = $version"
             exit 1
           fi
-          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Run the test suite
         run: |
@@ -37,6 +50,26 @@ jobs:
 
       - name: Build the sdist and the wheel
         run: python -m build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  github-release:
+    name: GitHub release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write          # to create the release
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
 
       - name: Release notes from CHANGELOG.md
         run: |
@@ -55,3 +88,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" dist/* --title "PyQSys $VERSION" --notes-file notes.md --verify-tag
+
+  pypi:
+    name: publish to PyPI (pyqns)
+    needs: build
+    if: vars.PUBLISH_TO_PYPI == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/pyqns/
+    permissions:
+      id-token: write          # trusted publishing: no stored password or token
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
