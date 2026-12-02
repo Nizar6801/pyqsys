@@ -1,4 +1,6 @@
+import ast
 import importlib
+import operator
 import traceback
 from pyqsys.pqs_discipline import discipline
 from pyqsys.pqs_distribution import distribution
@@ -39,6 +41,62 @@ class ParserException(Exception):
             message += '\n' + ''.join(traceback.format_tb(cause))
 
         super(ParserException, self).__init__(message)
+
+_BIN_OPS = {
+    ast.Add: operator.add,
+    ast.Sub: operator.sub,
+    ast.Mult: operator.mul,
+    ast.Div: operator.truediv,
+}
+_UNARY_OPS = {
+    ast.UAdd: operator.pos,
+    ast.USub: operator.neg,
+}
+
+
+def safe_eval(text):
+    """Evaluate a value written in a .pqs file WITHOUT executing code.
+
+    Accepted: numbers, strings, True/False/None, tuples ("0.6, 0.4"), lists, dicts,
+    and + - * / arithmetic on numbers (e.g. "1/2", "-3"). Anything else (names,
+    calls, attribute access, comprehensions, ...) raises ValueError.
+
+    This replaces eval(), which let a .pqs file run arbitrary Python code (issue S1).
+    """
+    try:
+        tree = ast.parse(text.strip(), mode='eval')
+    except SyntaxError as e:
+        raise ValueError('Invalid value %r: %s' % (text, e.msg)) from None
+    return _safe_eval_node(tree.body, text)
+
+
+def _safe_eval_node(node, text):
+    if isinstance(node, ast.Constant):
+        if node.value is None or isinstance(node.value, (bool, int, float, str)):
+            return node.value
+    elif isinstance(node, ast.Tuple):
+        return tuple(_safe_eval_node(e, text) for e in node.elts)
+    elif isinstance(node, ast.List):
+        return [_safe_eval_node(e, text) for e in node.elts]
+    elif isinstance(node, ast.Dict):
+        if None not in node.keys:  # a None key means "**mapping" unpacking
+            return {_safe_eval_node(k, text): _safe_eval_node(v, text)
+                    for k, v in zip(node.keys, node.values)}
+    elif isinstance(node, ast.UnaryOp) and type(node.op) in _UNARY_OPS:
+        operand = _safe_eval_node(node.operand, text)
+        if _is_number(operand):
+            return _UNARY_OPS[type(node.op)](operand)
+    elif isinstance(node, ast.BinOp) and type(node.op) in _BIN_OPS:
+        left, right = _safe_eval_node(node.left, text), _safe_eval_node(node.right, text)
+        if _is_number(left) and _is_number(right):
+            return _BIN_OPS[type(node.op)](left, right)
+    raise ValueError('Unsupported value %r: only literals and + - * / arithmetic '
+                     'are allowed in .pqs files' % text)
+
+
+def _is_number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
 
 class parse_node():
     def __init__(self, ctx, line, name, level):
@@ -131,7 +189,10 @@ class parse_node_property():
         name = self.name
         value = self.value
 
-        self.co_value = eval(compile(value, '', 'eval'))
+        try:
+            self.co_value = safe_eval(value)
+        except ValueError as e:
+            raise ParserException(self.ctx, self.line, str(e)) from None
 
 class Parser():
 
@@ -288,8 +349,10 @@ class Parser():
                         if len(value) <= 0:
                             raise ParserException(self, ln, 'Empty id')
                         
-                        # current_object.id = value
-                        current_object.id = eval(compile(value, '', 'eval'))
+                        try:
+                            current_object.id = safe_eval(value)
+                        except ValueError as e:
+                            raise ParserException(self, ln, str(e)) from None
 
                     elif len(value):
                         current_object.properties[name] = parse_node_property(self, ln, name, value)
@@ -326,61 +389,48 @@ class Parser():
             raise ParserException(self, ln, 'Property value missing')
         return objects, []
 
-# functions for the dynamic class creation
-def constructor_builder(new_class_name, sub_class, instance_list, node_list, modules): 
+# --- user-defined node classes: <Name@@Sub_network> ---------------------------
+# A .pqs file may only extend these base classes with "@@".
+_EXTENDABLE_BASES = {"sub_network": sub_network}
 
-    constructer_string = 'def constructor(self, name):\n'
-    constructer_string = constructer_string +' '+'self.modules ='+str(modules)+ '\n'
-    constructer_string = constructer_string +' '+'super('+new_class_name +', self).__init__(name)\n'
-    for x in instance_list:
-        constructer_string = constructer_string +' '+ x[0]+'= self.instantiate("'+x[1]+'",' +str(x[2] )+ ')\n'
 
-    for x in node_list:
-        constructer_string = constructer_string +' '+'self.add_'+x[0]+'('+x[1]
-        if x[2] == None :
-            constructer_string = constructer_string +')\n'
-        else:
-            constructer_string = constructer_string +','+str(x[2])+')\n'
-    
-    # the_code = compile(constructer_string,'test', 'exec')
-    # return exec(the_code) 
+def _class_get_metrics(self, name):
+    return self.get_queue_by_name(name).get_metrics()
 
-    exec(constructer_string)
-    return locals()["constructor"]
 
-    # # cuild the class of for the sub_net
-    # my_new_class = type(new_class_name, 
-    #         (sub_class,),{
-    #         "get_metrics"  :   get_metrics,
-    #         "__init__": constructor   # constructor will be defined dynamicly
+def _make_node_class(class_name, base, instance_list, node_list, new_instance):
+    """Build a user-defined node class from data (no generated source code, no exec).
 
-    #             })
-    # return  my_new_class  
+    instance_list: [(member_name, node_type, constructor_arguments)]
+    node_list:     [(node_type, member_name, destination)], destination being None,
+                   a member name, or a list of member names
+    new_instance:  callable(node_type, arguments) -> node instance
+    """
+    def constructor(self, name):
+        base.__init__(self, name)
+        members = {member: new_instance(node_type, dict(arguments))
+                   for member, node_type, arguments in instance_list}
+        for node_type, member, destination in node_list:
+            add = getattr(self, "add_" + node_type)
+            if destination is None:
+                add(members[member])
+            elif isinstance(destination, list):
+                add(members[member], [members[d] for d in destination])
+            else:
+                add(members[member], members[destination])
 
-def get_metrics(self,name): 
-    return self.get_queue_by_name(name).get_metrics() 
-
-def instantiate(self, class_name, arguments):
-    try:
-        module = importlib.import_module(self.modules[class_name.lower()])
-        class_ = getattr(module, class_name.lower())
-        instance = class_(**arguments) 
-        return instance or None 
-    except KeyError:
-        class_=eval(class_name.lower())
-        instance = class_(arguments["name"]) 
-        return instance or None 
-    except TypeError:
-        raise TypeError   
-##########
+    return type(class_name, (base,), {"__init__": constructor,
+                                      "get_metrics": _class_get_metrics})
 
 
 class builder():
-    new_classes={}  
     def __init__ (self, parser_res, q_sys):
 
         self.parser_result = parser_res
         self.queue_network = q_sys
+
+        # classes defined in the .pqs file with "@@", by lower-case name
+        self.user_classes = {}
 
         self.modules = self._get_all_modules()
         # {
@@ -425,22 +475,15 @@ class builder():
             return None
 
     def instantiate(self, class_name, arguments):
-        try:
-            module = importlib.import_module(self.modules[class_name.lower()])
-            class_ = getattr(module, class_name.lower())
-            instance = class_(**arguments) 
-            return instance or None 
-        except KeyError:
-            # class_ = eval(compile(self.parser_result.dynamic_class[class_name].lower(), '', 'eval'))
-            # class_ = eval(compile(class_name.lower(), '', 'eval'))
-            
-            class_=eval(class_name.lower())
-
-            instance = class_(arguments["name"]) 
-
-            return instance or None 
-        except TypeError:
-            raise TypeError     
+        """Create a node from its type name: a built-in node class (pyqsys.node)
+        or a class defined in the .pqs file with "@@". Never evaluates the name."""
+        key = class_name.lower()
+        if key in self.modules:
+            module = importlib.import_module(self.modules[key])
+            return getattr(module, key)(**arguments)
+        if key in self.user_classes:
+            return self.user_classes[key](arguments["name"])
+        raise ValueError("Unknown node type '%s'" % class_name)
 
     def build_network(self,network, node, do_add=True):
         # adding links between nodes
@@ -462,7 +505,10 @@ class builder():
             for d,v in c.properties.items():
                 print ("\t\t\t ",d," id:", v.value)
                 # LANG_00001 --handle a list of value
-                destination_list = eval(compile(v.value, '', 'eval'))
+                try:
+                    destination_list = safe_eval(v.value)
+                except ValueError as e:
+                    raise ParserException(v.ctx, v.line, str(e)) from None
                 if (type(destination_list)==tuple and len( destination_list ) == 1 ) or  type(destination_list) != tuple :
                     if v.value != "None":
 
@@ -493,8 +539,7 @@ class builder():
                                 queue_list.append(destination_node)
                         else:
                             queue_list.append(None)
-                    dict_param[d] =   dest  
-                    pass
+                    dict_param[d] = queue_list
             if do_add :
                 if  self.parser_result.dynamic_instance[c.name] in self.parser_result.dynamic_class:
                     sub_class =  self.parser_result.dynamic_class[self.parser_result.dynamic_instance[c.name]].lower()   
@@ -567,7 +612,7 @@ class builder():
         node_list=[]
         for x in links:
             node_destination=[]
-            node_destination.append(class_node [x["node"]].ctx.dynamic_instance[key].lower() )
+            node_destination.append(class_node[x["node"]].ctx.dynamic_instance[x["node"]].lower())
             node_destination.append(x["node"])
             if x["destination"] == None:
                 node_destination.append(None)
@@ -581,22 +626,15 @@ class builder():
 
             node_list.append(node_destination)
         
-        new_constructor = constructor_builder( node[0].lower(),
-                                                 eval(compile(node[1].ctx.dynamic_class[node[0]].lower(), '', 'eval')),
-                                                 instance_list, 
-                                                 node_list,
-                                                 self.modules)
-        # exec(constractur_string)
+        base_name = node[1].ctx.dynamic_class[node[0]]
+        base = _EXTENDABLE_BASES.get(base_name.lower())
+        if base is None:
+            raise ParserException(node[1].ctx, node[1].line,
+                                  "'%s' cannot be extended with @@ (allowed: %s)"
+                                  % (base_name, ", ".join(_EXTENDABLE_BASES)))
 
-        # build the class of for the sub_net
-        globals()[node[0].lower()]= type(node[0].lower(), 
-                (eval(compile(node[1].ctx.dynamic_class[node[0]].lower(), '', 'eval')),),{
-                "__init__": new_constructor,   # constructor will be defined dynamicly
-                "get_metrics" : get_metrics,
-                "instantiate" : instantiate
-                 })
-        #node[1].instance_class = new_class
-        #self.new_classes[node[0].lower()]=locals()[node[0].lower()]
+        self.user_classes[node[0].lower()] = _make_node_class(
+            node[0].lower(), base, instance_list, node_list, self.instantiate)
 
     def build(self):
         node = False
