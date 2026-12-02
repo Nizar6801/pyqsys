@@ -4,6 +4,14 @@ All notable changes to PyQSys. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+### Added
+
+- **Comparing two designs**: `compare(model_a, model_b, ...)` runs both with common random numbers and gives a confidence interval for each difference B − A (2 to 5 times fewer replications for close designs).
+- **Run until precise enough**: `replicate_to_precision(model, node, measure, relative=0.02)` adds replications until the interval is narrow enough.
+- **Utilization of each server**: `summary()["server_utilization"]`, with ordered entry (a customer takes the free server with the lowest number); `replicate()` gives one interval per server; `plot_server_utilization()`; one CSV column per server in `save_summary_csv()`.
+- **Profiles**: `profile(system, node, period, slots)` gives results for each period of the day, with confidence intervals over the days; waits are counted in the slot where the customer arrived; `plot_profile()`.
+- Checked against the exact difference of two M/M/1 queues, Erlang B for ordered servers, and a daily schedule.
+
 ## [0.2.0] - 2026-12-02
 
 New modelling features (impatient customers, time-varying arrivals, routing policies, blocking, breakdowns, vacations, batches) and statistics beyond averages (percentiles, service level, distributions, whole-network results, with their plots), each checked against exact queueing theory, and teaching material (notebooks, documentation website). Nothing that worked in 0.1.0 changes: models and `.pqs` files run as before, with the same results.

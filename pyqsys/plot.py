@@ -19,7 +19,8 @@ import csv
 import numpy as np
 
 __all__ = ["plot_running_averages", "plot_compare", "plot_time_distribution",
-           "plot_number_distribution", "save_csv", "save_summary_csv"]
+           "plot_number_distribution", "plot_server_utilization", "plot_profile",
+           "save_csv", "save_summary_csv"]
 
 AVERAGE_NUMBER = "Average customer number in system"
 MEAN_TIME = "Mean time in system"
@@ -216,6 +217,16 @@ def save_summary_csv(system, path, warmup=0.0, target_wait=None):
     network = system.network_summary(warmup)
     if network is not None:
         rows["(network)"] = network
+    # a list (server_utilization) becomes one column per server
+    for name, measures in rows.items():
+        flat = {}
+        for key, value in measures.items():
+            if isinstance(value, list):
+                for i, v in enumerate(value, 1):
+                    flat["%s_%d" % (key, i)] = v
+            else:
+                flat[key] = value
+        rows[name] = flat
     columns = []
     for measures in rows.values():
         for key, value in measures.items():
@@ -229,3 +240,64 @@ def save_summary_csv(system, path, warmup=0.0, target_wait=None):
             writer.writerow([name] + ["" if measures.get(k) is None else measures.get(k)
                                       for k in columns])
     return columns
+
+
+# --- servers and profiles ------------------------------------------------------------
+
+def plot_server_utilization(node, warmup=0.0, end_time=None, title=None, show=False):
+    """The fraction of the time each server is busy, as bars. A customer takes
+    the free server with the lowest number, so the first servers are the
+    busiest; the dashed line is the mean (summary()["utilization"]).
+    Returns the matplotlib Figure. show=True also opens the window.
+    """
+    plt = _pyplot()
+    s = node.summary(warmup, end_time)
+    per_server = s.get("server_utilization")
+    if not per_server:
+        raise ValueError("%s has no numbered servers (a processor-sharing queue?)"
+                         % node.get_queue_name())
+    fig, ax = plt.subplots()
+    fig.suptitle(title if title is not None else "%s: utilization of each server"
+                 % node.get_queue_name())
+    numbers = range(1, len(per_server) + 1)
+    ax.bar(numbers, per_server, color="tab:blue", alpha=0.8)
+    ax.axhline(s["utilization"], color="tab:red", linestyle="--",
+               label="mean %.1f %%" % (100 * s["utilization"]))
+    ax.set_xticks(list(numbers))
+    ax.set_ylim(0, 1)
+    ax.set_xlabel("Server")
+    ax.set_ylabel("Fraction of the time busy")
+    ax.grid(True, axis="y")
+    ax.legend()
+    if show:
+        plt.show()
+    return fig
+
+
+def plot_profile(slots, measure, title=None, ylabel=None, show=False):
+    """One measure of a profile (pyqsys.profile()) for each slot of the period,
+    with its confidence interval as an error bar.
+    Returns the matplotlib Figure. show=True also opens the window.
+    """
+    plt = _pyplot()
+    points = [(s["start"], s["end"], s.get(measure)) for s in slots]
+    if all(e is None for _, _, e in points):
+        raise ValueError("no estimate of %r in this profile" % measure)
+    fig, ax = plt.subplots()
+    fig.suptitle(title if title is not None else "%s over the period" % measure)
+    for a, b, e in points:
+        if e is None:
+            continue
+        ax.fill_between([a, b], e.low, e.high, color="tab:blue", alpha=0.2, linewidth=0)
+        ax.plot([a, b], [e.mean, e.mean], color="tab:blue", linewidth=2)
+    ax.set_xlim(min(a for a, _, _ in points), max(b for _, b, _ in points))
+    ax.set_xlabel("Time in the period")
+    ax.set_ylabel(ylabel or measure)
+    ax.grid(True)
+    ax.set_title("mean of %d periods, with its %d %% confidence interval"
+                 % (slots[0]["periods"],
+                    100 * next(e for _, _, e in points if e is not None).confidence),
+                 fontsize=9)
+    if show:
+        plt.show()
+    return fig

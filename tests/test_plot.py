@@ -141,3 +141,51 @@ def test_save_summary_csv(tmp_path):
     assert float(rows[1]["W"]) == pytest.approx(qs.network_summary(100)["W"])
     assert rows[1]["L"] == ""                       # not measured for the whole network
     assert "classes" not in columns
+
+
+# --- servers and profiles -----------------------------------------------------------
+
+def test_plot_server_utilization(pyplot):
+    from pyqsys.plot import plot_server_utilization
+    qs = QueueSystem()
+    q = make_queue(1.0, servers=3)
+    qs.add_queue(q)
+    qs.add_generator(make_generator(1.5), q)
+    qs.run(until=2000)
+    fig = plot_server_utilization(q, warmup=100, end_time=qs.end_time)
+    heights = [bar.get_height() for bar in fig.axes[0].patches]
+    assert heights == pytest.approx(qs.summary(100)["Q"]["server_utilization"])
+
+
+def test_plot_profile(pyplot):
+    from pyqsys import Generator, profile
+    from pyqsys.plot import plot_profile
+    qs = QueueSystem()
+    q = make_queue(10.0, servers=20)
+    qs.add_queue(q)
+    qs.add_generator(Generator("G", rate_schedule=[(0, 2), (8, 10)], schedule_period=24,
+                               distribution_param={"seed": 1}), q)
+    qs.run(until=24 * 5)
+    slots = profile(qs, "Q", period=24, slots=[(0, 8), (8, 24)])
+    fig = plot_profile(slots, "arrivals")
+    ax = fig.axes[0]
+    assert [line.get_ydata()[0] for line in ax.lines] == pytest.approx(
+        [slots[0]["arrivals"].mean, slots[1]["arrivals"].mean])
+    with pytest.raises(ValueError, match="no estimate"):
+        plot_profile(slots, "NOPE")
+
+
+def test_save_summary_csv_has_one_column_per_server(tmp_path):
+    import csv
+    from pyqsys.plot import save_summary_csv
+    qs = QueueSystem()
+    q = make_queue(1.0, servers=2)
+    qs.add_queue(q)
+    qs.add_generator(make_generator(1.0), q)
+    qs.run(until=300)
+    columns = save_summary_csv(qs, tmp_path / "r.csv")
+    assert "server_utilization_1" in columns and "server_utilization_2" in columns
+    with open(tmp_path / "r.csv", encoding="utf-8") as f:
+        row = next(csv.DictReader(f))
+    assert float(row["server_utilization_1"]) == pytest.approx(
+        qs.summary()["Q"]["server_utilization"][0])

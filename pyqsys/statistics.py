@@ -23,7 +23,8 @@ from collections import namedtuple
 
 import numpy as np
 
-__all__ = ["Estimate", "Seeds", "batch_means", "confidence_interval", "replicate", "t_quantile"]
+__all__ = ["Estimate", "Seeds", "batch_means", "compare", "confidence_interval", "profile",
+           "replicate", "replicate_to_precision", "t_quantile"]
 
 
 Estimate = namedtuple("Estimate", ["mean", "half_width", "low", "high", "confidence", "n", "values"])
@@ -103,6 +104,39 @@ def confidence_interval(values, confidence=0.95):
 NETWORK = "(network)"
 
 
+def _run(model, child, warmup, customer_number, until, drain, target_wait):
+    """One replication: (summary, network summary). `child` is copied, so the
+    same child given twice gives the same seeds (common random numbers)."""
+    fresh = np.random.SeedSequence(child.entropy, spawn_key=child.spawn_key)
+    qs = model(Seeds(fresh))
+    qs.run(customer_number=customer_number, until=until, drain=drain)
+    return qs.summary(warmup, target_wait=target_wait), qs.network_summary(warmup)
+
+
+def _combine(runs, confidence):
+    """{node: {measure: Estimate}} from a list of (summary, network summary)."""
+    summaries = [summary for summary, _ in runs]
+    results = {}
+    for name in summaries[0]:
+        results[name] = _estimates([run[name] for run in summaries], confidence)
+        if "classes" in summaries[0][name]:
+            classes = {}
+            for cls in summaries[0][name]["classes"]:
+                per_run = [run[name]["classes"].get(cls) for run in summaries]
+                if all(p is not None for p in per_run):
+                    classes[cls] = _estimates(per_run, confidence)
+            results[name]["classes"] = classes
+    networks = [network for _, network in runs]
+    if all(n is not None for n in networks):
+        results[NETWORK] = _estimates(networks, confidence)
+    return results
+
+
+def _check_replications(replications, name="replications"):
+    if isinstance(replications, bool) or not isinstance(replications, int) or replications < 2:
+        raise ValueError("%s must be an int >= 2, got %r" % (name, replications))
+
+
 def replicate(model, replications=30, seed=None, warmup=0.0, confidence=0.95,
               customer_number=None, until=None, drain=False, target_wait=None):
     """Run `model` several times with independent random streams.
@@ -121,47 +155,129 @@ def replicate(model, replications=30, seed=None, warmup=0.0, confidence=0.95,
         {node name: {measure: Estimate}} for every node with stat_indicator=True,
         plus {"classes": {class: {measure: Estimate}}} when customers have classes,
         and "(network)": the whole network (QueueSystem.network_summary()) in an
-        open network.
-        A measure is left out when it could not be computed in some replication
-        (e.g. blocking_probability with no arrival).
+        open network. A measure that is a list (server_utilization) gives a list
+        of Estimates. A measure is left out when it could not be computed in
+        some replication (e.g. blocking_probability with no arrival).
     """
-    if isinstance(replications, bool) or not isinstance(replications, int) or replications < 2:
-        raise ValueError("replications must be an int >= 2, got %r" % (replications,))
+    _check_replications(replications)
+    master = np.random.SeedSequence(seed)
+    runs = [_run(model, child, warmup, customer_number, until, drain, target_wait)
+            for child in master.spawn(replications)]
+    return _combine(runs, confidence)
+
+
+def replicate_to_precision(model, node, measure="W", relative=0.02, absolute=None,
+                           min_replications=10, max_replications=500, seed=None,
+                           warmup=0.0, confidence=0.95, customer_number=None, until=None,
+                           drain=False, target_wait=None):
+    """Add replications until a measure is known precisely enough.
+
+    The run stops as soon as the confidence interval of `measure` at `node`
+    has a half-width of at most `relative` times its mean (e.g. 0.02: ± 2 %),
+    or at most `absolute` if given; and never before min_replications.
+    node: a node name of summary(), or "(network)".
+
+    Returns the results of replicate() with the replications made, plus two
+    entries: "replications" (how many were made) and "precision_reached"
+    (False if max_replications was reached first). With the same seed, the
+    results are those of replicate(seed=..., replications=n) for the same n.
+
+    Stopping as soon as the precision is reached slightly lowers the true
+    coverage of the interval when few replications are made: keep
+    min_replications at 10 or more.
+    """
+    _check_replications(min_replications, "min_replications")
+    _check_replications(max_replications, "max_replications")
+    if max_replications < min_replications:
+        raise ValueError("max_replications must be >= min_replications")
+    if absolute is None and (relative is None or relative <= 0):
+        raise ValueError("give relative > 0 or absolute > 0")
+    if absolute is not None and absolute <= 0:
+        raise ValueError("absolute must be > 0")
     master = np.random.SeedSequence(seed)
     runs = []
-    networks = []
-    for child in master.spawn(replications):
-        qs = model(Seeds(child))
-        qs.run(customer_number=customer_number, until=until, drain=drain)
-        runs.append(qs.summary(warmup, target_wait=target_wait))
-        networks.append(qs.network_summary(warmup))
+    while True:
+        child = master.spawn(1)[0]           # the same children as master.spawn(n)
+        runs.append(_run(model, child, warmup, customer_number, until, drain, target_wait))
+        if len(runs) < min_replications:
+            continue
+        results = _combine(runs, confidence)
+        if node not in results:
+            raise ValueError("no results for node %r (known: %s)" % (node, ", ".join(results)))
+        if measure not in results[node]:
+            raise ValueError("measure %r of %r could not be estimated" % (measure, node))
+        estimate = results[node][measure]
+        limit = absolute if absolute is not None else relative * abs(estimate.mean)
+        reached = estimate.half_width <= limit
+        if reached or len(runs) >= max_replications:
+            results["replications"] = len(runs)
+            results["precision_reached"] = reached
+            return results
 
-    results = {}
-    for name in runs[0]:
-        results[name] = _estimates([run[name] for run in runs], confidence)
-        if "classes" in runs[0][name]:
-            classes = {}
-            for cls in runs[0][name]["classes"]:
-                per_run = [run[name]["classes"].get(cls) for run in runs]
-                if all(p is not None for p in per_run):
-                    classes[cls] = _estimates(per_run, confidence)
-            results[name]["classes"] = classes
-    if all(n is not None for n in networks):
-        results[NETWORK] = _estimates(networks, confidence)
-    return results
+
+def compare(model_a, model_b, replications=30, seed=None, warmup=0.0, confidence=0.95,
+            customer_number=None, until=None, drain=False, target_wait=None):
+    """Compare two designs with common random numbers.
+
+    Each replication runs both models with the same seeds: model_a(seeds) and
+    model_b(seeds) must call seeds.next() in the same order for the same
+    random elements (the arrivals, the services of the "same" queue, ...).
+    Both designs then see the same customers, and the difference of a measure
+    is much more precise than with independent runs.
+
+    Returns {"A": results of model_a, "B": results of model_b,
+             "difference": {node: {measure: Estimate of B - A}}} for the nodes
+    and measures present in both (and "(network)"). If the interval of a
+    difference does not contain 0, the designs differ for that measure.
+    """
+    _check_replications(replications)
+    master = np.random.SeedSequence(seed)
+    runs_a, runs_b = [], []
+    for child in master.spawn(replications):
+        runs_a.append(_run(model_a, child, warmup, customer_number, until, drain, target_wait))
+        runs_b.append(_run(model_b, child, warmup, customer_number, until, drain, target_wait))
+
+    def differences(get):
+        out = {}
+        firsts = [get(a) for a, _ in zip(runs_a, runs_b)]
+        seconds = [get(b) for b in runs_b]
+        if any(x is None for x in firsts + seconds):
+            return out
+        for key in firsts[0]:
+            pairs = [(x.get(key), y.get(key)) for x, y in zip(firsts, seconds)]
+            if all(_is_number(x) and _is_number(y) for x, y in pairs):
+                out[key] = confidence_interval([y - x for x, y in pairs], confidence)
+        return out
+
+    difference = {}
+    common = [name for name in runs_a[0][0] if name in runs_b[0][0]]
+    for name in common:
+        difference[name] = differences(lambda run, name=name: run[0][name])
+    network = differences(lambda run: run[1])
+    if network:
+        difference[NETWORK] = network
+    return {"A": _combine(runs_a, confidence), "B": _combine(runs_b, confidence),
+            "difference": difference}
+
+
+def _is_number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
 def _estimates(summaries, confidence):
-    """Estimate of each numeric measure present in every summary."""
+    """Estimate of each numeric measure present in every summary; a list of
+    numbers of the same length in every summary gives a list of Estimates."""
     measures = {}
     for key, first in summaries[0].items():
         if key in ("warmup", "end_time", "classes"):
             continue
         values = [s.get(key) for s in summaries]
-        if first is None or any(v is None or isinstance(v, bool) or not isinstance(v, (int, float))
-                                for v in values):
-            continue
-        measures[key] = confidence_interval(values, confidence)
+        if all(_is_number(v) for v in values):
+            measures[key] = confidence_interval(values, confidence)
+        elif all(isinstance(v, list) and len(v) == len(first) and all(_is_number(x) for x in v)
+                 for v in values) and first:
+            measures[key] = [confidence_interval([v[i] for v in values], confidence)
+                             for i in range(len(first))]
     return measures
 
 
@@ -261,3 +377,87 @@ def _lag1(values):
     if var == 0:
         return 0.0
     return sum((values[i] - mean) * (values[i + 1] - mean) for i in range(n - 1)) / var
+
+
+# --- profiles: results for each period of the day ------------------------------
+
+def profile(system, node, period, slots, skip_periods=0, target_wait=None, confidence=0.95):
+    """Results for each part of a repeating period (e.g. each hour of the day),
+    with a confidence interval over the periods (days) of one long run.
+
+    Args:
+        system: the QueueSystem, after its run.
+        node: a node name (as in summary()) or the node itself.
+        period: the length of the cycle, e.g. 24 for days in hours.
+        slots: an int (the period cut into that many equal slots), or a list
+            of (start, end) times inside the period, e.g. [(0, 8), (8, 17), (17, 24)].
+        skip_periods: complete periods to ignore at the start (warm-up).
+        target_wait: adds service_level for each slot.
+
+    Returns a list, one dict per slot: {"start", "end", measure: Estimate}.
+    L, Lq, utilization, throughput, arrivals and the loss probabilities are
+    measured inside the slot. W, Wq and service_level are those of the
+    customers who ARRIVED in the slot, even if they left after it. A measure
+    is None when it could not be computed in at least 2 periods.
+
+    The periods are treated as independent observations. This holds when the
+    system empties between periods (a night) or when the periods are long
+    compared with the time customers stay; otherwise, use replicate() runs.
+    """
+    if isinstance(node, str):
+        name, found = node, None
+        for candidate in system._queue_nodes():
+            if candidate.get_queue_name() == name.split("/")[-1]:
+                found = candidate
+        if found is None:
+            raise ValueError("no node named %r" % name)
+        node = found
+    if system.end_time is None:
+        raise RuntimeError("run the simulation before asking for a profile")
+    if not period > 0:
+        raise ValueError("period must be > 0")
+    if isinstance(slots, int) and not isinstance(slots, bool):
+        if slots < 1:
+            raise ValueError("slots must be >= 1")
+        slots = [(period * i / slots, period * (i + 1) / slots) for i in range(slots)]
+    slots = [(float(a), float(b)) for a, b in slots]
+    if any(not 0 <= a < b <= period for a, b in slots):
+        raise ValueError("every slot (start, end) must have 0 <= start < end <= period")
+    complete = int(system.end_time // period)
+    days = range(skip_periods, complete)
+    if len(days) < 2:
+        raise ValueError("a profile needs at least 2 complete periods after skip_periods "
+                         "(the run has %d)" % complete)
+
+    result = []
+    for a, b in slots:
+        values = {}
+        for d in days:
+            start, end = d * period + a, d * period + b
+            s = node.summary(start, end)
+            day = {m: s.get(m) for m in ("L", "Lq", "utilization")}
+            # counts in [start, end), so that the slots split the day exactly
+            n = node.counts(start, end)
+            day["arrivals"] = n["arrivals"]
+            day["throughput"] = n["departures"] / (end - start)
+            for key, lost in (("blocking_probability", "rejected"),
+                              ("balking_probability", "balked"),
+                              ("abandonment_probability", "abandoned")):
+                day[key] = n[lost] / n["arrivals"] if n["arrivals"] else None
+            times = node.times_by_arrival(start, end)
+            waits, totals = times["Wq"], times["W"]
+            day["W"] = sum(totals) / len(totals) if totals else None
+            day["Wq"] = sum(waits) / len(waits) if waits else None
+            if target_wait is not None:
+                day["service_level"] = (sum(w <= target_wait for w in waits) / len(waits)
+                                        if waits else None)
+            for m, v in day.items():
+                if _is_number(v):
+                    values.setdefault(m, []).append(v)
+                else:
+                    values.setdefault(m, [])
+        slot = {"start": a, "end": b, "periods": len(days)}
+        for m, v in values.items():
+            slot[m] = confidence_interval(v, confidence) if len(v) >= 2 else None
+        result.append(slot)
+    return result
