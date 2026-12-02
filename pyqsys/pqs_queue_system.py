@@ -186,7 +186,16 @@ class QueueSystem():
             content_string = fhand.read()
         self.load_string(content_string)
 
-    def run_CQN(self, initial_customer_number: int, execution_time : float):
+    def run_CQN(self, initial_customer_number: int, execution_time : float, start_nodes=None):
+        """Run a closed network: a fixed population circulates, nobody arrives or leaves.
+
+        Args:
+            initial_customer_number: the population.
+            execution_time: the simulated time to run.
+            start_nodes: the nodes where the customers are placed at time 0, each
+                customer on one of them chosen at random (seeded by
+                QueueSystem(seed=...)). Default: every queue and sub-network.
+        """
 
         if isinstance(initial_customer_number, bool) or not isinstance(initial_customer_number, int):
             raise TypeError("initial_customer_number must be an int, got %s" % type(initial_customer_number).__name__)
@@ -201,12 +210,19 @@ class QueueSystem():
             raise ValueError("execution_time must be > 0, got %r" % (execution_time,))
         
         # set the first event
-        queue_list=[]
-        for x in self.queue_network.queue_network :
-            if x[0] == "QUEUE":
-                queue_list.append(x[1])
-            elif x[0] == "SUBNET":
-                pass
+        # where the customers can start: queues and sub-networks (stations)
+        if start_nodes is None:
+            queue_list = [x[1] for x in self.queue_network.queue_network
+                          if x[0] in ("QUEUE", "SUBNET")]
+        else:
+            queue_list = list(start_nodes)
+            for node in queue_list:
+                if node not in self.queue_network._routes:
+                    raise ValueError("start node '%s' is not part of the network"
+                                     % getattr(node, "queue_name", node))
+        if not queue_list:
+            raise ValueError("a closed network needs at least one queue or sub-network "
+                             "to place its customers on")
 
         for i in range ( 0, initial_customer_number) :
             # create a customer
@@ -346,16 +362,24 @@ class QueueSystem():
         (stat_indicator=True), over [warmup, end of the run].
 
         Returns {node name: dict of measures}; see queue.summary() for the
-        measures. Run the simulation first.
+        measures. Nodes inside a sub-network are named "sub-network/node".
+        Run the simulation first.
         """
         if self.end_time is None:
             raise RuntimeError("run the simulation before asking for its summary")
         result = {}
-        for entry in self.queue_network.queue_network:
-            node = entry[1]
-            metrics = getattr(node, "metrics_2", None)
-            if hasattr(node, "summary") and metrics is not None and metrics.collect_data:
-                result[node.get_queue_name()] = node.summary(warmup, self.end_time)
+
+        def collect(entries, prefix):
+            for entry in entries:
+                node = entry[1]
+                metrics = getattr(node, "metrics_2", None)
+                if hasattr(node, "summary") and metrics is not None and metrics.collect_data:
+                    result[prefix + node.get_queue_name()] = node.summary(warmup, self.end_time)
+                if entry[0] == "SUBNET":
+                    # the nodes inside a sub-network: "station/queue"
+                    collect(node.queue_network, prefix + node.get_queue_name() + "/")
+
+        collect(self.queue_network.queue_network, "")
         return result
 
     def get_queue_by_name(self, queue_name):

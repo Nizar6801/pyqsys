@@ -27,6 +27,7 @@ Run from the repository root. The pytest settings in `pyproject.toml` restrict c
 | `test_rejection.py` | Routing of rejected customers (C1), including sub-networks |
 | `test_api.py` | The public names exported by `pyqsys`, the old names as aliases, `.pqs` files with the new type names (identical results) |
 | `test_pqs_format.py` | The `.pqs` specification (Documentation/6_pqs_format.md): every example file builds its reference network (`data/pqs_structures.json`), each rule of the format, each difference with the previous parser, error messages |
+| `test_closed_subnetworks.py` | Closed networks of stations (and a station with a plain queue) against MVA; `start_nodes`; `summary()` names `station/node` |
 | `test_callbacks.py` | `add_listener()`: every event in order, filters, sub-network inner nodes, no stale end of service, `stop()`, results unchanged |
 | `test_priorities.py` | Customer classes, PRIO and PRIO_PREEMPTIVE against Cobham's and the preemptive-resume formulas; one priority level = FIFO exactly; classes in `replicate()` and `.pqs` |
 | `test_statistics.py` | `summary()` and its warm-up window (with an exact hand-computed case), `run(until=...)`, replications, confidence intervals, the Student-t table |
