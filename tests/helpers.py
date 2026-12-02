@@ -121,7 +121,9 @@ def network_structure(entries):
         if isinstance(node, SubNetwork):
             item["type"] = "SubNetwork:" + type(node).__name__.lower()
             item["members"] = network_structure(node.queue_network)
-        item["destinations"] = (None if destinations is None
+        # "no destination" is stored as None or [None] depending on the network:
+        # both mean the customer leaves, so they compare equal here
+        item["destinations"] = (None if destinations is None or list(destinations) == [None]
                                 else [name(d) for d in destinations])
         item["rejection"] = name(rejection)
         out.append(item)
