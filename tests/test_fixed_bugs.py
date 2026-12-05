@@ -1,4 +1,4 @@
-"""Regression tests for bugs from Analysis/1_analysis.md that have been fixed.
+"""Regression tests for bugs found in the code review that have been fixed.
 
 Each test started life as a strict-xfail test in test_known_bugs.py. A bug that has
 its own dedicated test file is not repeated here (C1: test_rejection.py;

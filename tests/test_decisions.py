@@ -1,4 +1,4 @@
-"""Priority 2 of Analysis/4_statistics_review.md: comparing designs, running to
+"""Comparing designs, running to
 a precision, the utilization of each server, and time-of-day profiles."""
 import math
 

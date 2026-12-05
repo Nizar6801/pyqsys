@@ -1,6 +1,6 @@
 # PyQSys test suite
 
-This is step 1 of the migration plan in [`Analysis/3_decision.md`](../Analysis/3_decision.md): a safety net to have in place before any refactoring.
+This suite was written as a safety net before any refactoring.
 
 ## Running
 
@@ -54,4 +54,4 @@ Run from the repository root. The pytest settings in `pyproject.toml` restrict c
 
 ## What the suite already revealed
 
-Writing the tests turned up four more bugs, all now in `Analysis/1_analysis.md`: C12 (PS-queue metrics), C14 (L with rejections), C15 (`.pqs` destination lists) and C16 (closed-network metrics). In every one of these cases the **simulation is correct** and only the **metrics or the parser** are wrong. That supports the decision to keep the engine and rewrite the metrics and parser modules.
+Writing the tests turned up four more bugs: C12 (PS-queue metrics), C14 (L with rejections), C15 (`.pqs` destination lists) and C16 (closed-network metrics). In every one of these cases the **simulation is correct** and only the **metrics or the parser** are wrong. That supports the decision to keep the engine and rewrite the metrics and parser modules.

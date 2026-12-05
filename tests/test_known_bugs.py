@@ -1,4 +1,4 @@
-"""Known bugs from Analysis/1_analysis.md, written as the behaviour we WANT.
+"""Known bugs from the code review, written as the behaviour we WANT.
 
 Each test is marked xfail(strict=True): it is expected to fail today. When a bug is
 fixed, its test starts passing, pytest reports "XPASS(strict)" as a failure, and

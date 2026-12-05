@@ -1,4 +1,4 @@
-"""Priority 3 of Analysis/4_statistics_review.md: warm-up detection (MSER-5),
+"""Warm-up detection (MSER-5),
 busy periods, costs, results as a table."""
 import pytest
 

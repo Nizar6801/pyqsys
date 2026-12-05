@@ -132,7 +132,7 @@ GitHub Actions runs the suite on every push to `main` and every pull request: Py
 
 ## Project status
 
-The code was reviewed in [`Analysis/`](https://github.com/Nizar6801/pyqsys/blob/main/Analysis/README.md), with a prioritised improvement plan, which is now complete. See [CHANGELOG.md](https://github.com/Nizar6801/pyqsys/blob/main/CHANGELOG.md) for everything that changed.
+The code was reviewed against queueing theory, and the improvement plan that followed is complete. See [CHANGELOG.md](https://github.com/Nizar6801/pyqsys/blob/main/CHANGELOG.md) for everything that changed.
 
 ## Releases
 

@@ -1,4 +1,4 @@
-"""Priority 1 of Analysis/4_statistics_review.md: the spread of waiting times,
+"""The spread of waiting times,
 service level, number distribution, whole-network results, per-class
 results and blocked servers, against exact values."""
 import pytest

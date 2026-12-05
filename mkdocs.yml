@@ -7,7 +7,6 @@ edit_uri: edit/main/Documentation/
 # the chapters stay where they are, readable on GitHub too
 docs_dir: Documentation
 exclude_docs: |
-  archive/
   todo.md
   Images/*.drawio
 
