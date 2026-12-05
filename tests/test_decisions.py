@@ -208,3 +208,17 @@ def test_profile_counts_waits_by_arrival_slot():
     slots = profile(qs, q, period=10, slots=2)
     assert slots[0]["W"].mean == pytest.approx(3) and slots[1]["W"].mean == pytest.approx(3)
     assert slots[0]["arrivals"].mean == 1 and slots[1]["arrivals"].mean == 1
+
+
+# --- no default run length -----------------------------------------------------------
+
+@pytest.mark.parametrize("call", [
+    lambda: replicate(mm1_model(1.0), replications=3),
+    lambda: compare(mm1_model(1.0), mm1_model(1.05), replications=3),
+    lambda: replicate_to_precision(mm1_model(1.0), "Q"),
+])
+def test_statistics_need_a_stopping_rule(call):
+    # without customer_number or until, every replication would have used the old
+    # default of 10 customers, and the intervals would have looked valid
+    with pytest.raises(ValueError, match="say when the run stops"):
+        call()

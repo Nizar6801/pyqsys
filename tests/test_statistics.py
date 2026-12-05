@@ -154,16 +154,16 @@ def test_run_until_and_customer_number_stop_at_the_first_limit():
     assert qs.end_time == qs.scheduler.get_current_time()
 
 
-def test_run_default_is_still_ten_customers():
+def test_run_needs_a_stopping_rule():
+    # there is no default length any more (it was 10 customers, far too few)
     qs = queue_system()
     q = make_queue(4)
     qs.add_queue(q)
     qs.add_generator(make_generator(2), q)
-    qs.run()
-    # the run stops right after the 10th generation (as before): end_time is that
-    # event, and the queue's last recorded event cannot be later
-    assert qs.end_time == qs.scheduler.get_current_time()
-    assert q.get_metrics("Basic")[0][-1][0] <= qs.end_time
+    with pytest.raises(ValueError, match="say when the run stops"):
+        qs.run()
+    assert qs.end_time is None                   # nothing was simulated
+    qs.run(10)                                   # a positional number still works
     assert sum(1 for _, kind in q.metrics_2.event_log if kind in ("in", "reject")) <= 10
 
 

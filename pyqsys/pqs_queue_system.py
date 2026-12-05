@@ -19,6 +19,14 @@ SimulationEvent = namedtuple("SimulationEvent", ("time", "type", "node", "custom
 SimulationEvent.__doc__ = "An event reported to the callbacks of QueueSystem.add_listener()."
 
 
+def _check_run_length(customer_number, until):
+    """A run needs a stopping rule: there is no default length, because a short
+    default would give results that look valid but are mostly noise."""
+    if customer_number is None and until is None:
+        raise ValueError("say when the run stops: customer_number=... (customers "
+                         "to generate) or until=... (simulated time)")
+
+
 def _check_time_limit(name, value):
     if value is None:
         return
@@ -255,7 +263,8 @@ class QueueSystem():
                 the last batch is created whole, so there may be a few more.
             until (number, optional): stop at this simulated time: events after
                 it are not processed.
-            With neither, the run stops after 10 customers (the old default).
+            Give at least one of them: there is no default length (before
+            0.4.0 it was 10 customers, far too few for reliable results).
             With both, it stops at whichever comes first.
             drain (bool): once the run stops, create no new customer but keep
                 going until every customer in the system has left, so that all
@@ -265,8 +274,7 @@ class QueueSystem():
         if it was given and reached, otherwise the time of the last event
         (with drain: the last departure, if later).
         """
-        if customer_number is None and until is None:
-            customer_number = 10
+        _check_run_length(customer_number, until)
 
         if customer_number is not None:
             if isinstance(customer_number, bool) or not isinstance(customer_number, int):

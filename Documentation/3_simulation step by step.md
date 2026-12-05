@@ -103,7 +103,7 @@ qs.add_generator(source, q1)     # the generator sends its customers to q1
 qs.run(until=20_000)             # simulate 20,000 units of time
 ```
 
-`run(until=t)` stops at the simulated time `t`. `run(customer_number=n)` stops after `n` customers have been created. With `drain=True`, the run creates no more customers at the limit, but lets those in the system finish ([chapter 5](5_statistics.md)).
+`run(until=t)` stops at the simulated time `t`. `run(customer_number=n)` stops after `n` customers have been created. Give at least one of them: there is no default length. With `drain=True`, the run creates no more customers at the limit, but lets those in the system finish ([chapter 5](5_statistics.md)).
 
 ### Step 3 -- Analyse the results
 

@@ -23,6 +23,8 @@ from collections import namedtuple
 
 import numpy as np
 
+from pyqsys.pqs_queue_system import _check_run_length
+
 __all__ = ["Estimate", "Seeds", "batch_means", "compare", "confidence_interval", "cost_rate",
            "profile", "replicate", "replicate_to_precision", "suggest_warmup", "t_quantile",
            "to_dataframe", "to_rows"]
@@ -169,6 +171,7 @@ def replicate(model, replications=30, seed=None, warmup=0.0, confidence=0.95,
         some replication (e.g. blocking_probability with no arrival).
     """
     _check_replications(replications)
+    _check_run_length(customer_number, until)
     master = np.random.SeedSequence(seed)
     runs = [_run(model, child, warmup, customer_number, until, drain, target_wait, costs)
             for child in master.spawn(replications)]
@@ -197,6 +200,7 @@ def replicate_to_precision(model, node, measure="W", relative=0.02, absolute=Non
     """
     _check_replications(min_replications, "min_replications")
     _check_replications(max_replications, "max_replications")
+    _check_run_length(customer_number, until)
     if max_replications < min_replications:
         raise ValueError("max_replications must be >= min_replications")
     if absolute is None and (relative is None or relative <= 0):
@@ -241,6 +245,7 @@ def compare(model_a, model_b, replications=30, seed=None, warmup=0.0, confidence
     for that measure.
     """
     _check_replications(replications)
+    _check_run_length(customer_number, until)
     master = np.random.SeedSequence(seed)
     runs_a, runs_b = [], []
     for child in master.spawn(replications):
