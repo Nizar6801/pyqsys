@@ -66,28 +66,38 @@ The two queues serve about the same number of customers, and each customer spend
 
 ### Which policy is best?
 
-To compare the policies, the function below builds the same network three times and changes only the node between the generator and the queues: a `FlowSplitter` that sends each customer at random (50/50), a round-robin router, and a shortest-queue router. `make_node` creates that node; `add` is the name of the method that adds it (`"add_flow_splitter"` or `"add_router"`). The function returns the mean time in the system over both queues, each queue's `W` weighted by the number of customers it served:
+To compare the policies, the function below builds the same network and runs it with a given node between the generator and the queues. It is called three times, with a `FlowSplitter` that sends each customer at random (50/50), a round-robin router and a shortest-queue router. Each call builds a new network, so each policy starts from an empty system.
 
 ```python
 from pyqsys import QueueSystem, Queue, Generator, FlowSplitter, Router
 
-def mean_time_in_system(make_node, add):
+def mean_time_in_system(node):
+    """Run the network with `node` (a splitter or a router) in front of the two
+    queues, and return the mean time in the system of all served customers."""
     qs = QueueSystem()
     q1 = Queue("Q1", distribution_param={"scale": 0.5, "seed": 2}, stat_indicator=True)
     q2 = Queue("Q2", distribution_param={"scale": 0.5, "seed": 3}, stat_indicator=True)
     qs.add_queue(q1)
     qs.add_queue(q2)
-    node = make_node()
-    getattr(qs, add)(node, [q1, q2])      # qs.add_flow_splitter(...) or qs.add_router(...)
+
+    # a splitter and a router are added with different methods
+    if isinstance(node, FlowSplitter):
+        qs.add_flow_splitter(node, [q1, q2])
+    else:
+        qs.add_router(node, [q1, q2])
+
     qs.add_generator(Generator("G", distribution_param={"scale": 1 / 3, "seed": 1}), node)
     qs.run(until=10_000)
-    s = qs.summary(warmup=100)
-    served = s["Q1"]["throughput"] + s["Q2"]["throughput"]
-    return (s["Q1"]["W"] * s["Q1"]["throughput"] + s["Q2"]["W"] * s["Q2"]["throughput"]) / served
+    s = qs.summary(warmup=100)       # leave out the start, while the system fills up
 
-print("random      W =", round(mean_time_in_system(lambda: FlowSplitter("S", [0.5, 0.5], seed=1), "add_flow_splitter"), 2))
-print("round robin W =", round(mean_time_in_system(lambda: Router("R", "round_robin"), "add_router"), 2))
-print("shortest    W =", round(mean_time_in_system(lambda: Router("R", "shortest_queue", seed=1), "add_router"), 2))
+    # Each queue has its own mean W. Over all customers, each queue's W counts
+    # in proportion to the number of customers it served (its throughput).
+    t1, t2 = s["Q1"]["throughput"], s["Q2"]["throughput"]
+    return (s["Q1"]["W"] * t1 + s["Q2"]["W"] * t2) / (t1 + t2)
+
+print("random      W =", round(mean_time_in_system(FlowSplitter("S", [0.5, 0.5], seed=1)), 2))
+print("round robin W =", round(mean_time_in_system(Router("R", "round_robin")), 2))
+print("shortest    W =", round(mean_time_in_system(Router("R", "shortest_queue", seed=1)), 2))
 ```
 
 This short run prints about 1.9, 1.5 and 1.2; longer runs give 2.0, 1.55 and about 1.25. With a single shared queue (M/M/2), W would be 1.14:
