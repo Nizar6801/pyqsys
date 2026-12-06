@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-DOCS = sorted((ROOT / "Documentation").glob("[0-9]_*.md")) + [ROOT / "README.md"]
+DOCS = sorted((ROOT / "Documentation").glob("[0-9]*_*.md")) + [ROOT / "README.md"]
 def fenced_blocks(text):
     """(info string, content) of every ``` fenced block, in order."""
     blocks, info, lines = [], None, []
