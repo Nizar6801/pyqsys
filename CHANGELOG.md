@@ -4,6 +4,10 @@ All notable changes to PyQSys. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+### Changed
+
+- **No default run length**: `run()` with neither `customer_number` nor `until` now raises a `ValueError` instead of stopping after 10 customers, a default far too short for reliable results. `replicate()`, `compare()` and `replicate_to_precision()` check this before the first replication. Calls that give a length, such as `run(50000)`, are not affected.
+
 ## [0.3.0] - 2026-12-02
 
 Statistics for decisions: compare designs with common random numbers, run to a chosen precision, the utilization of each server, hour-by-hour profiles, costs, automatic warm-up detection, busy periods, and results as tables. Each is checked against exact queueing theory. Models written for 0.2.0 run unchanged, with the same results.
