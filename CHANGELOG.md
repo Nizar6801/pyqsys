@@ -4,6 +4,10 @@ All notable changes to PyQSys. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-06
+
+The first release on PyPI: `pip install pyqns`. The source is now public at [github.com/Nizar6801/pyqsys](https://github.com/Nizar6801/pyqsys), with the documentation at [nizar6801.github.io/pyqsys](https://nizar6801.github.io/pyqsys/).
+
 ### Changed
 
 - **No default run length**: `run()` with neither `customer_number` nor `until` now raises a `ValueError` instead of stopping after 10 customers, a default far too short for reliable results. `replicate()`, `compare()` and `replicate_to_precision()` check this before the first replication. Calls that give a length, such as `run(50000)`, are not affected.
@@ -112,7 +116,8 @@ The first release. It follows a code review: the simulator was checked against q
 - Generated files from the repository: compiled `.pyc` files, the CSV files in `Data/` (the examples recreate them), draw.io temporary files.
 - The course PDF and the manual test scripts at the repository root.
 
-[Unreleased]: https://github.com/Nizar6801/pyqsys/compare/v0.3.0...HEAD
-[0.3.0]: https://github.com/Nizar6801/pyqsys/releases/tag/v0.3.0
-[0.2.0]: https://github.com/Nizar6801/pyqsys/releases/tag/v0.2.0
-[0.1.0]: https://github.com/Nizar6801/pyqsys/releases/tag/v0.1.0
+[Unreleased]: https://github.com/Nizar6801/pyqsys/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/Nizar6801/pyqsys/releases/tag/v0.4.0
+[0.3.0]: https://github.com/Nizar6801/pyqsys/tree/v0.3.0
+[0.2.0]: https://github.com/Nizar6801/pyqsys/tree/v0.2.0
+[0.1.0]: https://github.com/Nizar6801/pyqsys/tree/v0.1.0

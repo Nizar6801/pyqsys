@@ -17,10 +17,10 @@ PyQSys uses discrete-event simulation:
 PyQSys needs Python 3.10 or later and numpy.
 
 ```bash
-pip install "git+https://github.com/Nizar6801/pyqsys.git@v0.3.0"
+pip install pyqns
 ```
 
-The package is named **`pyqns`** (Queue Network System), and imported as **`pyqsys`**. It will also be published on PyPI (`pip install pyqns`). Each [release](https://github.com/Nizar6801/pyqsys/releases) has the package files attached.
+The package is named **`pyqns`** (Queue Network System) on [PyPI](https://pypi.org/project/pyqns/), and imported as **`pyqsys`**. Each [release](https://github.com/Nizar6801/pyqsys/releases) also has the package files attached.
 
 From a clone of the repository:
 
