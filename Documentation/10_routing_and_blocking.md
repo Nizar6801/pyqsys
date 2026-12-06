@@ -39,7 +39,34 @@ A class that is not listed uses `probability_list`, if one is given. Otherwise, 
 | `"shortest_queue"` | the queue with the fewest customers (waiting or being served); ties are broken at random, with the router's `seed` |
 | `"round_robin"` | each destination in turn: 1, 2, ..., n, 1, 2, ... |
 
-It is added with `add_router`, like a flow splitter. The comparison below routes the same customers (rate 3) to two servers (rate 2 each) in three ways:
+### A first router
+
+A router sits between the arrivals and the queues. It is added with `add_router(router, destinations)`, like a flow splitter, and the generator sends its customers to the router, not to a queue. Here, customers arrive at rate 3 and the router sends each one to whichever of two servers (rate 2 each) has fewer customers:
+
+```python
+from pyqsys import QueueSystem, Queue, Generator, Router
+
+qs = QueueSystem()
+q1 = Queue("Q1", distribution_param={"scale": 0.5, "seed": 2}, stat_indicator=True)
+q2 = Queue("Q2", distribution_param={"scale": 0.5, "seed": 3}, stat_indicator=True)
+qs.add_queue(q1)
+qs.add_queue(q2)
+
+router = Router("R", "shortest_queue", seed=1)   # seed: to break ties at random
+qs.add_router(router, [q1, q2])                  # the router chooses between Q1 and Q2
+qs.add_generator(Generator("G", distribution_param={"scale": 1 / 3, "seed": 4}), router)
+
+qs.run(until=10_000)
+s = qs.summary(warmup=100)
+for name in ("Q1", "Q2"):
+    print(name, "served", s[name]["departures"], "  W =", round(s[name]["W"], 2))
+```
+
+The two queues serve about the same number of customers, and each customer spends about 1.2 time units in the system. For round robin, write `Router("R", "round_robin")`: it needs no seed, since nothing is random.
+
+### Which policy is best?
+
+To compare the policies, the function below builds the same network three times and changes only the node between the generator and the queues: a `FlowSplitter` that sends each customer at random (50/50), a round-robin router, and a shortest-queue router. `make_node` creates that node; `add` is the name of the method that adds it (`"add_flow_splitter"` or `"add_router"`). The function returns the mean time in the system over both queues, each queue's `W` weighted by the number of customers it served:
 
 ```python
 from pyqsys import QueueSystem, Queue, Generator, FlowSplitter, Router
@@ -51,16 +78,16 @@ def mean_time_in_system(make_node, add):
     qs.add_queue(q1)
     qs.add_queue(q2)
     node = make_node()
-    getattr(qs, add)(node, [q1, q2])
+    getattr(qs, add)(node, [q1, q2])      # qs.add_flow_splitter(...) or qs.add_router(...)
     qs.add_generator(Generator("G", distribution_param={"scale": 1 / 3, "seed": 1}), node)
     qs.run(until=10_000)
     s = qs.summary(warmup=100)
     served = s["Q1"]["throughput"] + s["Q2"]["throughput"]
     return (s["Q1"]["W"] * s["Q1"]["throughput"] + s["Q2"]["W"] * s["Q2"]["throughput"]) / served
 
-print("random     W =", round(mean_time_in_system(lambda: FlowSplitter("S", [0.5, 0.5], seed=1), "add_flow_splitter"), 2))
+print("random      W =", round(mean_time_in_system(lambda: FlowSplitter("S", [0.5, 0.5], seed=1), "add_flow_splitter"), 2))
 print("round robin W =", round(mean_time_in_system(lambda: Router("R", "round_robin"), "add_router"), 2))
-print("shortest   W =", round(mean_time_in_system(lambda: Router("R", "shortest_queue", seed=1), "add_router"), 2))
+print("shortest    W =", round(mean_time_in_system(lambda: Router("R", "shortest_queue", seed=1), "add_router"), 2))
 ```
 
 This short run prints about 1.9, 1.5 and 1.2; longer runs give 2.0, 1.55 and about 1.25. With a single shared queue (M/M/2), W would be 1.14:
@@ -69,17 +96,40 @@ This short run prints about 1.9, 1.5 and 1.2; longer runs give 2.0, 1.55 and abo
 - **Round robin** sends each queue every second customer. These arrivals are more regular (Erlang-2 inter-arrival times), which makes the waits shorter: the E2/M/1 queue gives W = 1.549.
 - **Join the shortest queue** comes closest to the shared queue: it almost never leaves a customer waiting while the other server is idle.
 
-In a `.pqs` file:
+### In a .pqs file
+
+The first example above, as a model file. The router has its own `id` (here `"r"`). In the `<Network>` section, the router's `destination` lists the ids of the queues it chooses from, and the generator's `destination` is the router:
 
 ```text
+<Q1@Queue>:
+    id: 1
+    name: "Q1"
+    distribution_param: {"scale": 0.5, "seed": 2}
+    stat_indicator: True
+<Q2@Queue>:
+    id: 2
+    name: "Q2"
+    distribution_param: {"scale": 0.5, "seed": 3}
+    stat_indicator: True
 <R@Router>:
     id: "r"
     name: "router"
     policy: "shortest_queue"
-    seed: 3
+    seed: 1
+<G@Generator>:
+    id: "g"
+    name: "G"
+    distribution_param: {"scale": 0.3333, "seed": 4}
+<Network>:
+    Q1:
+    Q2:
+    R:
+        destination: 1, 2
+    G:
+        destination: "r"
 ```
 
-and in the network section, `destination: 1, 2` gives the queues to choose from.
+Load it with `qs.load_file("router.pqs")`, then run it as above.
 
 ## Blocking when the next queue is full
 
