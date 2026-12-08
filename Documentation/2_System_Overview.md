@@ -15,7 +15,7 @@ As shown below, PyQSys components fall into four groups.
 
 ![PyQSys architecture](./Images/PYQSYS_components.png)
 
-Every class below can be imported from the package: `from pyqsys import QueueSystem, Queue, ...`. The older lower-case names (`queue_system`, `queue`, `generator`, ...) still work: they are the same classes.
+Every class below can be imported from the package: `from pyqsys import QueueSystem, Queue, ...`.
 
 ### Core components
 

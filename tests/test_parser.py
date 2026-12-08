@@ -5,7 +5,7 @@ import pytest
 
 from helpers import make_generator, make_queue, summary
 from pyqsys.lang.pqs import ParserException, safe_eval
-from pyqsys.pqs_queue_system import queue_system
+from pyqsys.pqs_queue_system import QueueSystem
 
 PQS_DIR = Path(__file__).resolve().parent.parent / "Test_pqs_files"
 
@@ -28,7 +28,7 @@ def test_every_pqs_file_is_covered():
 
 
 def _load_and_run(name):
-    qs = queue_system()
+    qs = QueueSystem()
     qs.load_file(str(PQS_DIR / name))
     kinds = [entry[0] for entry in qs.queue_network.queue_network]
     assert kinds, "nothing was built"
@@ -46,7 +46,7 @@ def test_pqs_file_loads_and_runs(name):
 
 def test_destination_lists_point_to_the_right_nodes():
     """Sample3: section -> [split, exit]; split -> [queue1, queue2]."""
-    qs = queue_system()
+    qs = QueueSystem()
     qs.load_file(str(PQS_DIR / "Sample3- network with flow splitter.pqs"))
     routes = {entry[1].queue_name: (entry[0], entry[2]) for entry in qs.queue_network.queue_network}
 
@@ -61,12 +61,12 @@ def test_destination_lists_point_to_the_right_nodes():
 
 def test_declarative_model_equals_programmatic_model():
     """Same model, same seeds: the .pqs file and the Python API must give identical results."""
-    dsl = queue_system()
+    dsl = QueueSystem()
     dsl.load_file(str(PQS_DIR / "Sample_MM1_Queue.pqs"))
     dsl.run(2000)
     from_file = summary(dsl.get_queue_by_name("queue1"))
 
-    api = queue_system()
+    api = QueueSystem()
     gen = make_generator(2, seed=12347)
     q = make_queue(4, seed=23456, name="queue1")
     api.add_queue(q, None)
@@ -78,7 +78,7 @@ def test_declarative_model_equals_programmatic_model():
 
 def test_load_string_builds_a_model():
     text = (PQS_DIR / "Sample_MM1_Queue.pqs").read_text(encoding="utf-8")
-    qs = queue_system()
+    qs = QueueSystem()
     qs.load_string(text)
     assert qs.get_queue_by_name("queue1") is not None
 
@@ -129,7 +129,7 @@ def test_pqs_values_are_not_executed(tmp_path):
         f"    distribution_param: {{ \"scale\": 1, \"x\": open(r'{marker}', 'w').close() }}\n"
     )
     with pytest.raises(ParserException, match="only literals"):
-        queue_system().load_string(model)
+        QueueSystem().load_string(model)
     assert not marker.exists(), "code inside the .pqs file was executed"
 
 
@@ -143,7 +143,7 @@ def test_pqs_node_type_is_not_evaluated():
         "        destination:None\n"
     )
     with pytest.raises(ValueError, match="not a valid name"):
-        queue_system().load_string(model)
+        QueueSystem().load_string(model)
 
 
 def test_pqs_class_can_only_extend_sub_network():
@@ -158,20 +158,20 @@ def test_pqs_class_can_only_extend_sub_network():
         "        destination:None\n"
     )
     with pytest.raises(ParserException, match="cannot be extended"):
-        queue_system().load_string(model)
+        QueueSystem().load_string(model)
 
 
 # --- the parser is quiet: debug traces go to logging, real errors raise -----------
 
 def test_loading_a_model_prints_nothing(capsys):
-    queue_system().load_file(str(PQS_DIR / "Sample6- jackson network.pqs"))
+    QueueSystem().load_file(str(PQS_DIR / "Sample6- jackson network.pqs"))
     assert capsys.readouterr().out == ""
 
 
 def test_parser_traces_are_available_through_logging(caplog):
     import logging
     with caplog.at_level(logging.DEBUG, logger="pyqsys"):
-        queue_system().load_file(str(PQS_DIR / "Sample_MM1_Queue.pqs"))
+        QueueSystem().load_file(str(PQS_DIR / "Sample_MM1_Queue.pqs"))
     assert any("instantiating My_queue" in r.getMessage() for r in caplog.records)
 
 
@@ -181,4 +181,4 @@ def test_parser_traces_are_available_through_logging(caplog):
 ])
 def test_malformed_rules_are_errors(model, message):
     with pytest.raises(ParserException, match=message):
-        queue_system().load_string(model)
+        QueueSystem().load_string(model)

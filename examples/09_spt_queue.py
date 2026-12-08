@@ -2,10 +2,10 @@ import os
 
 from pyqsys.plot import plot_running_averages, save_csv
 # for simulation
-from pyqsys.node.pqs_generator import generator, distribution
-from pyqsys.node.pqs_queue import queue
-from pyqsys.pqs_queue_system import queue_system
-from pyqsys.pqs_discipline import discipline
+from pyqsys.node.pqs_generator import Generator, Distribution
+from pyqsys.node.pqs_queue import Queue
+from pyqsys.pqs_queue_system import QueueSystem
+from pyqsys.pqs_discipline import Discipline
 
 # CSV files go to the Data/ folder of the repository, wherever the script is run from
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "Data", "")
@@ -14,7 +14,7 @@ DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "
 if __name__ == '__main__':
 
     # Instantiate a simulator
-    qs= queue_system()
+    qs= QueueSystem()
 
     # M/M/1 queue parameters
     lambda_rate = 2
@@ -22,15 +22,15 @@ if __name__ == '__main__':
 
     # Instantiate a generator
     arrival_param = {"scale": 1/lambda_rate, "seed": 12347}
-    source = generator("GEN1",distribution.M ,distribution_param=arrival_param)
+    source = Generator("GEN1",Distribution.M ,distribution_param=arrival_param)
 
     # Instantiate a queue
     service_param = {"scale": 1/mu_rate, "seed": 23456}
-    q1 = queue("QUEUE1",
+    q1 = Queue("QUEUE1",
                server_capacity = 1,
-               service_process = distribution.M,
+               service_process = Distribution.M,
                distribution_param = service_param,
-               service_dicipline= discipline.SPT,
+               service_discipline= Discipline.SPT,
                stat_indicator= True )
 
     # Add the generator to the system

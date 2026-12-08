@@ -1,4 +1,4 @@
-<My_section@section_edge>:
+<My_section@SectionEdge>:
     id: 0
     name: "SECTION_1"
     stat_indicator: True
@@ -15,7 +15,7 @@
     server_capacity:1
     service_process: "M"
     distribution_param: { "scale": 1/4, "seed":23456}  # the seed attributes can be set to None
-    service_dicipline: "FIFO"
+    service_discipline: "FIFO"
     stat_indicator: True
 
 <Network>:

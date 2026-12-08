@@ -8,26 +8,23 @@
     qs.add_generator(Generator("GEN1", Distribution.M, {"scale": 1/2, "seed": 2}), q1)
     qs.run(until=2000)
     print(qs.summary(warmup=100)["QUEUE1"])
-
-The older lower-case names (queue_system, queue, generator, distribution, ...)
-are kept as aliases of the same classes, so existing code keeps working.
 """
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
-from pyqsys.pqs_discipline import Discipline, discipline
-from pyqsys.pqs_distribution import Distribution, RandomGenerator, distribution, random_generator
-from pyqsys.pqs_customer import Customer, customer
-from pyqsys.pqs_scheduler import Scheduler, scheduler
-from pyqsys.node.pqs_queue_network_abstract_object import Node, qn_abstract_object
-from pyqsys.node.pqs_generator import Generator, generator
-from pyqsys.node.pqs_queue import Queue, queue
-from pyqsys.node.pqs_timeshare_queue import PSQueue, ps_queue
-from pyqsys.node.pqs_flow_splitter import FlowSplitter, flow_splitter
+from pyqsys.pqs_discipline import Discipline
+from pyqsys.pqs_distribution import Distribution, RandomGenerator
+from pyqsys.pqs_customer import Customer
+from pyqsys.pqs_scheduler import Scheduler
+from pyqsys.node.pqs_queue_network_abstract_object import Node
+from pyqsys.node.pqs_generator import Generator
+from pyqsys.node.pqs_queue import Queue
+from pyqsys.node.pqs_timeshare_queue import PSQueue
+from pyqsys.node.pqs_flow_splitter import FlowSplitter
 from pyqsys.node.pqs_router import Router
-from pyqsys.node.pqs_nt_section_edge import SectionEdge, section_edge
-from pyqsys.node.pqs_sub_queue_network import SubNetwork, sub_network
-from pyqsys.pqs_queue_network import QueueNetwork, queue_network
-from pyqsys.pqs_queue_system import QueueSystem, SimulationEvent, queue_system
+from pyqsys.node.pqs_nt_section_edge import SectionEdge
+from pyqsys.node.pqs_sub_queue_network import SubNetwork
+from pyqsys.pqs_queue_network import QueueNetwork
+from pyqsys.pqs_queue_system import QueueSystem, SimulationEvent
 from pyqsys.lang.pqs import ParserException
 from pyqsys.statistics import (Estimate, Seeds, batch_means, compare, confidence_interval,
                                cost_rate, profile, replicate, replicate_to_precision,

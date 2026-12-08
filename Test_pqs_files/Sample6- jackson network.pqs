@@ -1,4 +1,4 @@
-<My_section@section_edge>:
+<My_section@SectionEdge>:
     id: 0
     name: "SECTION_1"
     stat_indicator: True
@@ -15,7 +15,7 @@
     server_capacity:1
     service_process: "M"
     distribution_param: { "scale": 1/8, "seed":12347}  # the seed attributes can be set to None
-    service_dicipline: "FIFO"
+    service_discipline: "FIFO"
     stat_indicator: True
 
 <My_queue_2@Queue>:
@@ -24,7 +24,7 @@
     server_capacity:1
     service_process: "M"
     distribution_param: { "scale": 1/10, "seed":23456}  # the seed attributes can be set to None
-    service_dicipline: "FIFO"
+    service_discipline: "FIFO"
     stat_indicator: True
 
 <My_queue_3@Queue>:
@@ -33,25 +33,25 @@
     server_capacity:2
     service_process: "M"
     distribution_param: { "scale": 1/10, "seed":32417}  # the seed attributes can be set to None
-    service_dicipline: "FIFO"
+    service_discipline: "FIFO"
     stat_indicator: True
 
-<Split_0@flow_splitter>:
+<Split_0@FlowSplitter>:
     id: "s0"
     name: "split 0" 
     probability_list: 1/8, 4/8, 3/8   
 
-<Split_1@flow_splitter>:
+<Split_1@FlowSplitter>:
     id: "s1"
     name: "split 1" 
     probability_list: 0.6, 0.3, 0.1   
 
-<Split_2@flow_splitter>:
+<Split_2@FlowSplitter>:
     id: "s2"
     name: "split 2" 
     probability_list: 0.1, 0.3, 0.6 
 
-<Split_3@flow_splitter>:
+<Split_3@FlowSplitter>:
     id: "s3"
     name: "split 3" 
     probability_list: 0.4, 0.4, 0.2  

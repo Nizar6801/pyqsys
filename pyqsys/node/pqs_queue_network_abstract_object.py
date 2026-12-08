@@ -37,7 +37,3 @@ class Node():
             String: The UUID of the queue
         """
         return self.UUID
-
-
-# Old name, kept so that existing code and .pqs files keep working
-qn_abstract_object = Node

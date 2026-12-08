@@ -5,9 +5,9 @@ flowchart LR
     B --> C( )
 ```
 """
-from pyqsys.node.pqs_generator import generator, distribution
-from pyqsys.node.pqs_queue import queue
-from pyqsys.pqs_queue_system import queue_system
+from pyqsys.node.pqs_generator import Generator, Distribution
+from pyqsys.node.pqs_queue import Queue
+from pyqsys.pqs_queue_system import QueueSystem
 
 # add_graph_row(queue_network, node, index):
 
@@ -154,6 +154,3 @@ def draw_network2(queue_network, level =0 ):
     pass
 
             
-
-
-

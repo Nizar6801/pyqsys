@@ -2,19 +2,19 @@ import bisect
 
 from numpy import random as np_random
 
-from pyqsys.pqs_distribution import derived_rng, distribution, random_generator
-from pyqsys.pqs_customer import customer
-from pyqsys.node.pqs_queue_network_abstract_object import qn_abstract_object
+from pyqsys.pqs_distribution import derived_rng, Distribution, RandomGenerator
+from pyqsys.pqs_customer import Customer
+from pyqsys.node.pqs_queue_network_abstract_object import Node
 
 # Thinning gives up after this many rejected candidates in a row: the rate has
 # become (practically) zero for good, and the generator stops creating customers.
 _MAX_REJECTED_CANDIDATES = 1_000_000
 
 
-class Generator(qn_abstract_object):
+class Generator(Node):
     def __init__(self,
                  name:str,
-                 generation_process: distribution = distribution.M,
+                 generation_process: Distribution = Distribution.M,
                  distribution_param=None,
                  customer_class=None,
                  priority=0,
@@ -42,7 +42,7 @@ class Generator(qn_abstract_object):
             size, or a list of probabilities [p1, p2, ...] of sizes 1, 2, ...
             (adding up to 1), drawn from a stream derived from the seed.
         """
-        super(generator, self).__init__(name)
+        super(Generator, self).__init__(name)
 
         if isinstance(priority, bool) or not isinstance(priority, (int, float)):
             raise TypeError("priority must be a number, got %s" % type(priority).__name__)
@@ -58,7 +58,7 @@ class Generator(qn_abstract_object):
         else:
             if schedule_period is not None or max_rate is not None:
                 raise ValueError("schedule_period and max_rate need a rate_schedule or a rate_function")
-            self.rnd_generator = random_generator(generation_process, **(distribution_param or {}))
+            self.rnd_generator = RandomGenerator(generation_process, **(distribution_param or {}))
 
         self.batch_size, self.batch_probabilities = _check_batch_size(name, batch_size)
         self.batch_rng = derived_rng((distribution_param or {}).get("seed"), stream=3)
@@ -132,7 +132,7 @@ class Generator(qn_abstract_object):
         # one customer, or a batch arriving together
         self.last_batch = self._draw_batch()
         for _ in range(self.last_batch):
-            consummmer_obj = customer(self.customer_id, self.customer_class, self.priority)
+            consummmer_obj = Customer(self.customer_id, self.customer_class, self.priority)
             self.customer_id += 1
 
             # log the customer event processing
@@ -158,7 +158,3 @@ def _check_batch_size(name, batch_size):
 
 def _number(value):
     return isinstance(value, (int, float)) and not isinstance(value, bool)
-
-
-# Old name, kept so that existing code and .pqs files keep working
-generator = Generator

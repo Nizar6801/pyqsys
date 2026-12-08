@@ -2,11 +2,11 @@ import os
 
 from pyqsys.plot import plot_running_averages, save_csv
 # for simulation
-from pyqsys.node.pqs_generator import generator, distribution
-from pyqsys.node.pqs_queue import queue
-from pyqsys.node.pqs_flow_splitter import flow_splitter
-from pyqsys.node.pqs_nt_section_edge import section_edge
-from pyqsys.pqs_queue_system import queue_system
+from pyqsys.node.pqs_generator import Generator, Distribution
+from pyqsys.node.pqs_queue import Queue
+from pyqsys.node.pqs_flow_splitter import FlowSplitter
+from pyqsys.node.pqs_nt_section_edge import SectionEdge
+from pyqsys.pqs_queue_system import QueueSystem
 
 
 from pyqsys.utilities.pqs_mermaind_diagram import draw_network
@@ -18,37 +18,37 @@ DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "
 if __name__ == '__main__':
 
     # Instantiate a simulator
-    qs= queue_system()
+    qs= QueueSystem()
 
     # M/M/1 queue parameters
     lambda_rate = 2
     mu_rate = 4
 
     # Instantiate a section
-    section = section_edge("SECTION_1", True)
+    section = SectionEdge("SECTION_1", True)
 
     # Instantiate a generator 
     arrival_param = {"scale": 1/lambda_rate, "seed": 12347}
-    source = generator("GEN1",distribution.M,distribution_param=arrival_param)
+    source = Generator("GEN1",Distribution.M,distribution_param=arrival_param)
 
     # Instantiate a queue 1
     service_param_1 = {"scale": 1/mu_rate, "seed": 23456}
-    q1 = queue("QUEUE1",
+    q1 = Queue("QUEUE1",
                server_capacity = 1,
-               service_process=distribution.M,
+               service_process=Distribution.M,
                distribution_param=service_param_1,
                stat_indicator= None)
 
     # Instantiate a queue 2
     service_param_2 = {"scale": 1/mu_rate, "seed": 54867}
-    q2 = queue("QUEUE2",
+    q2 = Queue("QUEUE2",
                server_capacity = 1,
-               service_process=distribution.M,
+               service_process=Distribution.M,
                distribution_param=service_param_2,
                stat_indicator= None)
 
    # Instantiate a splitter     
-    split = flow_splitter("split",[0.5, 0.5])
+    split = FlowSplitter("split",[0.5, 0.5])
 
     # add the nodes to the system
     qs.add_generator(source, section)

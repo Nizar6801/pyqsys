@@ -1,33 +1,25 @@
-from  pyqsys.pqs_distribution import derived_rng, distribution, random_generator
-from  pyqsys.pqs_discipline import discipline
-from  pyqsys.pqs_customer import customer
-from  pyqsys.node.pqs_queue_network_abstract_object import qn_abstract_object
+from pyqsys.pqs_distribution import derived_rng, Distribution, RandomGenerator
+from pyqsys.pqs_discipline import Discipline
+from pyqsys.pqs_customer import Customer
+from pyqsys.node.pqs_queue_network_abstract_object import Node
 from  pyqsys.node.pqs_queue import _check_waiting_room_capacity, _queue_metrics_2
 
 
-class PSQueue(qn_abstract_object):
-    """Prosess sharing queue
-
-    Args:
-        qn_abstract_object (_type_): inherites from qn_abstract_object class
-    """
+class PSQueue(Node):
+    """Processor-sharing queue: all the customers present share the server."""
     def __init__(self,
                  name:str,
                  waiting_room_capacity: int = None,
                  server_capacity: int = 1,
-                 service_dicipline: discipline = discipline.PS,
-                 service_process: distribution = distribution.M,
+                 service_discipline: Discipline = Discipline.PS,
+                 service_process: Distribution = Distribution.M,
                  distribution_param=None,
                  stat_indicator=False,
-                 quantum = 1/20,
-                 service_discipline=None):
+                 quantum = 1/20):
 
-        super(ps_queue, self).__init__(name)
-        if service_discipline is not None:  # correctly spelled alias of service_dicipline
-            service_dicipline = service_discipline
-
-        if service_dicipline != discipline.PS :
-            raise ValueError("ps_queue only supports the PS discipline, got %s" % (service_dicipline,))
+        super(PSQueue, self).__init__(name)
+        if service_discipline != Discipline.PS :
+            raise ValueError("PSQueue only supports the PS discipline, got %s" % (service_discipline,))
 
         # Maximum number of customers waiting (not counting those in service):
         # None = unlimited, 0 = no waiting room, n = at most n waiting.
@@ -38,14 +30,14 @@ class PSQueue(qn_abstract_object):
 
         # Service discipline
         # example : FIFO, LIFO 
-        self.service_discipline = service_dicipline
+        self.service_discipline = service_discipline
 
         self.list_waiting_customers=[]
         self.list_customers_benning_served=[]
 
         # service processing distribution
         self.service_process = service_process
-        self.rnd_generator = random_generator(service_process, **(distribution_param or {}))
+        self.rnd_generator = RandomGenerator(service_process, **(distribution_param or {}))
 
         # SIRO picks the next customer from its own stream, derived from the
         # service seed, so seeded runs are reproducible (R1) and the service
@@ -102,7 +94,7 @@ class PSQueue(qn_abstract_object):
             time (float): The time the customer enter to the queue
         """
         # Check if the the_customer variable is an instance of customer class
-        if not isinstance(the_customer, customer ):
+        if not isinstance(the_customer, Customer ):
             raise TypeError("expected a customer, got %s" % type(the_customer).__name__)
 
         # log the customer event 
@@ -134,7 +126,7 @@ class PSQueue(qn_abstract_object):
             time (float): The time the customer start the service
         """
         # Check if the the_customer variable is an instance of customer class
-        if not isinstance(the_customer, customer ):
+        if not isinstance(the_customer, Customer ):
             raise TypeError("expected a customer, got %s" % type(the_customer).__name__)
 
         # log the customer event 
@@ -170,7 +162,7 @@ class PSQueue(qn_abstract_object):
             time (float): The time the customer start the service
         """
         # Check if the the_customer variable is an instance of customer class
-        if not isinstance(the_customer, customer ):
+        if not isinstance(the_customer, Customer ):
             raise TypeError("expected a customer, got %s" % type(the_customer).__name__)
         
         # log the customer event 
@@ -231,7 +223,7 @@ class PSQueue(qn_abstract_object):
             time (float): The time the customer finished the service
         """
         # Check if the the_customer variable is an instance of customer class
-        if not isinstance(the_customer, customer ):
+        if not isinstance(the_customer, Customer ):
             raise TypeError("expected a customer, got %s" % type(the_customer).__name__)
         
         # log the customer event
@@ -303,7 +295,7 @@ class PSQueue(qn_abstract_object):
             time (float): The time the customer finished the service
         """   
         # Check if the the_customer variable is an instance of customer class
-        if not isinstance(the_customer, customer ):
+        if not isinstance(the_customer, Customer ):
             raise TypeError("expected a customer, got %s" % type(the_customer).__name__)
         
         # log the customer event
@@ -344,7 +336,7 @@ class PSQueue(qn_abstract_object):
 
         Returns a dict: L, Lq, W, Wq, utilization, throughput,
         blocking_probability, arrivals, departures, rejected, customers_measured,
-        warmup, end_time. Needs stat_indicator=True. queue_system.summary() calls
+        warmup, end_time. Needs stat_indicator=True. QueueSystem.summary() calls
         this for every node with the right end_time.
         """
         # processor sharing: utilisation = fraction of time the queue is busy
@@ -385,10 +377,6 @@ class PSQueue(qn_abstract_object):
         print ("The customer", customer.UUID,":" )
         for x in customer.events:
             print("     ",x["type"],":",x["time"])
-
-
-# Old name, kept so that existing code and .pqs files keep working
-ps_queue = PSQueue
 
 
 

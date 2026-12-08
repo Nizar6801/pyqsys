@@ -2,8 +2,8 @@ import heapq
 import itertools
 from collections import namedtuple
 
-from pyqsys.pqs_customer import customer
-from pyqsys.node.pqs_queue_network_abstract_object import qn_abstract_object
+from pyqsys.pqs_customer import Customer
+from pyqsys.node.pqs_queue_network_abstract_object import Node
 
 
 Event = namedtuple('event_tuple', ('time', 'type', 'queue', 'customer', 'additional_data'))
@@ -46,7 +46,7 @@ class Scheduler():
         """The pending events in the order they will be processed (a copy)."""
         return [entry[2] for entry in sorted(self._heap)]
 
-    def schedule( self, event_type: str, queue :qn_abstract_object , customer_event : customer, time :float, additional_data :dict = None):
+    def schedule( self, event_type: str, queue :Node , customer_event : Customer, time :float, additional_data :dict = None):
         """ Add a new event in the scheduler
 
         Args:
@@ -56,9 +56,9 @@ class Scheduler():
             time (Float): the time when the event will be triggred
             additional_data (DICT): additional data needed to dispach the event inside a sub-Network
         """
-        if not isinstance (queue, qn_abstract_object):
+        if not isinstance (queue, Node):
             raise TypeError("events must target a node, got %s" % type(queue).__name__)
-        if customer_event is not None and not isinstance(customer_event , customer) :
+        if customer_event is not None and not isinstance(customer_event , Customer) :
             raise TypeError("expected a customer or None, got %s" % type(customer_event).__name__)
         if time < 0 :
             raise ValueError("cannot schedule an event at a negative time (%r)" % (time,))
@@ -110,7 +110,3 @@ class Scheduler():
         return "".join("Time: %s Type: %s Queue: %s customer: %s\n"
                        % (ev.time, ev.type, ev.queue, ev.customer)
                        for ev in self.event_list)
-
-
-# Old name, kept so that existing code and .pqs files keep working
-scheduler = Scheduler

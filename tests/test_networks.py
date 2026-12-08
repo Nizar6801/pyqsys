@@ -3,9 +3,9 @@ import pytest
 
 import theory
 from helpers import ExitSpy, assert_close, make_generator, make_queue, summary
-from pyqsys.node.pqs_flow_splitter import flow_splitter
-from pyqsys.node.pqs_nt_section_edge import section_edge
-from pyqsys.pqs_queue_system import queue_system
+from pyqsys.node.pqs_flow_splitter import FlowSplitter
+from pyqsys.node.pqs_nt_section_edge import SectionEdge
+from pyqsys.pqs_queue_system import QueueSystem
 
 N = 50_000
 
@@ -14,7 +14,7 @@ N = 50_000
 def test_tandem_queues_behave_as_independent_mm1():
     """Generator -> Q1 -> Q2 -> exit (Burke's theorem)."""
     lam, mu1, mu2 = 2, 4, 5
-    qs = queue_system()
+    qs = QueueSystem()
     q1, q2 = make_queue(mu1, seed=2, name="Q1"), make_queue(mu2, seed=3, name="Q2")
     qs.add_queue(q2, None)
     qs.add_queue(q1, q2)
@@ -33,10 +33,10 @@ def test_jackson_feedback_and_section_time():
     """
     gamma, mu, p = 2, 6, 0.25
     lam1 = gamma / (1 - p)
-    qs = queue_system()
-    section = section_edge("SECTION", stat_indicator=True)
+    qs = QueueSystem()
+    section = SectionEdge("SECTION", stat_indicator=True)
     q1 = make_queue(mu, name="Q1")
-    split = flow_splitter("SPLIT", [p, 1 - p], seed=7)
+    split = FlowSplitter("SPLIT", [p, 1 - p], seed=7)
     qs.add_generator(make_generator(gamma), section)
     qs.add_queue(q1, split)
     qs.add_section_edge(section, [q1, None])
@@ -55,9 +55,9 @@ def test_jackson_feedback_and_section_time():
 @pytest.mark.slow
 def test_flow_splitter_routes_with_given_probabilities():
     lam = 2
-    qs = queue_system()
+    qs = QueueSystem()
     qa, qb = make_queue(10, seed=2, name="A"), make_queue(10, seed=3, name="B")
-    split = flow_splitter("SPLIT", [0.3, 0.7], seed=7)
+    split = FlowSplitter("SPLIT", [0.3, 0.7], seed=7)
     qs.add_queue(qa, None)
     qs.add_queue(qb, None)
     qs.add_flow_splitter(split, [qa, qb])
@@ -78,9 +78,9 @@ HORIZON = 3000.0
 def _closed_network():
     """Three single-server queues with probabilistic routing and a fixed population
     (same topology as sample11)."""
-    qs = queue_system(seed=1)
+    qs = QueueSystem(seed=1)
     queues = [make_queue(mu, seed=10 + i, name=f"Q{i + 1}") for i, mu in enumerate(MUS)]
-    splits = [flow_splitter(f"S{i + 1}", [p for p in row if p], seed=20 + i) for i, row in enumerate(ROUTING)]
+    splits = [FlowSplitter(f"S{i + 1}", [p for p in row if p], seed=20 + i) for i, row in enumerate(ROUTING)]
     for q, s in zip(queues, splits):
         qs.add_queue(q, s)
     for i, s in enumerate(splits):

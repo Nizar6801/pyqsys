@@ -1,8 +1,8 @@
 import weakref
 #from pqs_distribution import distribution_type, exponential
 #from pyqsys.pqs_discipline import pqs_discipline
-from pyqsys.pqs_customer import customer
-from pyqsys.node.pqs_queue_network_abstract_object import qn_abstract_object
+from pyqsys.pqs_customer import Customer
+from pyqsys.node.pqs_queue_network_abstract_object import Node
 
 class _section_metrics_2():
     def __init__(self,section_name, collect_data= False):
@@ -129,12 +129,12 @@ class _section_metrics_2():
         return numbers, times
 
 
-class SectionEdge(qn_abstract_object):
+class SectionEdge(Node):
     def __init__(self,
                  name:str,
                  stat_indicator=False):
 
-        super(section_edge, self).__init__(name)
+        super(SectionEdge, self).__init__(name)
 
         #metrics
         self.metrics_2 = _section_metrics_2(self.queue_name, stat_indicator)
@@ -151,7 +151,7 @@ class SectionEdge(qn_abstract_object):
             time (float): The time the customer enters to the queue
         """
         # Check if the the_customer variable is an instance of customer class
-        if not isinstance(the_customer, customer ):
+        if not isinstance(the_customer, Customer ):
             raise TypeError("expected a customer, got %s" % type(the_customer).__name__)
 
         # Entering or leaving? The section keeps track of the customers inside it,
@@ -221,10 +221,6 @@ class SectionEdge(qn_abstract_object):
             and the second the different times.
         """
         return self.metrics_2.get_metrics(type)
-
-
-# Old name, kept so that existing code and .pqs files keep working
-section_edge = SectionEdge
 
 
 

@@ -1,11 +1,11 @@
 from numpy import random
 
-from pyqsys.node.pqs_queue_network_abstract_object import qn_abstract_object
+from pyqsys.node.pqs_queue_network_abstract_object import Node
 
 POLICIES = ("shortest_queue", "round_robin")
 
 
-class Router(qn_abstract_object):
+class Router(Node):
     """Sends each incoming customer to one of several nodes, chosen by a policy
     that looks at the state of the network (unlike FlowSplitter, which draws
     at random with fixed probabilities):
@@ -53,7 +53,3 @@ class Router(qn_abstract_object):
 def queue_length(node):
     """Customers in a queue, waiting or being served."""
     return len(node.list_waiting_customers) + len(node.list_customers_benning_served)
-
-
-# Same naming as the other node types
-router = Router

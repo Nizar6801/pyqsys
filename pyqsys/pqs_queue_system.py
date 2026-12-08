@@ -1,14 +1,14 @@
-from pyqsys.pqs_scheduler import scheduler, SERVER_EVENTS
-from pyqsys.node.pqs_generator import generator
-from pyqsys.node.pqs_queue import queue
-from pyqsys.node.pqs_flow_splitter import flow_splitter
-from pyqsys.node.pqs_nt_section_edge import section_edge
-from pyqsys.node.pqs_queue_network_abstract_object import qn_abstract_object
-from pyqsys.pqs_customer import customer
-from pyqsys.node.pqs_sub_queue_network import sub_network
+from pyqsys.pqs_scheduler import Scheduler, SERVER_EVENTS
+from pyqsys.node.pqs_generator import Generator
+from pyqsys.node.pqs_queue import Queue
+from pyqsys.node.pqs_flow_splitter import FlowSplitter
+from pyqsys.node.pqs_nt_section_edge import SectionEdge
+from pyqsys.node.pqs_queue_network_abstract_object import Node
+from pyqsys.pqs_customer import Customer
+from pyqsys.node.pqs_sub_queue_network import SubNetwork
 
 from pyqsys.lang import pqs
-from pyqsys.pqs_queue_network import queue_network
+from pyqsys.pqs_queue_network import QueueNetwork
 
 import numbers
 from collections import namedtuple
@@ -45,17 +45,17 @@ class QueueSystem():
                 nodes have their own seeds. None means unseeded.
         """
         self.rng = random.default_rng(seed)
-        self.scheduler = scheduler()
+        self.scheduler = Scheduler()
         # end of the simulated period, set by run() and run_CQN()
         self.end_time = None
         # live callbacks: (callback, set of event types or None for all)
         self._listeners = []
         self._stop_requested = False
-        self.queue_network= queue_network(self.scheduler.schedule, on_exit=self._customer_left)
+        self.queue_network= QueueNetwork(self.scheduler.schedule, on_exit=self._customer_left)
         # (time created, time left, lost) of every customer that left the network
         self._exits = []
 
-    def add_generator( self, node :generator , destination : qn_abstract_object):
+    def add_generator( self, node :Generator , destination : Node):
         """Add a new node of type 'generator' to the queue Network
 
         Args:
@@ -71,7 +71,7 @@ class QueueSystem():
         
         self.queue_network.add_generator(node, destination)
 
-    def add_sub_network(self, node: sub_network, destination:qn_abstract_object = None, rejection_destination:qn_abstract_object = None):
+    def add_sub_network(self, node: SubNetwork, destination:Node = None, rejection_destination:Node = None):
         """Add a new node of type 'queue' to the queue Network
 
         Args:
@@ -93,7 +93,7 @@ class QueueSystem():
 
         self.queue_network.add_sub_network(node,destination,rejection_destination)
 
-    def add_queue(self, node: queue, destination:qn_abstract_object = None, rejection_destination:qn_abstract_object = None):
+    def add_queue(self, node: Queue, destination:Node = None, rejection_destination:Node = None):
         """Add a new node of type 'queue' to the queue Network
 
         Args:
@@ -115,7 +115,7 @@ class QueueSystem():
 
         self.queue_network.add_queue(node,destination,rejection_destination)
 
-    def add_ps_queue(self, node: queue, destination:qn_abstract_object = None, rejection_destination:qn_abstract_object = None):
+    def add_ps_queue(self, node: Queue, destination:Node = None, rejection_destination:Node = None):
         """Add a new node of type 'queue' to the queue Network
 
         Args:
@@ -137,7 +137,7 @@ class QueueSystem():
 
         self.queue_network.add_ps_queue(node,destination,rejection_destination)
 
-    def add_flow_splitter(self, node : flow_splitter, destination_list: list):
+    def add_flow_splitter(self, node : FlowSplitter, destination_list: list):
         """Add a new node of type 'flow_splitter' to the queue Network.
 
         Args:
@@ -160,7 +160,7 @@ class QueueSystem():
         with the list of nodes it chooses from. They must already be added."""
         self.queue_network.add_router(node, destination)
 
-    def add_section_edge(self, node: section_edge, destination:list):
+    def add_section_edge(self, node: SectionEdge, destination:list):
         """Add a new node of type 'section_edge' to the queue Network. 
         The section_edge consists of two parts: the beginning edge and the ending edge of the section.
 
@@ -243,7 +243,7 @@ class QueueSystem():
             # create a customer
             ref_queue = queue_list[int(self.rng.integers(len(queue_list)))]
 
-            consummmer_obj = customer(i)
+            consummmer_obj = Customer(i)
             
             # log the customer event processing  
             consummmer_obj.add_event(ref_queue, "EVENT_GENERATE", 0)
@@ -508,7 +508,3 @@ class QueueSystem():
         print("........queue    :", event.queue)
         print("........customer:", event.customer)
         print("\n")
-
-
-# Old name, kept so that existing code and .pqs files keep working
-queue_system = QueueSystem
