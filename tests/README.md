@@ -25,8 +25,8 @@ Run from the repository root. The pytest settings in `pyproject.toml` restrict c
 | `test_known_bugs.py` | One strict-xfail test per open bug, written as the behaviour we want (currently none) |
 | `test_fixed_bugs.py` | Regression tests for the bugs fixed so far |
 | `test_rejection.py` | Routing of rejected customers (C1), including sub-networks |
-| `test_api.py` | The public names exported by `pyqsys`, the old names as aliases, `.pqs` files with the new type names (identical results) |
-| `test_pqs_format.py` | The `.pqs` specification (Documentation/6_pqs_format.md): every example file builds its reference network (`data/pqs_structures.json`), each rule of the format, each difference with the previous parser, error messages |
+| `test_api.py` | The public names exported by `pyqsys`; the old lower-case names and `.pqs` spellings are refused |
+| `test_pqs_format.py` | The `.pqs` specification (Documentation/6_pqs_format.md): every example file builds its reference network (`data/pqs_structures.json`), each rule of the format, error messages |
 | `test_closed_subnetworks.py` | Closed networks of stations (and a station with a plain queue) against MVA; `start_nodes`; `summary()` names `station/node` |
 | `test_distributions.py` | D, U, H2, Empirical: moments, seeds, M/G/1 against Pollaczek–Khinchine, parameter checks, use in `.pqs` |
 | `test_routing.py` | Flow-splitter probabilities (≥ 0, adding up to 1) and destination counts, checked when the model is built, in Python and in `.pqs` files |

@@ -8,10 +8,10 @@ import pytest
 
 import theory
 from helpers import ExitSpy, assert_close, make_generator, make_queue, single_queue, summary
-from pyqsys.pqs_discipline import discipline
-from pyqsys.pqs_distribution import distribution
-from pyqsys.pqs_queue_system import queue_system
-from pyqsys.node.pqs_queue import queue
+from pyqsys.pqs_discipline import Discipline
+from pyqsys.pqs_distribution import Distribution
+from pyqsys.pqs_queue_system import QueueSystem
+from pyqsys.node.pqs_queue import Queue
 
 N = 60_000  # customers per run
 
@@ -37,7 +37,7 @@ def test_mmc_two_servers():
 @pytest.mark.slow
 def test_mek1_pollaczek_khinchine():
     lam, mu, k = 2, 4, 3
-    _, q = single_queue(lam, mu, N, dist=distribution.Ek, k=k)
+    _, q = single_queue(lam, mu, N, dist=Distribution.Ek, k=k)
     s, th = summary(q), theory.mek1(lam, mu, k)
     for key in ("L", "W", "Wq"):
         assert_close(s[key], th[key], 0.05, f"M/E3/1 {key}")
@@ -48,8 +48,8 @@ def test_mg1_high_variability_pollaczek_khinchine():
     """G service with mean 1/mu and squared coefficient of variation 2."""
     lam, mean_s = 2, 0.25
     var_s = 2 * mean_s**2
-    qs = queue_system()
-    q = queue("Q", service_process=distribution.G, stat_indicator=True,
+    qs = QueueSystem()
+    q = Queue("Q", service_process=Distribution.G, stat_indicator=True,
               distribution_param={"mean": mean_s, "variance": var_s, "seed": 2})
     qs.add_queue(q, None)
     qs.add_generator(make_generator(lam), q)
@@ -90,7 +90,7 @@ def test_mmcc_loss_system_erlang_b():
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("disc", [discipline.FILO, discipline.SIRO])
+@pytest.mark.parametrize("disc", [Discipline.FILO, Discipline.SIRO])
 def test_order_independent_disciplines_have_same_mean_as_fifo(disc):
     """For M/M/1, any discipline that ignores service times has the same mean W as FIFO."""
     lam, mu = 2, 4
@@ -102,17 +102,17 @@ def test_order_independent_disciplines_have_same_mean_as_fifo(disc):
 def test_spt_beats_fifo_and_bifs_is_worse():
     lam, mu = 3, 4
     w = {d: summary(single_queue(lam, mu, N, disc=d)[1])["W"]
-         for d in (discipline.SPT, discipline.FIFO, discipline.BIFS)}
-    assert w[discipline.SPT] < 0.9 * w[discipline.FIFO]
-    assert w[discipline.BIFS] > 1.1 * w[discipline.FIFO]
+         for d in (Discipline.SPT, Discipline.FIFO, Discipline.BIFS)}
+    assert w[Discipline.SPT] < 0.9 * w[Discipline.FIFO]
+    assert w[Discipline.BIFS] > 1.1 * w[Discipline.FIFO]
 
 
 # --- processor-sharing queue ---------------------------------------------------
 
 def _ps_system(lam, mu, servers, customers=30_000):
-    from pyqsys.node.pqs_timeshare_queue import ps_queue
-    qs = queue_system()
-    q = ps_queue("PS", server_capacity=servers, quantum=0.01, stat_indicator=True,
+    from pyqsys.node.pqs_timeshare_queue import PSQueue
+    qs = QueueSystem()
+    q = PSQueue("PS", server_capacity=servers, quantum=0.01, stat_indicator=True,
                  distribution_param={"scale": 1 / mu, "seed": 2})
     qs.add_ps_queue(q)
     qs.add_generator(make_generator(lam), q)

@@ -4,10 +4,10 @@ import itertools
 
 import numpy as np
 
-from pyqsys.pqs_distribution import derived_rng, distribution, random_generator
-from pyqsys.pqs_discipline import discipline
-from pyqsys.pqs_customer import customer
-from pyqsys.node.pqs_queue_network_abstract_object import qn_abstract_object
+from pyqsys.pqs_distribution import derived_rng, Distribution, RandomGenerator
+from pyqsys.pqs_discipline import Discipline
+from pyqsys.pqs_customer import Customer
+from pyqsys.node.pqs_queue_network_abstract_object import Node
 
 def _check_waiting_room_capacity(value):
     """waiting_room_capacity: None = unlimited, 0 = no waiting room (a customer who
@@ -37,11 +37,11 @@ def _mean(values):
 
 
 def _optional_distribution(process, param):
-    """A random_generator, or None when neither is given; a parameter alone
+    """A RandomGenerator, or None when neither is given; a parameter alone
     means exponential."""
     if process is None and param is None:
         return None
-    return random_generator(process if process is not None else distribution.M, **(param or {}))
+    return RandomGenerator(process if process is not None else Distribution.M, **(param or {}))
 
 
 # percentiles are only given with at least this many customers: fewer give
@@ -101,7 +101,7 @@ def _current_visit_times(event_list, node):
 
 
 class _queue_metrics_2():
-    """Metrics of one queue (shared by `queue` and `ps_queue`).
+    """Metrics of one queue (shared by `Queue` and `PSQueue`).
 
     customers table: one row per event, describing the interval that ENDS at the
     event: [time, interval length, waiting, in service, in system, rejected so far].
@@ -510,20 +510,19 @@ class _queue_metrics_2():
         return numbers, times
 
 
-class Queue(qn_abstract_object):
-    SUPPORTED_DISCIPLINES = (discipline.FIFO, discipline.FILO, discipline.SIRO,
-                             discipline.SPT, discipline.BIFS,
-                             discipline.PRIO, discipline.PRIO_PREEMPTIVE)
+class Queue(Node):
+    SUPPORTED_DISCIPLINES = (Discipline.FIFO, Discipline.FILO, Discipline.SIRO,
+                             Discipline.SPT, Discipline.BIFS,
+                             Discipline.PRIO, Discipline.PRIO_PREEMPTIVE)
 
     def __init__(self,
                  name:str,
                  waiting_room_capacity: int = None,
                  server_capacity: int = 1,
-                 service_dicipline: discipline = discipline.FIFO,
-                 service_process: distribution = distribution.M,
+                 service_discipline: Discipline = Discipline.FIFO,
+                 service_process: Distribution = Distribution.M,
                  distribution_param=None,
                  stat_indicator=False,
-                 service_discipline=None,
                  balking=None,
                  patience_process=None,
                  patience_param=None,
@@ -536,9 +535,6 @@ class Queue(qn_abstract_object):
                  vacation_process=None,
                  vacation_param=None):
         """
-        service_discipline is the correctly spelled name of service_dicipline;
-        either can be used (if both are given, service_discipline wins).
-
         Impatient customers (both go to the rejection destination, or leave):
         balking: the probability that an arriving customer refuses to join, given
             the number n of customers already in the queue (waiting or served):
@@ -568,9 +564,7 @@ class Queue(qn_abstract_object):
         the waiting customers, or leaves again if there are none (multiple
         vacations). Cannot be combined with breakdowns.
         """
-        super(queue, self).__init__(name)
-        if service_discipline is not None:
-            service_dicipline = service_discipline
+        super(Queue, self).__init__(name)
 
         # Maximum number of customers waiting (not counting those in service):
         # None = unlimited, 0 = no waiting room, n = at most n waiting.
@@ -580,11 +574,11 @@ class Queue(qn_abstract_object):
         self.server_capacity = server_capacity
 
         # Service discipline
-        if service_dicipline not in queue.SUPPORTED_DISCIPLINES:
-            raise ValueError("queue does not support the %s discipline (supported: %s). "
-                             "Use ps_queue for processor sharing."
-                             % (service_dicipline, ", ".join(str(d) for d in queue.SUPPORTED_DISCIPLINES)))
-        self.service_discipline = service_dicipline
+        if service_discipline not in Queue.SUPPORTED_DISCIPLINES:
+            raise ValueError("Queue does not support the %s discipline (supported: %s). "
+                             "Use PSQueue for processor sharing."
+                             % (service_discipline, ", ".join(str(d) for d in Queue.SUPPORTED_DISCIPLINES)))
+        self.service_discipline = service_discipline
 
         self.list_waiting_customers=[]
         self.list_customers_benning_served=[]
@@ -594,7 +588,7 @@ class Queue(qn_abstract_object):
 
         # service processing distribution
         self.service_process = service_process
-        self.rnd_generator = random_generator(service_process, **(distribution_param or {}))
+        self.rnd_generator = RandomGenerator(service_process, **(distribution_param or {}))
 
         # SIRO picks the next customer from its own stream, derived from the
         # service seed, so seeded runs are reproducible (R1) and the service
@@ -613,8 +607,8 @@ class Queue(qn_abstract_object):
         self.balking = _check_balking(balking)
         self.balking_rng = derived_rng(self.rnd_generator.seed, stream=2)
         if patience_process is None and patience_param is not None:
-            patience_process = distribution.M
-        self.patience = (random_generator(patience_process, **(patience_param or {}))
+            patience_process = Distribution.M
+        self.patience = (RandomGenerator(patience_process, **(patience_param or {}))
                          if patience_process is not None else None)
 
         # unreliable servers and vacations
@@ -756,29 +750,29 @@ class Queue(qn_abstract_object):
         if not self.list_waiting_customers:
             return None
 
-        if self.service_discipline == discipline.FIFO :
+        if self.service_discipline == Discipline.FIFO :
             customer = self.list_waiting_customers.pop(0)
         
-        elif self.service_discipline == discipline.FILO :
+        elif self.service_discipline == Discipline.FILO :
             customer = self.list_waiting_customers.pop(-1)
         
-        elif self.service_discipline == discipline.SIRO :
+        elif self.service_discipline == Discipline.SIRO :
             index = int(self.selection_rng.integers(len(self.list_waiting_customers)))
             customer = self.list_waiting_customers.pop(index)
 
-        elif self.service_discipline == discipline.SPT :
+        elif self.service_discipline == Discipline.SPT :
             # shortest processing time first (the first one in case of a tie)
             waiting = self.list_waiting_customers
             index = min(range(len(waiting)), key=lambda i: waiting[i].get_processing_time()[0])
             customer = waiting.pop(index)
 
-        elif self.service_discipline in (discipline.PRIO, discipline.PRIO_PREEMPTIVE):
+        elif self.service_discipline in (Discipline.PRIO, Discipline.PRIO_PREEMPTIVE):
             # lowest priority number first; first arrived first within a priority
             waiting = self.list_waiting_customers
             index = min(range(len(waiting)), key=lambda i: (waiting[i].priority, waiting[i]._visit_order))
             customer = waiting.pop(index)
 
-        elif self.service_discipline == discipline.BIFS :
+        elif self.service_discipline == Discipline.BIFS :
             # biggest processing time first (the first one in case of a tie)
             waiting = self.list_waiting_customers
             index = max(range(len(waiting)), key=lambda i: waiting[i].get_processing_time()[0])
@@ -794,7 +788,7 @@ class Queue(qn_abstract_object):
             time (float): The time the customer enters to the queue
         """
         # Check if the the_customer variable is an instance of customer class
-        if not isinstance(the_customer, customer ):
+        if not isinstance(the_customer, Customer ):
             raise TypeError("expected a customer, got %s" % type(the_customer).__name__)
 
         # log the customer event 
@@ -817,7 +811,7 @@ class Queue(qn_abstract_object):
         # Admission: a customer is rejected only when every server is busy AND
         # the waiting room is full (None = unlimited, 0 = no waiting room).
         server_free = self.servers_available() > self._busy()
-        if (not server_free and self.service_discipline == discipline.PRIO_PREEMPTIVE
+        if (not server_free and self.service_discipline == Discipline.PRIO_PREEMPTIVE
                 and self._preempt_for(the_customer, time)):
             server_free = True
         room_left = self.waiting_room_capacity is None or \
@@ -902,7 +896,7 @@ class Queue(qn_abstract_object):
             time (float): The time the customer start the service
         """
         # Check if the the_customer variable is an instance of customer class
-        if not isinstance(the_customer, customer ):
+        if not isinstance(the_customer, Customer ):
             raise TypeError("expected a customer, got %s" % type(the_customer).__name__)
         
         # log the customer event 
@@ -936,7 +930,7 @@ class Queue(qn_abstract_object):
             time (float): The time the customer finished the service
         """
         # Check if the the_customer variable is an instance of customer class
-        if not isinstance(the_customer, customer ):
+        if not isinstance(the_customer, Customer ):
             raise TypeError("expected a customer, got %s" % type(the_customer).__name__)
 
         # An end of service planned before a preemption is stale: the customer was
@@ -1023,7 +1017,7 @@ class Queue(qn_abstract_object):
             time (float): The time the customer finished the service
         """        
         # Check if the the_customer variable is an instance of customer class
-        if not isinstance(the_customer, customer ):
+        if not isinstance(the_customer, Customer ):
             raise TypeError("expected a customer, got %s" % type(the_customer).__name__)
 
         # log the customer event
@@ -1064,7 +1058,7 @@ class Queue(qn_abstract_object):
         p95, p99), waiting_probability, service_level (with target_wait),
         N_max, servers_down / on_vacation / blocked, per-class measures, ...
         (see Documentation/5_statistics.md). Needs stat_indicator=True.
-        queue_system.summary() calls this for every node with the right end_time.
+        QueueSystem.summary() calls this for every node with the right end_time.
         """
         return self.metrics_2.summary(warmup, end_time, servers=self.server_capacity,
                                       target_wait=target_wait)
@@ -1099,10 +1093,6 @@ class Queue(qn_abstract_object):
             and the second the different times.
         """ 
         return self.metrics_2.get_metrics(type)
-
-
-# Old name, kept so that existing code and .pqs files keep working
-queue = Queue
 
 
 

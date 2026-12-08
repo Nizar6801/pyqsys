@@ -7,7 +7,7 @@ report the mean of each measure with a confidence interval:
     from pyqsys.statistics import replicate
 
     def model(seeds):
-        qs = queue_system()
+        qs = QueueSystem()
         q = queue("Q", distribution_param={"scale": 1/4, "seed": seeds.next()},
                   stat_indicator=True)
         qs.add_queue(q)
@@ -39,7 +39,7 @@ class Seeds:
     """Hands out independent seeds for the random elements of one replication.
 
     Call next() once for each seed the model needs (generators, queues, splitters,
-    queue_system). Two Seeds objects created from different SeedSequences never
+    QueueSystem). Two Seeds objects created from different SeedSequences never
     give overlapping streams, unlike seed, seed + 1, ...
     """
 
@@ -150,7 +150,7 @@ def replicate(model, replications=30, seed=None, warmup=0.0, confidence=0.95,
     """Run `model` several times with independent random streams.
 
     Args:
-        model: a function model(seeds) -> queue_system, building the model and
+        model: a function model(seeds) -> QueueSystem, building the model and
             seeding every random element with seeds.next().
         replications: number of independent runs (at least 2).
         seed: master seed. The same master seed gives the same results.

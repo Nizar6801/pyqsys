@@ -13,7 +13,3 @@ class Discipline(str,Enum):
         return self.name
     def __repr__(self):
         return self.__class__.__name__+'.'+self.name
-
-
-# Old name, kept so that existing code and .pqs files keep working
-discipline = Discipline

@@ -72,7 +72,7 @@ print("mean number in system L =", round(s["L"], 3))   # theory: 1.0
 print("mean time in system   W =", round(s["W"], 3))   # theory: 0.5
 ```
 
-All classes are available from `pyqsys` directly. The older lower-case names (`queue_system`, `queue`, `generator`, `distribution`, ...) and module paths (`pyqsys.node.pqs_queue`, ...) still work: they are the same classes.
+All classes are available from `pyqsys` directly, for example `from pyqsys import QueueSystem, Queue, Generator`.
 
 `waiting_room_capacity` limits the queue: `None` (default) is unlimited, `0` means no waiting room, and `n` lets at most `n` customers wait.
 

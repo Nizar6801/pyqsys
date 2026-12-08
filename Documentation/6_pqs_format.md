@@ -62,7 +62,7 @@ The file has three **rules**, each starting with a header in angle brackets:
 
 ### 3.1 Node declarations: `<Name@Type>`
 
-`Type` is one of the node types below, or a sub-network class declared in the file. Type names ignore case and underscores, so the old and new spellings both work: `PSQueue`, `ps_queue` and `Ps_queue` are the same type.
+`Type` is one of the node types below, or a sub-network class declared in the file. Type names are case-sensitive and spelled exactly like the class: `PSQueue`, not `ps_queue` or `Ps_queue`. A wrong spelling is an error that gives the right one.
 
 Each level-1 line is a parameter, `key: value`. A value that is empty on the key's line, or has an unclosed bracket, continues on the following, more indented lines. Those lines may be indented freely, and they are joined with spaces:
 
@@ -82,7 +82,7 @@ All other keys are passed to the node's constructor as keyword arguments:
 | Type | Parameters (see the Python API for their meaning) |
 |---|---|
 | `Generator` | `generation_process`, `distribution_param`, `customer_class`, `priority`, `rate_schedule`, `schedule_period`, `batch_size` |
-| `Queue` | `server_capacity`, `waiting_room_capacity`, `service_discipline` (or `service_dicipline`), `service_process`, `distribution_param`, `stat_indicator`, `balking` (a list), `patience_process`, `patience_param`, `block_senders`, `breakdown_process`, `breakdown_param`, `repair_process`, `repair_param`, `interrupted`, `vacation_process`, `vacation_param` |
+| `Queue` | `server_capacity`, `waiting_room_capacity`, `service_discipline`, `service_process`, `distribution_param`, `stat_indicator`, `balking` (a list), `patience_process`, `patience_param`, `block_senders`, `breakdown_process`, `breakdown_param`, `repair_process`, `repair_param`, `interrupted`, `vacation_process`, `vacation_param` |
 | `PSQueue` | the same as `Queue` (the discipline must be `"PS"`), plus `quantum` |
 | `FlowSplitter` | `probability_list`, `seed`, `class_probabilities` |
 | `Router` | `policy` (`"shortest_queue"` or `"round_robin"`), `seed` |
@@ -145,7 +145,7 @@ A class describes a reusable sub-network (a "station"). Its level-1 lines list t
 - `destination: None` means "leave the station". The customer then follows the station's own destination in `<Network>`.
 - Each node of the class's type (`<S1@Station>`, `<S2@Station>`, ...) gets **its own copies** of the members, built from the members' declarations. The copies share those parameters, including the seeds.
 - A destination inside a class must be a member of that class.
-- Only `SubNetwork` (also spelled `Sub_network`) can be extended.
+- Only `SubNetwork` can be extended.
 
 ## 4. Values
 
@@ -163,26 +163,15 @@ Arithmetic with `+ - * /` on numbers is allowed: `1/2`, `4/8`. Nothing else is e
 Any problem raises `pyqsys.ParserException`, a subclass of `ValueError`, with the line number and the line. For example:
 
 ```
-line 14: unknown node type 'Queu' (known: Generator, Queue, PSQueue, FlowSplitter, SectionEdge, Router, SubNetwork, Station)
+line 14: unknown node type 'Queu' (known: Generator, Queue, PSQueue, FlowSplitter, SectionEdge, SubNetwork, Router, Station)
     <My_queue@Queu>:
 ```
 
+A type name with the wrong case or with underscores gets the right spelling:
+
+```
+line 6: unknown node type 'ps_queue': write it 'PSQueue' (type names are case-sensitive)
+    <My_queue@ps_queue>:
+```
+
 Typical errors: bad indentation, a rule header that is not `<...>`, a duplicate name or id, an unknown type or parameter, a value that is not a literal, a destination id that does not exist, and a node listed twice in the links.
-
-## 6. Differences with the previous parser
-
-The format above describes the example files. The previous parser (`pyqsys/lang/parse_pqs_2.py`, replaced by `pyqsys/lang/pqs.py`) accepted it with a few quirks, which the current parser handles differently. The example files build exactly the same networks with both, apart from the first row:
-
-| Situation | Previous parser | Now |
-|---|---|---|
-| The members of a `@@` class | also added to the **main** network, as extra idle nodes | only inside the class |
-| A `PSQueue` member in a class | failed (no `add_ps_queue` on sub-networks) | works |
-| A flow splitter with one destination (`destination: 2`) | failed | works |
-| What a level-1 line under a rule is | a node if its name started with an uppercase letter, otherwise a parameter | decided by the kind of rule (§3) |
-| A string parameter such as `name: "PS"` | turned into the discipline `PS` (any value matching a distribution or discipline name was converted) | only `generation_process`, `service_process` and `service_discipline` are converted |
-| Duplicate `id`, duplicate rule name, a node listed twice in the links | the first one silently won | error |
-| An unknown parameter on a class instance | ignored | error |
-| A line at level 0 without `<...>` | accepted as a "root object", then never used | error |
-| A destination inside a class that is not a member | crashed with `AttributeError` | clear error |
-
-`Sample6- jackson network.pqs` listed `Split_0` twice in `<Network>`. The duplicate line was removed: the network is the same.

@@ -8,7 +8,7 @@ edit_uri: edit/main/Documentation/
 docs_dir: Documentation
 exclude_docs: |
   todo.md
-  Images/*.drawio
+  Images/make_diagrams.py
 
 theme:
   name: material

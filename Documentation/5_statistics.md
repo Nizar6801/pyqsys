@@ -22,7 +22,7 @@ print(s["QUEUE1"]["W"])
 |---|---|
 | `L`, `Lq` | time-average number of customers in the system / waiting |
 | `W`, `Wq` | mean time in the system / waiting, per customer |
-| `utilization` | mean number of busy servers divided by the number of servers (for a `ps_queue`: fraction of time it is not empty) |
+| `utilization` | mean number of busy servers divided by the number of servers (for a `PSQueue`: fraction of time it is not empty) |
 | `throughput` | departures per unit of time |
 | `blocking_probability` | rejected arrivals / all arrivals (limited waiting room) |
 | `arrivals`, `departures`, `rejected` | counts inside the observation window |
@@ -36,7 +36,7 @@ print(s["QUEUE1"]["W"])
 | `N_max` | largest number of customers present during the window |
 | `busy_periods`, `busy_period_mean`, `idle_period_mean` | periods with at least one customer present / with none, that start and end inside the window: their number and mean length |
 
-Nodes inside a sub-network (a station) are reported as `"station/node"`, for example `"S1/QUEUE1"`. A `section_edge` reports `L`, `W` (time spent inside the section) and `throughput`. You can also call `summary()` on a single node: `q1.summary(warmup=100, end_time=qs.end_time)`.
+Nodes inside a sub-network (a station) are reported as `"station/node"`, for example `"S1/QUEUE1"`. A `SectionEdge` reports `L`, `W` (time spent inside the section) and `throughput`. You can also call `summary()` on a single node: `q1.summary(warmup=100, end_time=qs.end_time)`.
 
 ### 1.1 Beyond the averages: spread, service level, distributions
 

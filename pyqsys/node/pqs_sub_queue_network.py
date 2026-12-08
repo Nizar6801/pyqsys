@@ -1,10 +1,10 @@
 from pyqsys.node.pqs_queue import Queue
 from pyqsys.pqs_scheduler import SERVER_EVENTS
 from pyqsys.node.pqs_timeshare_queue import PSQueue
-from pyqsys.node.pqs_queue_network_abstract_object import qn_abstract_object
+from pyqsys.node.pqs_queue_network_abstract_object import Node
 
 
-class SubNetwork(qn_abstract_object):
+class SubNetwork(Node):
     """A network of nodes that behaves as one node (a "station") of its parent.
 
     Its nodes and their routing are kept by an inner QueueNetwork, the same class
@@ -117,7 +117,3 @@ class SubNetwork(qn_abstract_object):
             node.event_renege(customer, time)
         else:
             raise ValueError("Unknown event type %r in sub-network '%s'" % (event, self.queue_name))
-
-
-# Old name, kept so that existing code and .pqs files keep working
-sub_network = SubNetwork

@@ -2,10 +2,10 @@ import os
 
 from pyqsys.plot import plot_running_averages, save_csv
 # for simulation
-from pyqsys.node.pqs_generator import generator, distribution
-from pyqsys.node.pqs_queue import queue
-from pyqsys.node.pqs_nt_section_edge import section_edge
-from pyqsys.pqs_queue_system import queue_system
+from pyqsys.node.pqs_generator import Generator, Distribution
+from pyqsys.node.pqs_queue import Queue
+from pyqsys.node.pqs_nt_section_edge import SectionEdge
+from pyqsys.pqs_queue_system import QueueSystem
 
 
 # CSV files go to the Data/ folder of the repository, wherever the script is run from
@@ -18,24 +18,24 @@ if __name__ == '__main__':
     #   lambda = 2 , mui = 4  --> Ws = 1 (4-2) =0.5  , Ls = 2 /(4-2) = 1
 
     # Instantiate a simulator
-    qs= queue_system()
+    qs= QueueSystem()
     
     # M/M/1 queue parameters
     lambda_rate = 2
     mu_rate = 4
 
     # Instantiate a section
-    section = section_edge("SECTION_1", True)
+    section = SectionEdge("SECTION_1", True)
    
    # Instantiate a generator   
     arrival_param = {"scale": 1/lambda_rate, "seed": 12347}
-    source = generator("GEN1",distribution.M ,distribution_param=arrival_param)
+    source = Generator("GEN1",Distribution.M ,distribution_param=arrival_param)
     
     # Instantiate a queue
     service_param = {"scale": 1/mu_rate, "seed": 23456}
-    q1 = queue("QUEUE1",
+    q1 = Queue("QUEUE1",
                server_capacity = 1, 
-               service_process=distribution.M,
+               service_process=Distribution.M,
                distribution_param=service_param,
                stat_indicator= True)
     

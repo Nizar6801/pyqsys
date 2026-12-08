@@ -4,6 +4,24 @@ All notable changes to PyQSys. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-08
+
+One name for each class. The old lower-case names and spellings, kept until now so that code written for the first version kept working, are removed. Code that uses only the class names (`QueueSystem`, `Queue`, `Generator`, ...) runs unchanged, with the same results.
+
+### Removed (breaking changes)
+
+- **The lower-case class names**: `queue_system`, `queue`, `ps_queue`, `generator`, `flow_splitter`, `section_edge`, `sub_network`, `router`, `distribution`, `discipline`, `customer`, `scheduler`, `queue_network`, `random_generator` and `qn_abstract_object` no longer exist, in the package or in its modules. Use `QueueSystem`, `Queue`, `PSQueue`, `Generator`, `FlowSplitter`, `SectionEdge`, `SubNetwork`, `Router`, `Distribution`, `Discipline`, `Customer`, `Scheduler`, `QueueNetwork`, `RandomGenerator` and `Node`.
+- **The `service_dicipline` spelling**: `Queue` and `PSQueue` take `service_discipline` only (still the fourth positional argument), and so do `.pqs` files.
+- **Loose `.pqs` type names**: type names are now case-sensitive and spelled like the class (`<Q@PSQueue>`, `<S@FlowSplitter>`, `<@@SubNetwork>`). A wrong spelling such as `ps_queue` or `flow_splitter` is an error that gives the right one.
+
+### Changed
+
+- The example scripts and `.pqs` example files use the class names.
+- Error messages name the classes (`FlowSplitter 'S': ...`, `Use PSQueue for processor sharing`).
+- Chapter 6 is now only the reference of the `.pqs` format.
+- The diagrams of chapter 2 are redrawn with the class names and the current components (`Router`, statistics, plots, examples). They are made by `Documentation/Images/make_diagrams.py`, so they can be redrawn without draw.io; the `.drawio` files are removed.
+- The documentation tests also run chapters 10 and 11; chapter 10 explains the `Router` example step by step.
+
 ## [0.4.0] - 2026-12-06
 
 The first release on PyPI: `pip install pyqns`. The source is now public at [github.com/Nizar6801/pyqsys](https://github.com/Nizar6801/pyqsys), with the documentation at [nizar6801.github.io/pyqsys](https://nizar6801.github.io/pyqsys/).
@@ -116,7 +134,8 @@ The first release. It follows a code review: the simulator was checked against q
 - Generated files from the repository: compiled `.pyc` files, the CSV files in `Data/` (the examples recreate them), draw.io temporary files.
 - The course PDF and the manual test scripts at the repository root.
 
-[Unreleased]: https://github.com/Nizar6801/pyqsys/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/Nizar6801/pyqsys/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/Nizar6801/pyqsys/releases/tag/v0.5.0
 [0.4.0]: https://github.com/Nizar6801/pyqsys/releases/tag/v0.4.0
 [0.3.0]: https://github.com/Nizar6801/pyqsys/tree/v0.3.0
 [0.2.0]: https://github.com/Nizar6801/pyqsys/tree/v0.2.0

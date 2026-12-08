@@ -9,7 +9,7 @@
     server_capacity:1
     service_process: "M"
     distribution_param: { "scale": 1/4, "seed":23456}  # the seed attributes can be set to None
-    service_dicipline: "FIFO"
+    service_discipline: "FIFO"
     stat_indicator: True
     waiting_room_capacity: 3
 

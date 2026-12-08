@@ -1,12 +1,12 @@
-from pyqsys.node.pqs_generator import generator
-from pyqsys.node.pqs_queue import queue
-from pyqsys.node.pqs_flow_splitter import flow_splitter
+from pyqsys.node.pqs_generator import Generator
+from pyqsys.node.pqs_queue import Queue
+from pyqsys.node.pqs_flow_splitter import FlowSplitter
 from pyqsys.node.pqs_router import Router
-from pyqsys.node.pqs_nt_section_edge import section_edge
-from pyqsys.node.pqs_queue_network_abstract_object import qn_abstract_object
-from pyqsys.node.pqs_timeshare_queue import ps_queue
-from pyqsys.pqs_customer import customer
-from pyqsys.node.pqs_sub_queue_network import sub_network
+from pyqsys.node.pqs_nt_section_edge import SectionEdge
+from pyqsys.node.pqs_queue_network_abstract_object import Node
+from pyqsys.node.pqs_timeshare_queue import PSQueue
+from pyqsys.pqs_customer import Customer
+from pyqsys.node.pqs_sub_queue_network import SubNetwork
 
 import numbers
 
@@ -54,7 +54,7 @@ class QueueNetwork():
         else:
             return None
 
-    def add_generator( self, node :generator , destination : qn_abstract_object):
+    def add_generator( self, node :Generator , destination : Node):
         """Add a new node of type 'generator' to the queue Network
 
         Args:
@@ -68,13 +68,13 @@ class QueueNetwork():
             TypeError: If the destination queue instance is not inherited from 'qn_abstract_object'
         """
         
-        if not isinstance(node,generator ):
+        if not isinstance(node,Generator ):
             raise TypeError("expected a generator node, got %s" % type(node).__name__)
         
         if destination == None:
             raise ValueError("a generator needs a destination node")
         
-        if  not isinstance(destination,qn_abstract_object ):
+        if  not isinstance(destination,Node ):
             raise TypeError("a generator destination must be a node, got %s" % type(destination).__name__)
                
         destination_list=[]
@@ -83,7 +83,7 @@ class QueueNetwork():
         node.set_environment ( self.schedule, self.send_to_next)
         self._register(("GENERATOR",node, destination_list, None))
 
-    def add_sub_network(self, node: sub_network, destination:qn_abstract_object = None, rejection_destination:qn_abstract_object = None):
+    def add_sub_network(self, node: SubNetwork, destination:Node = None, rejection_destination:Node = None):
         """Add a new node of type 'queue' to the queue Network
 
         Args:
@@ -103,13 +103,13 @@ class QueueNetwork():
             TypeError: If the rejection_destination is not inherited from qn_abstract_object class
         """
 
-        if not isinstance(node,sub_network ):
+        if not isinstance(node,SubNetwork ):
             raise TypeError("expected a sub_network node, got %s" % type(node).__name__)
         
-        if destination != None and not isinstance(destination,qn_abstract_object ):
+        if destination != None and not isinstance(destination,Node ):
             raise TypeError("destination must be a node or None, got %s" % type(destination).__name__)
         
-        if rejection_destination != None and not isinstance(rejection_destination,qn_abstract_object ):
+        if rejection_destination != None and not isinstance(rejection_destination,Node ):
             raise TypeError("rejection_destination must be a node or None, got %s" % type(rejection_destination).__name__)
         
         destination_list=[]
@@ -119,7 +119,7 @@ class QueueNetwork():
         self._register(("SUBNET",node, destination_list,rejection_destination))
 
 
-    def add_queue(self, node: queue, destination:qn_abstract_object = None, rejection_destination:qn_abstract_object = None):
+    def add_queue(self, node: Queue, destination:Node = None, rejection_destination:Node = None):
         """Add a new node of type 'queue' to the queue Network
 
         Args:
@@ -139,13 +139,13 @@ class QueueNetwork():
             TypeError: If the rejection_destination is not inherited from qn_abstract_object class
         """
 
-        if not isinstance(node,queue ):
+        if not isinstance(node,Queue ):
             raise TypeError("expected a queue node, got %s" % type(node).__name__)
         
-        if destination != None and not isinstance(destination,qn_abstract_object ):
+        if destination != None and not isinstance(destination,Node ):
             raise TypeError("destination must be a node or None, got %s" % type(destination).__name__)
         
-        if rejection_destination != None and not isinstance(rejection_destination,qn_abstract_object ):
+        if rejection_destination != None and not isinstance(rejection_destination,Node ):
             raise TypeError("rejection_destination must be a node or None, got %s" % type(rejection_destination).__name__)
         
         destination_list=[]
@@ -154,7 +154,7 @@ class QueueNetwork():
         node.set_environment ( self.schedule, self.send_to_next)
         self._register(("QUEUE",node, destination_list,rejection_destination))
 
-    def add_ps_queue(self, node: ps_queue, destination:qn_abstract_object = None, rejection_destination:qn_abstract_object = None):
+    def add_ps_queue(self, node: PSQueue, destination:Node = None, rejection_destination:Node = None):
         """Add a new node of type 'queue' to the queue Network
 
         Args:
@@ -174,13 +174,13 @@ class QueueNetwork():
             TypeError: If the rejection_destination is not inherited from qn_abstract_object class
         """
 
-        if not isinstance(node,ps_queue ):
+        if not isinstance(node,PSQueue ):
             raise TypeError("expected a ps_queue node, got %s" % type(node).__name__)
         
-        if destination != None and not isinstance(destination,qn_abstract_object ):
+        if destination != None and not isinstance(destination,Node ):
             raise TypeError("destination must be a node or None, got %s" % type(destination).__name__)
         
-        if rejection_destination != None and not isinstance(rejection_destination,qn_abstract_object ):
+        if rejection_destination != None and not isinstance(rejection_destination,Node ):
             raise TypeError("rejection_destination must be a node or None, got %s" % type(rejection_destination).__name__)
         
         destination_list=[]
@@ -190,7 +190,7 @@ class QueueNetwork():
         self._register(("QUEUE",node, destination_list,rejection_destination))
 
 
-    def add_flow_splitter(self, node : flow_splitter, destination: list):
+    def add_flow_splitter(self, node : FlowSplitter, destination: list):
         """Add a new node of type 'flow_splitter' to the queue Network.
 
         Args:
@@ -207,7 +207,7 @@ class QueueNetwork():
             ValueError: If all the elements of the destination_list are not aleady added in the network
         """
 
-        if not isinstance(node,flow_splitter ):
+        if not isinstance(node,FlowSplitter ):
             raise TypeError("expected a flow_splitter node, got %s" % type(node).__name__)
         
         if type(destination) != list:
@@ -215,7 +215,7 @@ class QueueNetwork():
         
         if len(destination) != 0 :
             for x in destination:
-                if not isinstance(x,qn_abstract_object ):
+                if not isinstance(x,Node ):
                     raise TypeError("every destination must be a node, got %s" % type(x).__name__)
         else:
             raise ValueError("the destination list is empty")
@@ -227,7 +227,7 @@ class QueueNetwork():
             
         node.set_environment ( self.schedule, self.send_to_next)
         if len(destination) != node.destination_count:
-            raise ValueError("flow_splitter '%s' has %d probabilities but %d destinations"
+            raise ValueError("FlowSplitter '%s' has %d probabilities but %d destinations"
                              % (node.get_queue_name(), node.destination_count, len(destination)))
         self._register(("SPLITTER",node, destination, None))
 
@@ -239,7 +239,7 @@ class QueueNetwork():
         if not isinstance(destination, list) or not destination:
             raise ValueError("a router needs a non-empty list of destinations")
         for x in destination:
-            if not isinstance(x, qn_abstract_object):
+            if not isinstance(x, Node):
                 raise TypeError("every destination must be a node, got %s" % type(x).__name__)
             if x not in self._routes:
                 raise ValueError("destination '%s' must be added to the network before the node "
@@ -251,7 +251,7 @@ class QueueNetwork():
         node.destinations = list(destination)
         self._register(("ROUTER", node, destination, None))
 
-    def add_section_edge(self, node: section_edge, destination:list):
+    def add_section_edge(self, node: SectionEdge, destination:list):
         """Add a new node of type 'section_edge' to the queue Network. 
         The section_edge consists of two parts: the beginning edge and the ending edge of the section.
 
@@ -270,16 +270,16 @@ class QueueNetwork():
             ValueError: If all the elements of the destination_list are not aleady added in the network
         """
 
-        if not isinstance(node,section_edge ):
+        if not isinstance(node,SectionEdge ):
             raise TypeError("expected a section_edge node, got %s" % type(node).__name__)
         
         if type(destination) != list:
             raise TypeError("the destinations must be given as a list of nodes, got %s" % type(destination).__name__)
         
         if  len(destination) == 2 :
-            if destination[0] == None or not isinstance(destination[0],qn_abstract_object ):
+            if destination[0] == None or not isinstance(destination[0],Node ):
                 raise TypeError("the first destination of a section (the first node inside it) must be a node")
-            if destination[1] is not None and not isinstance(destination[1],qn_abstract_object ):
+            if destination[1] is not None and not isinstance(destination[1],Node ):
                 raise TypeError("the second destination of a section (the first node after it) must be a node or None")
         else:
             raise ValueError("a section needs exactly 2 destinations: [first node inside it, first node after it or None]")
@@ -295,8 +295,8 @@ class QueueNetwork():
     
     def send_to_next ( self,
                       time, 
-                      current_queue:qn_abstract_object , 
-                      customer_leaving: customer, 
+                      current_queue:Node , 
+                      customer_leaving: Customer, 
                       destination_queue_index:int = 0,
                       rejection_indicator:bool = False):
         """It allows to redirect the customer from one node to another according to the network configuration.
@@ -315,10 +315,10 @@ class QueueNetwork():
             ValueError: If the destination_queue_index doen't exist in the destination_list
         """
         
-        if not isinstance(current_queue, qn_abstract_object) :
+        if not isinstance(current_queue, Node) :
             raise TypeError("the current node must be a pyqsys node, got %s" % type(current_queue).__name__)
         
-        if not isinstance(customer_leaving, customer):
+        if not isinstance(customer_leaving, Customer):
             raise TypeError("expected a customer, got %s" % type(customer_leaving).__name__)
         
         if not isinstance(destination_queue_index, numbers.Integral) :
@@ -356,8 +356,4 @@ class QueueNetwork():
         if self._on_exit is not None:
             self._on_exit(time, customer_leaving, rejected)
         # otherwise the customer leaves the system: nothing to do
-
-
-# Old name, kept so that existing code and .pqs files keep working
-queue_network = QueueNetwork
  

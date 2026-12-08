@@ -1,11 +1,11 @@
 import os
 
 from pyqsys.plot import plot_running_averages, save_csv
-from pyqsys.pqs_distribution import distribution
-from pyqsys.node.pqs_generator import generator
-from pyqsys.node.pqs_queue import queue
-from pyqsys.node.pqs_nt_section_edge import section_edge
-from pyqsys.pqs_queue_system import queue_system
+from pyqsys.pqs_distribution import Distribution
+from pyqsys.node.pqs_generator import Generator
+from pyqsys.node.pqs_queue import Queue
+from pyqsys.node.pqs_nt_section_edge import SectionEdge
+from pyqsys.pqs_queue_system import QueueSystem
 
 from pyqsys.utilities.pqs_mermaind_diagram import draw_network
 
@@ -18,7 +18,7 @@ DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "
 if __name__ == '__main__':
 
     # Instantiate a simulator
-    qs= queue_system()
+    qs= QueueSystem()
 
     # M/M/1 queue parameters
     lambda_rate = 3
@@ -27,20 +27,20 @@ if __name__ == '__main__':
     queue_number = 5
 
     # Instantiate a section
-    section = section_edge("SECTION_1", True)
+    section = SectionEdge("SECTION_1", True)
 
    # Instantiate a generator   
     arrival_param = {"scale": 1/2, "seed": 12347}
-    source = generator("GEN1",distribution.M,distribution_param=arrival_param)
+    source = Generator("GEN1",Distribution.M,distribution_param=arrival_param)
 
     # Instantiate 100 queues
     queues= [None] * queue_number
     service_param = [None] * queue_number
     for i in range(0, len(queues)):
         # service_param[i] = {"scale": 1/lambda_rate}
-        queues[i] = queue("QUEUE_"+str(i),
+        queues[i] = Queue("QUEUE_"+str(i),
                           server_capacity = 1, 
-                          service_process=distribution.M ,
+                          service_process=Distribution.M ,
                           distribution_param = {"scale": 1/lambda_rate},
                           stat_indicator= None)
     

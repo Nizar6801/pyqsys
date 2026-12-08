@@ -1,11 +1,11 @@
 import os
 
 from pyqsys.plot import plot_running_averages, save_csv
-from pyqsys.node.pqs_generator import generator, distribution
-from pyqsys.node.pqs_queue import queue
-from pyqsys.pqs_queue_system import queue_system
-from pyqsys.node.pqs_sub_queue_network import sub_network
-from pyqsys.pqs_discipline import discipline
+from pyqsys.node.pqs_generator import Generator, Distribution
+from pyqsys.node.pqs_queue import Queue
+from pyqsys.pqs_queue_system import QueueSystem
+from pyqsys.node.pqs_sub_queue_network import SubNetwork
+from pyqsys.pqs_discipline import Discipline
 
 # for test only
 
@@ -14,16 +14,16 @@ from pyqsys.pqs_discipline import discipline
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "Data", "")
 
 
-class my_station(sub_network):
+class my_station(SubNetwork):
     def __init__(self,name):
         super(my_station, self).__init__(name)
 
         service_param = {"scale": 1/mu_rate, "seed": 23456}
-        self.q1 = queue("QUEUE1",
+        self.q1 = Queue("QUEUE1",
                server_capacity = 1,
-               service_process= distribution.M,
+               service_process= Distribution.M,
                distribution_param=service_param,
-               service_dicipline= discipline.FIFO,   #BIFS
+               service_discipline= Discipline.FIFO,   #BIFS
                stat_indicator= True )
         
         # add a queue to th subnet
@@ -35,13 +35,13 @@ class my_station(sub_network):
 
 if __name__ == '__main__':
 
-    qs= queue_system() 
+    qs= QueueSystem() 
 
     lambda_rate = 2
     mu_rate = 4
 
     arrival_param = {"scale": 1/lambda_rate, "seed": 12347}
-    source = generator("GEN1",distribution.M,distribution_param=arrival_param)
+    source = Generator("GEN1",Distribution.M,distribution_param=arrival_param)
 
     station1 = my_station("station1")
     station2 = my_station("station2")

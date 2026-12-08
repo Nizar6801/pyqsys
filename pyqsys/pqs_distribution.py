@@ -29,10 +29,6 @@ class Distribution(str,Enum):
     def __repr__(self):
         return self.__class__.__name__+'.'+self.name
 
-
-# Old name, kept so that existing code and .pqs files keep working
-distribution = Distribution
-
 _REQUIRED_PARAMETERS = {
     "M": ("scale",),             # exponential, mean = scale
     "Ek": ("scale", "shape"),    # Erlang-k (gamma), mean = shape * scale
@@ -53,15 +49,15 @@ def _positive(value):
 
 
 class RandomGenerator ():
-    def __init__(self, dist :distribution=distribution.M, **kwargs):
+    def __init__(self, dist :Distribution=Distribution.M, **kwargs):
 
         # Accept the distribution's name ("M", "Ek", "G") as well as the enum value.
-        if isinstance(dist, str) and not isinstance(dist, distribution):
-            if dist not in distribution.__members__:
+        if isinstance(dist, str) and not isinstance(dist, Distribution):
+            if dist not in Distribution.__members__:
                 raise ValueError("Unknown distribution %r: use one of %s"
-                                 % (dist, ", ".join(distribution.__members__)))
-            dist = distribution[dist]
-        if not isinstance(dist, distribution):
+                                 % (dist, ", ".join(Distribution.__members__)))
+            dist = Distribution[dist]
+        if not isinstance(dist, Distribution):
             raise TypeError("dist must be a distribution (or its name), got %r" % (dist,))
         self.distribution = dist
 
@@ -74,14 +70,14 @@ class RandomGenerator ():
             raise ValueError("Distribution %s needs the parameter(s): %s"
                              % (dist.name, ", ".join(missing)))
 
-        if dist == distribution.M:
+        if dist == Distribution.M:
             self.scale = kwargs["scale"]
 
-        elif dist == distribution.Ek:
+        elif dist == Distribution.Ek:
             self.scale = kwargs["scale"]
             self.shape = kwargs["shape"]
 
-        elif dist == distribution.G:
+        elif dist == Distribution.G:
             mean, variance = kwargs["mean"], kwargs["variance"]
             if mean <= 0 or variance <= 0:
                 raise ValueError("Distribution G needs mean > 0 and variance > 0")
@@ -90,18 +86,18 @@ class RandomGenerator ():
             self.shape = mean * mean / variance
             self.scale = variance / mean
 
-        elif dist == distribution.D:
+        elif dist == Distribution.D:
             if not _positive(kwargs["value"]):
                 raise ValueError("Distribution D needs value > 0, got %r" % (kwargs["value"],))
             self.value = float(kwargs["value"])
 
-        elif dist == distribution.U:
+        elif dist == Distribution.U:
             low, high = kwargs["low"], kwargs["high"]
             if not (_number(low) and _number(high)) or low < 0 or high <= low:
                 raise ValueError("Distribution U needs 0 <= low < high, got low=%r, high=%r" % (low, high))
             self.low, self.high = float(low), float(high)
 
-        elif dist == distribution.H2:
+        elif dist == Distribution.H2:
             mean, scv = kwargs["mean"], kwargs["scv"]
             if not _positive(mean) or not _number(scv) or scv < 1:
                 raise ValueError("Distribution H2 needs mean > 0 and scv >= 1, got mean=%r, scv=%r"
@@ -121,19 +117,15 @@ class RandomGenerator ():
 
     def get_random(self):
         d = self.distribution
-        if d == distribution.M :
+        if d == Distribution.M :
             return self.rng.exponential(self.scale)
-        if d in (distribution.Ek, distribution.G):  # both are gamma distributions
+        if d in (Distribution.Ek, Distribution.G):  # both are gamma distributions
             return self.rng.gamma(self.shape, self.scale)
-        if d == distribution.D:
+        if d == Distribution.D:
             return self.value
-        if d == distribution.U:
+        if d == Distribution.U:
             return self.rng.uniform(self.low, self.high)
-        if d == distribution.H2:
+        if d == Distribution.H2:
             mean = self.mean1 if self.rng.random() < self.p else self.mean2
             return self.rng.exponential(mean)
         return self.values[int(self.rng.integers(len(self.values)))]   # Empirical
-
-
-# Old name, kept so that existing code and .pqs files keep working
-random_generator = RandomGenerator

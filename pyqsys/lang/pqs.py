@@ -286,14 +286,13 @@ def _parse_entries(source, body):
 
 # --- section 3: building ------------------------------------------------------
 
-def _type_key(name):
-    """Type names ignore case and underscores: "PSQueue" == "ps_queue"."""
+_NODE_TYPES = {cls.__name__: cls for cls in
+               (Generator, Queue, PSQueue, FlowSplitter, SectionEdge, SubNetwork, Router)}
+
+
+def _loose(name):
+    """A name without case or underscores, to suggest the exact spelling."""
     return name.lower().replace("_", "")
-
-
-_NODE_TYPES = {"generator": Generator, "queue": Queue, "psqueue": PSQueue,
-               "flowsplitter": FlowSplitter, "sectionedge": SectionEdge,
-               "subnetwork": SubNetwork, "router": Router}
 
 # how each kind of node is added to the main network, and to a sub-network
 _ADD_TO_NETWORK = {Generator: "add_generator", Queue: "add_queue", PSQueue: "add_ps_queue",
@@ -310,7 +309,7 @@ _LIST_DESTINATIONS = (FlowSplitter, SectionEdge, Router)
 _ENUM_PARAMETERS = {"generation_process": Distribution, "service_process": Distribution,
                     "patience_process": Distribution, "breakdown_process": Distribution,
                     "repair_process": Distribution, "vacation_process": Distribution,
-                    "service_discipline": Discipline, "service_dicipline": Discipline}
+                    "service_discipline": Discipline}
 
 _LINK_KEYS = ("destination", "rejection_destination")
 
@@ -361,11 +360,13 @@ class _Builder:
     # node types and constructor arguments
 
     def node_class(self, rule):
-        key = _type_key(rule.type)
-        cls = _NODE_TYPES.get(key) or self.classes.get(key)
+        cls = _NODE_TYPES.get(rule.type) or self.classes.get(rule.type)
         if cls is None:
-            known = ["Generator", "Queue", "PSQueue", "FlowSplitter", "SectionEdge", "Router", "SubNetwork"]
-            known += [c.__name__ for c in self.classes.values()]
+            known = list(_NODE_TYPES) + list(self.classes)
+            same = [k for k in known if _loose(k) == _loose(rule.type)]
+            if same:
+                self.error("unknown node type '%s': write it '%s' (type names are case-sensitive)"
+                           % (rule.type, same[0]), rule.line)
             self.error("unknown node type '%s' (known: %s)" % (rule.type, ", ".join(known)), rule.line)
         return cls
 
@@ -437,8 +438,10 @@ class _Builder:
     # section 3.3: sub-network classes
 
     def build_class(self, rule):
-        if _type_key(rule.type) != "subnetwork":
-            self.error("'%s' cannot be extended with @@: only SubNetwork can" % rule.type, rule.line)
+        if rule.type != "SubNetwork":
+            hint = " (write it 'SubNetwork')" if _loose(rule.type) == "subnetwork" else ""
+            self.error("'%s' cannot be extended with @@: only SubNetwork can%s" % (rule.type, hint),
+                       rule.line)
         members = []
         for entry in rule.entries:
             member = self.rules.get(entry.name)
@@ -487,7 +490,7 @@ class _Builder:
             return station.get_queue_by_name(name).get_metrics()
 
         logger.debug("building class %s", rule.name)
-        self.classes[_type_key(rule.name)] = type(rule.name, (SubNetwork,), {
+        self.classes[rule.name] = type(rule.name, (SubNetwork,), {
             "__init__": constructor, "get_metrics": get_metrics})
 
     # everything

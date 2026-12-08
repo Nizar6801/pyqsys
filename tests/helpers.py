@@ -1,29 +1,29 @@
 """Small helpers to build models and read results in tests."""
-from pyqsys.node.pqs_generator import generator
-from pyqsys.node.pqs_queue import queue
-from pyqsys.pqs_distribution import distribution
-from pyqsys.pqs_discipline import discipline
-from pyqsys.pqs_queue_system import queue_system
+from pyqsys.node.pqs_generator import Generator
+from pyqsys.node.pqs_queue import Queue
+from pyqsys.pqs_distribution import Distribution
+from pyqsys.pqs_discipline import Discipline
+from pyqsys.pqs_queue_system import QueueSystem
 
 
 def make_generator(lam, seed=1, name="GEN"):
-    return generator(name, distribution.M, distribution_param={"scale": 1 / lam, "seed": seed})
+    return Generator(name, Distribution.M, distribution_param={"scale": 1 / lam, "seed": seed})
 
 
 def make_queue(mu, seed=2, name="Q", servers=1, waiting_room=None,
-               disc=discipline.FIFO, dist=distribution.M, k=None):
-    if dist == distribution.Ek:
+               disc=Discipline.FIFO, dist=Distribution.M, k=None):
+    if dist == Distribution.Ek:
         param = {"scale": 1 / (k * mu), "shape": k, "seed": seed}
     else:
         param = {"scale": 1 / mu, "seed": seed}
-    return queue(name, waiting_room_capacity=waiting_room, server_capacity=servers,
-                 service_dicipline=disc, service_process=dist,
+    return Queue(name, waiting_room_capacity=waiting_room, server_capacity=servers,
+                 service_discipline=disc, service_process=dist,
                  distribution_param=param, stat_indicator=True)
 
 
 def single_queue(lam, mu, customers, **queue_kwargs):
     """Generator -> one queue -> exit. Returns (system, queue)."""
-    qs = queue_system()
+    qs = QueueSystem()
     q = make_queue(mu, **queue_kwargs)
     qs.add_queue(q, None)
     qs.add_generator(make_generator(lam), q)
@@ -32,7 +32,7 @@ def single_queue(lam, mu, customers, **queue_kwargs):
 
 
 def summary(q):
-    """Read the library's own metrics for a queue (or ps_queue).
+    """Read the library's own metrics for a queue (or PSQueue).
 
     Call it only once per queue: get_metrics("Full") is not idempotent (bug C6).
     """
@@ -95,7 +95,7 @@ def _random_params(rnd):
 
 
 def network_structure(entries):
-    """Plain-data description of a network (a queue_network list of entries):
+    """Plain-data description of a network (a QueueNetwork list of entries):
     for each node, its kind, type, name, parameters and destinations by name.
     Used to compare how two parsers build the same .pqs file."""
     from pyqsys import FlowSplitter, Generator, PSQueue, Queue, SectionEdge, SubNetwork

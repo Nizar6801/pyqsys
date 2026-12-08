@@ -4,8 +4,8 @@ A rejected customer goes to the rejection destination if one is set, otherwise i
 leaves the system. It must never continue to the normal destination.
 """
 from helpers import make_generator, make_queue, summary
-from pyqsys.node.pqs_sub_queue_network import sub_network
-from pyqsys.pqs_queue_system import queue_system
+from pyqsys.node.pqs_sub_queue_network import SubNetwork
+from pyqsys.pqs_queue_system import QueueSystem
 
 CUSTOMERS = 2000
 
@@ -21,7 +21,7 @@ def _sink(name, seed):
 
 
 def test_rejected_customers_leave_the_system():
-    qs = queue_system()
+    qs = QueueSystem()
     q1, normal = _small_queue(), _sink("NORMAL", 3)
     qs.add_queue(normal, None)
     qs.add_queue(q1, normal)
@@ -33,7 +33,7 @@ def test_rejected_customers_leave_the_system():
 
 
 def test_rejected_customers_go_only_to_rejection_destination():
-    qs = queue_system()
+    qs = QueueSystem()
     q1, normal, overflow = _small_queue(), _sink("NORMAL", 3), _sink("OVERFLOW", 4)
     qs.add_queue(normal, None)
     qs.add_queue(overflow, None)
@@ -48,9 +48,9 @@ def test_rejected_customers_go_only_to_rejection_destination():
 def _with_station(station_rejection_destination):
     """Generator -> STATION (sub-network holding Q1) -> NORMAL, with the station's
     own rejection destination set at the parent level."""
-    qs = queue_system()
+    qs = QueueSystem()
     q1, normal, overflow = _small_queue(), _sink("NORMAL", 3), _sink("OVERFLOW", 4)
-    station = sub_network("STATION")
+    station = SubNetwork("STATION")
     station.add_queue(q1)
     qs.add_queue(normal, None)
     qs.add_queue(overflow, None)
@@ -76,9 +76,9 @@ def test_sub_network_rejection_without_destination_leaves_the_system():
 
 def test_sub_network_inner_rejection_destination():
     """A rejection destination set *inside* the sub-network takes precedence."""
-    qs = queue_system()
+    qs = QueueSystem()
     q1, inner, normal = _small_queue(), _sink("INNER", 5), _sink("NORMAL", 3)
-    station = sub_network("STATION")
+    station = SubNetwork("STATION")
     station.add_queue(q1, None, inner)
     station.add_queue(inner, None)
     qs.add_queue(normal, None)

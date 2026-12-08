@@ -5,13 +5,13 @@ import pytest
 
 import theory
 from helpers import assert_close, make_generator, make_queue, single_queue
-from pyqsys.node.pqs_flow_splitter import flow_splitter
-from pyqsys.node.pqs_nt_section_edge import section_edge
-from pyqsys.node.pqs_queue import _queue_metrics_2, queue
-from pyqsys.node.pqs_queue_network_abstract_object import qn_abstract_object
-from pyqsys.node.pqs_timeshare_queue import ps_queue
-from pyqsys.pqs_distribution import distribution
-from pyqsys.pqs_queue_system import queue_system
+from pyqsys.node.pqs_flow_splitter import FlowSplitter
+from pyqsys.node.pqs_nt_section_edge import SectionEdge
+from pyqsys.node.pqs_queue import _queue_metrics_2, Queue
+from pyqsys.node.pqs_queue_network_abstract_object import Node
+from pyqsys.node.pqs_timeshare_queue import PSQueue
+from pyqsys.pqs_distribution import Distribution
+from pyqsys.pqs_queue_system import QueueSystem
 from pyqsys.statistics import Seeds, confidence_interval, replicate, t_quantile
 
 N = 60_000
@@ -22,7 +22,7 @@ N = 60_000
 def test_summary_window_is_exact():
     """One server. Customer A: in 1, out 3. Customer B: in 5, out 9.
     Window [2, 10]: one customer present during [2, 3] and [5, 9] = 5 time units."""
-    node = qn_abstract_object("Q")
+    node = Node("Q")
     m = _queue_metrics_2("Q", collect_data=True)
 
     def visit(enter):
@@ -88,8 +88,8 @@ def test_summary_mm1k_blocking_probability():
 @pytest.mark.slow
 def test_summary_ps_queue_utilization():
     lam, mu = 2, 4
-    qs = queue_system()
-    q = ps_queue("PS", quantum=0.01, stat_indicator=True, distribution_param={"scale": 1 / mu, "seed": 2})
+    qs = QueueSystem()
+    q = PSQueue("PS", quantum=0.01, stat_indicator=True, distribution_param={"scale": 1 / mu, "seed": 2})
     qs.add_ps_queue(q)
     qs.add_generator(make_generator(lam), q)
     qs.run(30_000)
@@ -100,10 +100,10 @@ def test_summary_ps_queue_utilization():
 
 def test_section_summary():
     gamma, mu, p = 2, 6, 0.25
-    qs = queue_system()
-    section = section_edge("SECTION", stat_indicator=True)
+    qs = QueueSystem()
+    section = SectionEdge("SECTION", stat_indicator=True)
     q1 = make_queue(mu, name="Q1")
-    split = flow_splitter("SPLIT", [p, 1 - p], seed=7)
+    split = FlowSplitter("SPLIT", [p, 1 - p], seed=7)
     qs.add_generator(make_generator(gamma), section)
     qs.add_queue(q1, split)
     qs.add_section_edge(section, [q1, None])
@@ -118,10 +118,10 @@ def test_section_summary():
 
 
 def test_system_summary_needs_a_run_and_skips_nodes_without_stats():
-    qs = queue_system()
+    qs = QueueSystem()
     with pytest.raises(RuntimeError, match="run the simulation"):
         qs.summary()
-    q = queue("Q", distribution_param={"scale": 0.25, "seed": 1})  # no stat_indicator
+    q = Queue("Q", distribution_param={"scale": 0.25, "seed": 1})  # no stat_indicator
     qs.add_queue(q)
     qs.add_generator(make_generator(2), q)
     qs.run(100)
@@ -131,7 +131,7 @@ def test_system_summary_needs_a_run_and_skips_nodes_without_stats():
 # --- run(until=...) ---------------------------------------------------------
 
 def test_run_until_stops_at_the_time_limit():
-    qs = queue_system()
+    qs = QueueSystem()
     q = make_queue(4)
     qs.add_queue(q)
     qs.add_generator(make_generator(2), q)
@@ -145,7 +145,7 @@ def test_run_until_stops_at_the_time_limit():
 
 
 def test_run_until_and_customer_number_stop_at_the_first_limit():
-    qs = queue_system()
+    qs = QueueSystem()
     q = make_queue(4)
     qs.add_queue(q)
     qs.add_generator(make_generator(2), q)
@@ -156,7 +156,7 @@ def test_run_until_and_customer_number_stop_at_the_first_limit():
 
 def test_run_needs_a_stopping_rule():
     # there is no default length any more (it was 10 customers, far too few)
-    qs = queue_system()
+    qs = QueueSystem()
     q = make_queue(4)
     qs.add_queue(q)
     qs.add_generator(make_generator(2), q)
@@ -169,13 +169,13 @@ def test_run_needs_a_stopping_rule():
 
 @pytest.mark.parametrize("until, exc", [(0, ValueError), (-5, ValueError), ("10", TypeError)])
 def test_run_until_validation(until, exc):
-    qs = queue_system()
+    qs = QueueSystem()
     with pytest.raises(exc):
         qs.run(until=until)
 
 
 def test_run_cqn_end_time_is_the_horizon():
-    qs = queue_system(seed=1)
+    qs = QueueSystem(seed=1)
     q = make_queue(1)
     qs.add_queue(q, q)
     qs.run_CQN(2, 50)
@@ -185,8 +185,8 @@ def test_run_cqn_end_time_is_the_horizon():
 # --- replications and confidence intervals ----------------------------------
 
 def _mm1_model(seeds, lam=2, mu=4):
-    qs = queue_system()
-    q = queue("Q", stat_indicator=True, distribution_param={"scale": 1 / mu, "seed": seeds.next()})
+    qs = QueueSystem()
+    q = Queue("Q", stat_indicator=True, distribution_param={"scale": 1 / mu, "seed": seeds.next()})
     qs.add_queue(q)
     qs.add_generator(make_generator(lam, seed=seeds.next()), q)
     return qs
@@ -266,7 +266,7 @@ def test_t_quantile_validation():
 
 @pytest.fixture(scope="module")
 def long_mm1():
-    qs = queue_system()
+    qs = QueueSystem()
     q = make_queue(4)
     qs.add_queue(q)
     qs.add_generator(make_generator(2), q)
@@ -303,9 +303,9 @@ def test_batch_time_slices_equal_summary_windows(long_mm1):
 
 def test_batch_means_for_a_section_and_a_ps_queue():
     from pyqsys import batch_means
-    qs = queue_system()
-    section = section_edge("SECTION", stat_indicator=True)
-    q = ps_queue("PS", quantum=0.01, stat_indicator=True, distribution_param={"scale": 0.25, "seed": 2})
+    qs = QueueSystem()
+    section = SectionEdge("SECTION", stat_indicator=True)
+    q = PSQueue("PS", quantum=0.01, stat_indicator=True, distribution_param={"scale": 0.25, "seed": 2})
     qs.add_generator(make_generator(2), section)
     qs.add_ps_queue(q, section)
     qs.add_section_edge(section, [q, None])

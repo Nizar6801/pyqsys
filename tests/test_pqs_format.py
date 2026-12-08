@@ -30,8 +30,7 @@ def queue_rule(name, id_, kind="Queue", extra=""):
 
 @pytest.mark.parametrize("name", sorted(REFERENCE))
 def test_example_files_build_the_reference_network(name):
-    """Recorded from the previous parser, minus the class members it also added to
-    the main network (section 6)."""
+    """Each example file builds its recorded reference network (tests/data/pqs_structures.json)."""
     qs = QueueSystem()
     qs.load_file(str(PQS_DIR / name))
     built = json.loads(json.dumps(network_structure(qs.queue_network.queue_network)))
@@ -80,15 +79,18 @@ def test_value_continued_on_the_next_lines():
 
 # --- section 3.1: node declarations ----------------------------------------------
 
-def test_type_names_ignore_case_and_underscores():
-    for spelling in ("PSQueue", "ps_queue", "Ps_queue", "PS_QUEUE"):
+def test_type_names_are_case_sensitive():
+    text = queue_rule("P", 1, "PSQueue", '    service_discipline: "PS"\n') + "<Network>:\n    P:\n"
+    assert isinstance(load(text).get_queue_by_name("p"), PSQueue)
+    for spelling in ("ps_queue", "Ps_queue", "PS_QUEUE", "psqueue"):
         text = queue_rule("P", 1, spelling, '    service_discipline: "PS"\n') + "<Network>:\n    P:\n"
-        assert isinstance(load(text).get_queue_by_name("p"), PSQueue)
+        with pytest.raises(ParserException, match="write it 'PSQueue'"):
+            load(text)
 
 
 def test_only_process_and_discipline_parameters_are_converted():
-    """name: "PS" stays a string (the previous parser turned it into Discipline.PS)."""
-    text = ('<Q@Queue>:\n    name: "PS"\n    service_dicipline: "SIRO"\n'
+    """name: "PS" stays a string: only process and discipline parameters become enums."""
+    text = ('<Q@Queue>:\n    name: "PS"\n    service_discipline: "SIRO"\n'
             '    distribution_param: {"scale": 1}\n<Network>:\n    Q:\n')
     q = load(text).get_queue_by_name("PS")
     assert q.queue_name == "PS" and q.service_discipline == Discipline.SIRO
@@ -126,7 +128,7 @@ def test_duplicates_are_errors(text, message):
 # --- section 3.2: links ------------------------------------------------------
 
 def test_lowercase_node_names_in_links():
-    """The previous parser treated a lowercase name under <Network> as a parameter."""
+    """A node whose name starts with a lowercase letter can be linked under <Network>."""
     text = queue_rule("first", 1) + "<Network>:\n    first:\n        destination: None\n"
     assert load(text).get_queue_by_name("first") is not None
 

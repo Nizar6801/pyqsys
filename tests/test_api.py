@@ -1,26 +1,22 @@
-"""The public API: PEP 8 names exported from the package, old names kept as aliases."""
+"""The public API: the PEP 8 names exported from the package. The old
+lower-case names and spellings were removed in 0.5.0."""
 from pathlib import Path
 
 import pytest
 
 import pyqsys
-from helpers import summary
 
 PQS_DIR = Path(__file__).resolve().parent.parent / "Test_pqs_files"
 
-NEW_AND_OLD = [
-    ("QueueSystem", "queue_system"), ("Queue", "queue"), ("PSQueue", "ps_queue"),
-    ("Generator", "generator"), ("FlowSplitter", "flow_splitter"),
-    ("SectionEdge", "section_edge"), ("SubNetwork", "sub_network"),
-    ("Distribution", "distribution"), ("Discipline", "discipline"),
-    ("Customer", "customer"), ("Scheduler", "scheduler"), ("Node", "qn_abstract_object"),
-    ("QueueNetwork", "queue_network"), ("RandomGenerator", "random_generator"),
-]
+REMOVED_NAMES = ["queue_system", "queue", "ps_queue", "generator", "flow_splitter",
+                 "section_edge", "sub_network", "distribution", "discipline", "customer",
+                 "scheduler", "qn_abstract_object", "queue_network", "random_generator",
+                 "router"]
 
 
-@pytest.mark.parametrize("new, old", NEW_AND_OLD)
-def test_old_names_are_aliases_of_the_new_classes(new, old):
-    assert getattr(pyqsys, new) is getattr(pyqsys, old)
+@pytest.mark.parametrize("old", REMOVED_NAMES)
+def test_old_lower_case_names_are_gone(old):
+    assert not hasattr(pyqsys, old)
 
 
 def test_everything_in___all___is_importable():
@@ -28,13 +24,13 @@ def test_everything_in___all___is_importable():
         assert hasattr(pyqsys, name), name
 
 
-def test_old_module_paths_still_work():
-    from pyqsys.node.pqs_queue import queue, Queue
-    from pyqsys.pqs_queue_system import queue_system, QueueSystem
-    assert queue is Queue and queue_system is QueueSystem
+def test_module_paths_give_the_same_classes():
+    from pyqsys.node.pqs_queue import Queue
+    from pyqsys.pqs_queue_system import QueueSystem
+    assert Queue is pyqsys.Queue and QueueSystem is pyqsys.QueueSystem
 
 
-def test_quick_start_with_the_new_names():
+def test_quick_start():
     from pyqsys import Distribution, Generator, Queue, QueueSystem
     qs = QueueSystem()
     q1 = Queue("QUEUE1", distribution_param={"scale": 1 / 4, "seed": 1}, stat_indicator=True)
@@ -44,46 +40,40 @@ def test_quick_start_with_the_new_names():
     assert 0 < qs.summary()["QUEUE1"]["utilization"] < 1
 
 
-def test_service_discipline_keyword():
+def test_service_discipline_keyword_and_position():
     from pyqsys import Discipline, Queue
-    spelled_right = Queue("A", service_discipline=Discipline.FILO, distribution_param={"scale": 1})
-    old_spelling = Queue("B", service_dicipline=Discipline.FILO, distribution_param={"scale": 1})
-    assert spelled_right.service_discipline == old_spelling.service_discipline == Discipline.FILO
+    by_keyword = Queue("A", service_discipline=Discipline.FILO, distribution_param={"scale": 1})
+    by_position = Queue("B", None, 1, Discipline.FILO, distribution_param={"scale": 1})
+    assert by_keyword.service_discipline == by_position.service_discipline == Discipline.FILO
 
 
-def _run_pqs(text, customers=2000):
-    qs = pyqsys.QueueSystem()
-    qs.load_string(text)
-    qs.run(customers)
-    return {name: summary(qs.get_queue_by_name(name)) for name in ("queue1", "queue2")}
+def test_old_service_dicipline_spelling_is_refused():
+    from pyqsys import Discipline, Queue
+    with pytest.raises(TypeError):
+        Queue("A", service_dicipline=Discipline.FILO, distribution_param={"scale": 1})
 
 
-def test_pqs_files_accept_the_new_type_names():
-    """Sample3 written with FlowSplitter / SectionEdge / Queue / Generator gives
-    exactly the same results as with the old names."""
-    old = (PQS_DIR / "Sample3- network with flow splitter.pqs").read_text(encoding="utf-8")
-    # seed the splitter: without a seed its routing differs from run to run
-    old = old.replace("probability_list: 0.5, 0.5", "probability_list: 0.5, 0.5\n    seed: 5")
-    assert "seed: 5" in old
-    new = (old.replace("@section_edge>", "@SectionEdge>")
-              .replace("@flow_splitter>", "@FlowSplitter>"))
-    assert new != old
-    assert _run_pqs(new) == _run_pqs(old)
+@pytest.mark.parametrize("old, new", [("section_edge", "SectionEdge"),
+                                      ("flow_splitter", "FlowSplitter"),
+                                      ("Ps_queue", "PSQueue"), ("queue", "Queue")])
+def test_pqs_old_type_spellings_are_refused_with_the_right_name(old, new):
+    text = "<Q@%s>:\n    name: \"q\"\n<Network>:\n    Q:\n" % old
+    with pytest.raises(pyqsys.ParserException, match="write it '%s'" % new):
+        pyqsys.QueueSystem().load_string(text)
 
 
-def test_pqs_subnetwork_class_with_the_new_name():
-    old = (PQS_DIR / "Sample100_MM1_Queue subnetwork.pqs").read_text(encoding="utf-8")
-    new = old.replace("@@Sub_network>", "@@SubNetwork>")
-    assert new != old
+def test_pqs_subnetwork_class_needs_the_exact_name():
+    text = (PQS_DIR / "Sample100_MM1_Queue subnetwork.pqs").read_text(encoding="utf-8")
+    assert "@@SubNetwork>" in text
+    pyqsys.QueueSystem().load_string(text)
+    with pytest.raises(pyqsys.ParserException, match="write it 'SubNetwork'"):
+        pyqsys.QueueSystem().load_string(text.replace("@@SubNetwork>", "@@Sub_network>"))
 
-    def run(text):
-        qs = pyqsys.QueueSystem()
-        qs.load_string(text)
-        qs.run(1000)
-        return [summary(node.get_queue_by_name("queue1"))
-                for kind, node, *_ in qs.queue_network.queue_network if kind == "SUBNET"]
 
-    assert run(new) == run(old)
+def test_pqs_old_service_dicipline_spelling_is_refused():
+    text = '<Q@Queue>:\n    name: "q"\n    service_dicipline: "FIFO"\n<Network>:\n    Q:\n'
+    with pytest.raises(pyqsys.ParserException):
+        pyqsys.QueueSystem().load_string(text)
 
 
 def test_pqs_ps_queue_with_the_new_name():
