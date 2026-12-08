@@ -13,7 +13,7 @@
 ## PyQSys components
 As shown below, PyQSys components fall into four groups.
 
-![PyQSys architecture](./Images/PYQSYS_components.png)
+![PyQSys architecture](./Images/components.png)
 
 Every class below can be imported from the package: `from pyqsys import QueueSystem, Queue, ...`.
 
@@ -136,7 +136,7 @@ PyQSys is a discrete-event simulator: everything happens through events. You do 
 
 The diagram below shows how the **QueueSystem** and the nodes interact.
 
-![PyQSys event management](./Images/PYQSYS%20event%20management.png)
+![PyQSys event management](./Images/events.png)
 
 * The **QueueSystem** takes the next event from the scheduler and calls the method of the node concerned (`event_enter()`, `event_start()`, `event_end()`, ...).
 * A customer arriving at a node is an **EVENT_ENTER_QUEUE** event.
@@ -154,7 +154,7 @@ The diagram below shows how the **QueueSystem** and the nodes interact.
 
 The diagram below shows how events go through a sub-network:
 
-![PyQSys event management in a sub-network](./Images/PYQSYS%20events%20management%20sub_queue.png)
+![PyQSys event management in a sub-network](./Images/events_subnetwork.png)
 
 * The **QueueSystem** treats the sub-network as an ordinary node.
 * A sub-network handles two types of events:
@@ -167,7 +167,7 @@ The diagram below shows how events go through a sub-network:
 
 An event has five fields:
 
-![PyQSys event structure](./Images/PYQSYS%20event%20std.png)
+![PyQSys event structure](./Images/event_structure.png)
 
   - **time**: the simulated time of the event.
   - **type**: the event type. The table shows which events each node type handles.
@@ -188,6 +188,6 @@ An event has five fields:
 
 The figure below shows how an event is wrapped when it goes through a sub-network:
 
-![PyQSys event in a sub-network](./Images/PYQSYS%20event%20SubNet.png)
+![PyQSys event in a sub-network](./Images/event_structure_subnetwork.png)
 
 Besides the scheduled events, each customer keeps a log of what happened to it (`customer.events`), with entries such as `EVENT_ENTER_QUEUE`, `EVENT_START_PROC`, `EVENT_END_PROC`, `EVENT_REJECT`, `EVENT_PREEMPT` (interrupted by a higher priority), `EVENT_BALK` (refused to join), `EVENT_RENEGE` (gave up waiting), `EVENT_ROUTE` (through a flow splitter or a router), `EVENT_BLOCKED` (finished, but the next queue is full), `EVENT_INTERRUPTED` (its server broke down), `EVENT_ENTER_SUB_NT` and `EVENT_EXIT_SUB_NT`.

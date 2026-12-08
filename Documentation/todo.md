@@ -7,12 +7,12 @@
         [*] Only Generator and Queue are used   
         [*] No metrics   
     [*] 2nd Version  
-        [*] test Nodes flow_splitter, section_edges, ps_queue  
+        [*] test Nodes FlowSplitter, SectionEdge, PSQueue  
         [*] load model from file  
     [] 3rd Version  
         [] Metrics managements  
     [*] 4th Version  
-        [*] sub_networks  
+        [*] SubNetwork  
 
 [] Domumentation of the project   
 
@@ -22,7 +22,7 @@
     [*] first version   
         [*] Genarator and Queue usage  
         [*] No global metrics  
-        [ ] The Sub_network is not handle
+        [ ] The SubNetwork is not handled
 
 [*] provide a tool to draw the network queue using mermaind
 

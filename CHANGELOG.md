@@ -19,6 +19,7 @@ One name for each class. The old lower-case names and spellings, kept until now 
 - The example scripts and `.pqs` example files use the class names.
 - Error messages name the classes (`FlowSplitter 'S': ...`, `Use PSQueue for processor sharing`).
 - Chapter 6 is now only the reference of the `.pqs` format.
+- The diagrams of chapter 2 are redrawn with the class names and the current components (`Router`, statistics, plots, examples). They are made by `Documentation/Images/make_diagrams.py`, so they can be redrawn without draw.io; the `.drawio` files are removed.
 - The documentation tests also run chapters 10 and 11; chapter 10 explains the `Router` example step by step.
 
 ## [0.4.0] - 2026-12-06
