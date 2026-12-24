@@ -86,7 +86,7 @@ All other keys are passed to the node's constructor as keyword arguments:
 | `PSQueue` | the same as `Queue` (the discipline must be `"PS"`), plus `quantum` |
 | `FlowSplitter` | `probability_list`, `seed`, `class_probabilities` |
 | `Router` | `policy` (`"shortest_queue"`, `"round_robin"`, `"jiq"` or `"jsq_d"`), `seed`, `d` (`"jsq_d"` only), `jiq_fallback` (`"jiq"` only: `"shortest_queue"` or `"random"`) |
-| `MultiQueue` | `lines`, `servers`, `routing` (`"jsq"`, `"jiq"`, `"jsq_d"` or `"random"`), `d`, `when_sampled_full`, `jiq_fallback`, `seed`, `service_process` (one name or a list, one per server), `distribution_param` (one dict or a list), `service_discipline` (`"FIFO"` or `"PRIO"`), `server_rules` (a list of dicts, one per server), `waiting_room_capacity` (one value or a list, one per line), `total_capacity`, `stat_indicator` |
+| `MultiQueue` | `lines`, `servers`, `routing` (`"jsq"`, `"jiq"`, `"jsq_d"` or `"random"`), `d`, `when_sampled_full`, `jiq_fallback`, `seed`, `service_process` (one name or a list, one per server), `distribution_param` (one dict or a list), `service_discipline` (`"FIFO"` or `"PRIO"`), `server_rules` (a list of dicts, one per server), `waiting_room_capacity` (one value or a list, one per line), `total_capacity`, `jockeying`, `jockey_threshold`, `stat_indicator` |
 | `SectionEdge` | `stat_indicator` |
 | a sub-network class | none besides `id` and `name` |
 
