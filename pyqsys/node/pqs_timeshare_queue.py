@@ -99,6 +99,8 @@ class PSQueue(Node):
 
         # log the customer event 
         the_customer.add_event(self, "EVENT_ENTER_QUEUE", time)
+        # nobody is interrupted here: ignore a mark left by an earlier node
+        the_customer._preempted = False
 
         # Admission: a customer is rejected only when every server is busy AND
         # the waiting room is full (None = unlimited, 0 = no waiting room).

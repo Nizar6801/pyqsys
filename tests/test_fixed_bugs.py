@@ -317,3 +317,36 @@ def test_run_cqn_accepts_an_integer_horizon():
     q = make_queue(1)
     qs.add_queue(q, q)
     qs.run_CQN(2, 10)  # used to require 10.0
+
+
+# --- the "interrupted" flag must not follow a customer to the next node ------------
+
+@pytest.mark.parametrize("interruption", ["preemption", "breakdown"])
+def test_an_interrupted_customer_is_measured_normally_at_the_next_node(interruption):
+    """A Queue marks a customer it interrupts (preemption, or a breakdown of its
+    server) so that its own statistics count the whole demand as service. The
+    mark used to stay on the customer: a PSQueue further on then took the
+    customer's service there as the demand and the rest as waiting. With 50
+    places, the PSQueue admits everyone at once: every wait there must be 0."""
+    from pyqsys import Generator, Queue
+    qs = QueueSystem()
+    after = PSQueue("AFTER", server_capacity=50, stat_indicator=True,
+                    distribution_param={"scale": 0.5, "seed": 9})
+    qs.add_ps_queue(after)
+    if interruption == "preemption":
+        first = Queue("FIRST", service_discipline=Discipline.PRIO_PREEMPTIVE, stat_indicator=True,
+                      distribution_param={"scale": 1, "seed": 5})
+    else:
+        first = Queue("FIRST", stat_indicator=True, distribution_param={"scale": 1, "seed": 5},
+                      breakdown_param={"scale": 5, "seed": 6}, repair_param={"scale": 0.5, "seed": 7})
+    qs.add_queue(first, after)
+    for priority, rate in enumerate((0.3, 0.4)):
+        qs.add_generator(Generator("G%d" % priority, priority=priority,
+                                   distribution_param={"scale": 1 / rate, "seed": 30 + priority}), first)
+    spy = ExitSpy(after)
+    qs.run(until=2000)
+    kinds = {"preemption": "EVENT_PREEMPT", "breakdown": "EVENT_INTERRUPTED"}
+    hit = [c for _, c, _, _ in spy.records if any(e["type"] == kinds[interruption] for e in c.events)]
+    assert len(hit) > 20                                   # interruptions did happen
+    rows = after.get_metrics("Basic")[1][1:]
+    assert len(rows) > 500 and all(row[1] == 0 for row in rows)
