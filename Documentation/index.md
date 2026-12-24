@@ -34,7 +34,7 @@ print("L =", round(s["L"], 2), " W =", round(s["W"], 2))    # theory: L = 4, W =
 | learn with exercises | the [notebooks](notebooks.md): a first queue, pooling servers, how long to simulate, a call centre |
 | understand how pyqsys works | [Introduction](1_Introduction.md), [System overview](2_System_Overview.md), [Simulation step by step](3_simulation step by step.md) |
 | get results you can trust | [Statistics](5_statistics.md): warm-up, replications, confidence intervals |
-| model real systems | [Classes and priorities](7_classes_and_priorities.md), [Impatient customers](9_impatience_and_arrival_rates.md), [Routing and blocking](10_routing_and_blocking.md), [Breakdowns, vacations, batches](11_breakdowns_vacations_batches.md) |
+| model real systems | [Classes and priorities](7_classes_and_priorities.md), [Impatient customers](9_impatience_and_arrival_rates.md), [Routing and blocking](10_routing_and_blocking.md), [Breakdowns, vacations, batches](11_breakdowns_vacations_batches.md), [Several lines, a pool of servers](12_multi_queue.md) |
 | write models as text files | [The .pqs format](6_pqs_format.md) |
 
 The source code, the examples and the tests are on [GitHub](https://github.com/Nizar6801/pyqsys).

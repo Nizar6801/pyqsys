@@ -41,7 +41,8 @@ They are the building blocks of a network. They all derive from the class `Node`
 
 * **PSQueue**: a processor-sharing (time-sharing) queue. The customers in service share the server, in small time slices (quanta).
 * **FlowSplitter**: sends each incoming customer to one of several nodes, chosen at random with the given probabilities (they must add up to 1), possibly different for each customer class.
-* **Router**: sends each incoming customer to one of several queues, chosen from the state of the network: the shortest queue, or each in turn ([chapter 10](10_routing_and_blocking.md)).
+* **Router**: sends each incoming customer to one of several queues, chosen from the state of the network: the shortest queue, each in turn, an idle queue, or the shorter of d drawn at random ([chapter 10](10_routing_and_blocking.md)).
+* **MultiQueue**: several waiting lines served by a shared pool of servers, with routing to the lines, a service law per server and capacities per line and for the node ([chapter 12](12_multi_queue.md)).
 * **SectionEdge**: measures one part ("section") of the network, between a start and an end: the number of customers inside it and the time they spend in it.
 * **SubNetwork**: a network of nodes used as one node (a "station") of a larger network.
 

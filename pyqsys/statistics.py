@@ -337,6 +337,7 @@ def batch_means(node, batches=20, warmup=0.0, end_time=None, confidence=0.95):
     # time averages over equal slices of [start, end], in one pass over the
     # recorded intervals (vectorised)
     from pyqsys.node.pqs_queue import Queue
+    from pyqsys.node.pqs_multi_queue import MultiQueue
     from pyqsys.node.pqs_nt_section_edge import SectionEdge
     intervals = np.array(node.metrics_2.intervals(end), dtype=float)
     departures = np.array([row[0] for row in node.get_metrics("Basic")[1][1:]], dtype=float)
@@ -356,7 +357,7 @@ def batch_means(node, batches=20, warmup=0.0, end_time=None, confidence=0.95):
         waiting, in_service = intervals[:, 2], intervals[:, 3]
         series.setdefault("L", []).append(float(np.dot(overlap, waiting + in_service)) / width)
         series.setdefault("Lq", []).append(float(np.dot(overlap, waiting)) / width)
-        if isinstance(node, Queue):
+        if isinstance(node, (Queue, MultiQueue)):
             busy = float(np.dot(overlap, in_service)) / width / node.server_capacity
         else:      # processor sharing: fraction of time the queue is not empty
             busy = float(overlap[(waiting + in_service) > 0].sum()) / width

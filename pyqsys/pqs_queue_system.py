@@ -155,6 +155,12 @@ class QueueSystem():
         """
         self.queue_network.add_flow_splitter(node, destination_list)
 
+    def add_multi_queue(self, node, destination: Node = None, rejection_destination: Node = None):
+        """Add a MultiQueue (n waiting lines served by m servers). destination:
+        the next node after service (None: the customer leaves);
+        rejection_destination: where rejected customers go (None: they leave)."""
+        self.queue_network.add_multi_queue(node, destination, rejection_destination)
+
     def add_router(self, node, destination: list):
         """Add a Router (state-dependent routing: shortest queue, round robin, JIQ, JSQ(d))
         with the list of nodes it chooses from. They must already be added."""
