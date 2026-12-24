@@ -2,14 +2,16 @@
 
 A `Queue` has one waiting line and its own servers. A `Router` in front of several queues (chapter 10) gives several lines, but each line keeps its own servers. A `MultiQueue` puts **n waiting lines** and **m servers** in one node, and the number of lines and the number of servers may differ. Examples are a bank with three lines in front of four tellers, or a set of check-in desks.
 
-This chapter covers the first version of the node:
+The node has:
 
 - the routing of arriving customers to a line: `"jsq"`, `"jiq"`, `"jsq_d"` or `"random"`;
 - one service law for every server, or one per server;
 - a capacity per line and for the whole node, with the rejections counted by cause;
-- the usual statistics for the node, and the same statistics for each line.
+- **server rules**: servers that take customers only from some lines, and servers reserved for some priorities (`exclusive`) or that serve them first (`preferred`);
+- the `FIFO` and `PRIO` disciplines;
+- the usual statistics for the node, the same statistics for each line, and results per priority.
 
-Every server serves every line, in order of arrival. Servers reserved for some customers, priorities and customers who change lines will come in later versions (see the end of the chapter).
+Customers who change lines and preemption will come in later versions (see the end of the chapter).
 
 ## A first example
 
@@ -41,21 +43,87 @@ rejected per time unit: 0.013
 
 - `add_multi_queue(node, destination, rejection_destination)` adds the node, like `add_queue`. Both destinations are optional; without them, customers leave the system.
 - The summary has every measure of a queue (chapter 5) for the whole node, plus `lines`, a list with one summary per line.
-- A free teller takes the customer who joined their line first. With tellers that serve every line, the lines therefore do not change the order of service: the node behaves like one M/M/4 queue (W = 1.75 without a capacity), and every line has the same W.
+- A free teller takes the customer who joined their line first. With tellers that serve every line (no server rules), the lines therefore do not change the order of service: the node behaves like one M/M/4 queue (W = 1.75 without a capacity), and every line has the same W.
 - When several tellers are free, the one with the lowest number takes the customer (ordered entry). That is why teller 0 is the busiest.
 
 ## Routing: which line does a customer join?
 
-A customer who finds a free server starts at once. Otherwise, the customer joins one of the lines that still have room, chosen by `routing`:
+A customer can only join a line that has a server allowed to serve them (see the server rules below), and that has room or a free server. Among those lines, `routing` chooses:
 
 | `routing` | Line joined |
 |---|---|
 | `"jsq"` (default) | the line with the fewest customers (waiting, plus in service coming from that line); ties at random |
-| `"jiq"` | a line with a free server and nobody waiting. If there is none, `jiq_fallback` decides: `"jsq"` (default) or `"random"` |
+| `"jiq"` | a line with a free server for this customer and nobody waiting. If there is none, `jiq_fallback` decides: `"jsq"` (default) or `"random"` |
 | `"jsq_d"` | draw `d` lines (default 2) among all n, and join the shortest of those with room. If none of them has room, `when_sampled_full` decides: `"reject"` (default) or `"any_line"` (JSQ over every line with room) |
 | `"random"` | any line with room, uniformly |
 
+If the chosen line has a free server for this customer, the service starts at once; otherwise the customer waits in that line. A full line is never chosen: with `"random"` routing and a capacity per line, a customer who would have found a full line goes to another one, so the lines are not independent M/M/1/K queues.
+
 `seed` drives every random choice of the routing (ties, samples, random lines), so seeded runs are reproducible.
+
+## Server rules: lines and priorities
+
+By default every server is **general**: it serves every line and every customer. `server_rules` gives one rule per server, as a dict (`{}` = general):
+
+| Key | Meaning |
+|---|---|
+| `lines` | the lines the server takes customers from, e.g. `[0]` or `[1, 2]`. Missing: all lines |
+| `priorities` and `mode` | `"exclusive"`: the server serves **only** these priorities, and stays idle otherwise. `"preferred"`: it serves them **first**, and the others when none of these is waiting |
+
+A customer's priority is set by its `Generator(..., priority=p)`; a lower number is a higher priority, as in chapter 7. A server that may serve a customer from a line is **eligible** for them.
+
+Servers fixed to lines model separate counters. Here servers 0 and 1 take line 0, and server 2 takes line 1:
+
+```python no-run
+MultiQueue("desks", lines=2, servers=3, server_rules=[{"lines": [0]}, {"lines": [0]}, {"lines": [1]}])
+```
+
+Every line must have at least one server that takes customers from it; otherwise creating the node fails. A customer whose priority no server may serve is rejected (`line_full`).
+
+**Which server takes an arriving customer.** Among the free eligible servers: one exclusive to the customer's priority, then one preferring it, then a general one, then one preferring other priorities; the lowest number first in each group. This keeps the general servers free for everybody.
+
+**Which customer a free server takes.** It looks at the customers waiting in its lines that it may serve. A `preferred` server keeps those of its priorities, if any is waiting. With `service_discipline=Discipline.PRIO`, it keeps the best priority. Then it takes the one who joined their line first (ties: the lowest line number). An exclusive server therefore looks inside the lines: a priority-0 customer who is third in line is served before the two people in front.
+
+### Example: business customers
+
+Four tellers and one line. Business customers (priority 0) arrive at rate 0.8 and the others (priority 1) at rate 2.2; a service takes 1 on average. The function returns the mean waiting time of each priority, from `by_priority`:
+
+```python
+from pyqsys import Discipline
+
+def bank(server_rules=None, discipline=Discipline.FIFO, until=20000):
+    qs = QueueSystem()
+    node = MultiQueue("bank", servers=4, distribution_param={"scale": 1, "seed": 2},
+                      service_discipline=discipline, server_rules=server_rules,
+                      stat_indicator=True)
+    qs.add_multi_queue(node)
+    qs.add_generator(Generator("business", distribution_param={"scale": 1 / 0.8, "seed": 3},
+                               priority=0), node)
+    qs.add_generator(Generator("others", distribution_param={"scale": 1 / 2.2, "seed": 4},
+                               priority=1), node)
+    qs.run(until=until)
+    by_priority = qs.summary(warmup=200)["bank"]["by_priority"]
+    return round(by_priority[0]["Wq"], 2), round(by_priority[1]["Wq"], 2)
+
+business = {"priorities": [0], "mode": "exclusive"}
+print("all general, FIFO :", bank())
+print("all general, PRIO :", bank(discipline=Discipline.PRIO))
+print("1 exclusive teller:", bank([business, {}, {}, {}]))
+print("1 preferred teller:", bank([dict(business, mode="preferred"), {}, {}, {}]))
+```
+
+```text
+all general, FIFO : (0.53, 0.53)
+all general, PRIO : (0.16, 0.67)
+1 exclusive teller: (0.39, 1.02)
+1 preferred teller: (0.39, 0.55)
+```
+
+(Runs ten times longer give the same values within 0.02.)
+
+- **PRIO** helps business customers the most: every teller serves them first.
+- **An exclusive teller** cuts their wait by a quarter, but the other customers wait twice as long: three tellers do all their work, and the fourth often stays idle.
+- **A preferred teller** gives business customers the same gain, and costs the others almost nothing: the teller serves them whenever no business customer is waiting.
 
 ## One service law per server
 
@@ -93,7 +161,7 @@ Capacities count **waiting** customers only, as in a `Queue`. A customer who sta
 - `waiting_room_capacity`: per line, one value for all the lines or a list with one value per line (`None` = no limit, `0` = no waiting).
 - `total_capacity`: waiting customers in the whole node (`None` = no limit).
 
-A customer is rejected when every server is busy and either the node is full (`node_full`) or no line has room (`line_full`; with `"jsq_d"` and `when_sampled_full="reject"`, also when none of the sampled lines has room). Rejected customers go to the `rejection_destination`, or leave. The summary counts them in `rejected` and `blocking_probability` as for a queue, and gives `rejection_rate`, `rejection_line_full` and `rejection_node_full`: the rejections per time unit, in total and by cause.
+A customer is rejected when no line has a free server for them and either the node is full (`node_full`) or none of the lines they may join has room (`line_full`; with `"jsq_d"` and `when_sampled_full="reject"`, also when none of the sampled lines has room; and when no server may serve their priority). Rejected customers go to the `rejection_destination`, or leave. The summary counts them in `rejected` and `blocking_probability` as for a queue, and gives `rejection_rate`, `rejection_line_full` and `rejection_node_full`: the rejections per time unit, in total and by cause.
 
 With one line, m servers and a waiting capacity of K − m, the node is an M/M/m/K queue.
 
@@ -106,8 +174,9 @@ With one line, m servers and a waiting capacity of K − m, the node is an M/M/m
 | `lines` | one summary per line: `L`, `Lq`, `W`, `Wq`, `throughput`, `arrivals`, `N_max`, ... Its `utilization` is `None`: the servers belong to the node |
 | `rejection_rate` | rejections per time unit |
 | `rejection_line_full`, `rejection_node_full` | the same, by cause |
+| `by_priority` | for each priority: `W`, `Wq`, `waiting_probability`, `throughput`, `departures`, `rejected`, `customers_measured` |
 
-`number_distribution()`, `times()`, `replicate()`, `compare()`, `batch_means()` and the plots work on a `MultiQueue` as on a `Queue`, for the whole node. `replicate()` gives confidence intervals for the numbers of the node, not for the `lines` list.
+`number_distribution()`, `times()`, `replicate()`, `compare()`, `batch_means()` and the plots work on a `MultiQueue` as on a `Queue`, for the whole node. `replicate()` gives confidence intervals for the numbers of the node, not for `lines` or `by_priority`.
 
 ## In a .pqs file
 
@@ -124,6 +193,8 @@ The type is `MultiQueue`. Lists are written as in Python:
     waiting_room_capacity: [3, 3, 5]
     service_process: ["M", "D"]
     distribution_param: [{"scale": 1, "seed": 1}, {"value": 0.5}]
+    service_discipline: "PRIO"
+    server_rules: [{"priorities": [0], "mode": "preferred"}, {"lines": [1, 2]}]
     stat_indicator: True
 <G@Generator>:
     id: "g"
@@ -141,8 +212,7 @@ In the `<Network>` section, a `MultiQueue` takes a `destination` and a `rejectio
 
 The design (`Documentation/design_multi_queue.md`) adds, in later versions:
 
-- **server rules**: servers that serve only some lines, servers reserved for some priorities (`exclusive`) or that serve them first (`preferred`), and the `PRIO` discipline;
 - **jockeying**: a customer at the end of a long line moves to a shorter one;
 - **preemption**: a high-priority customer interrupts a lower-priority one.
 
-Until then, every server serves every line, in FIFO order. `MultiQueue` has no breakdowns, vacations, balking or reneging, and SPT or BIFS cannot be used: the service time depends on the server, which is only known when the service starts.
+`MultiQueue` has no breakdowns, vacations, balking or reneging, and SPT or BIFS cannot be used: the service time depends on the server, which is only known when the service starts.

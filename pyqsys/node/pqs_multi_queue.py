@@ -1,14 +1,12 @@
 """MultiQueue: n waiting lines served by a pool of m servers, in one node.
 
-Design: Documentation/design_multi_queue.md. This is phase 2 (the core):
-every server is general (serves every line and every customer), FIFO order.
-Server rules, priorities, jockeying and preemption come in later phases.
+Design: Documentation/design_multi_queue.md. Phases 2 and 3: lines, servers,
+routing, capacities, server rules (lines, exclusive / preferred priorities)
+and the FIFO and PRIO disciplines. Jockeying and preemption come later.
 """
-import heapq
-
 from numpy import random
 
-from pyqsys.node.pqs_queue import _check_waiting_room_capacity, _queue_metrics_2
+from pyqsys.node.pqs_queue import _check_waiting_room_capacity, _mean, _queue_metrics_2
 from pyqsys.node.pqs_queue_network_abstract_object import Node
 from pyqsys.node.routing import join_idle, join_shortest, pick, sample_lines
 from pyqsys.pqs_customer import Customer
@@ -18,7 +16,9 @@ from pyqsys.pqs_distribution import Distribution, RandomGenerator, derived_rng
 ROUTINGS = ("jsq", "jiq", "jsq_d", "random")
 WHEN_SAMPLED_FULL = ("reject", "any_line")
 JIQ_FALLBACKS = ("jsq", "random")
-SUPPORTED_DISCIPLINES = (Discipline.FIFO,)
+SUPPORTED_DISCIPLINES = (Discipline.FIFO, Discipline.PRIO)
+RULE_KEYS = ("priorities", "mode", "lines")
+MODES = ("exclusive", "preferred")
 
 # random streams derived from a shared service seed, one per server after the first
 _SERVER_STREAM = 100
@@ -44,11 +44,96 @@ def _per_item(value, count, what, name, node, is_single):
     return list(value)
 
 
+class ServerRule:
+    """What one server may do: the lines it takes customers from (None = all)
+    and, with a mode, the priorities it serves only (exclusive) or first
+    (preferred)."""
+
+    def __init__(self, lines=None, priorities=None, mode=None):
+        self.lines = lines
+        self.priorities = priorities
+        self.mode = mode
+
+    def serves_line(self, line):
+        return self.lines is None or line in self.lines
+
+    def allows(self, priority):
+        return self.mode != "exclusive" or priority in self.priorities
+
+    def group(self, priority):
+        """Order in which free servers take a customer of this priority:
+        0 exclusive to it, 1 preferring it, 2 general, 3 preferring others."""
+        if self.mode is None:
+            return 2
+        if priority in self.priorities:
+            return 0 if self.mode == "exclusive" else 1
+        return 3
+
+
+def _check_rules(server_rules, n, m, name):
+    """A ServerRule per server, from None or a list of m dicts."""
+    if server_rules is None:
+        return [ServerRule() for _ in range(m)]
+    if not isinstance(server_rules, (list, tuple)):
+        raise TypeError("MultiQueue '%s': server_rules must be a list of %d dicts (one per "
+                        "server), got %r" % (name, m, server_rules))
+    if len(server_rules) != m:
+        raise ValueError("MultiQueue '%s': server_rules has %d entries, but there are %d servers"
+                         % (name, len(server_rules), m))
+    rules = []
+    for k, rule in enumerate(server_rules):
+        where = "MultiQueue '%s', server %d" % (name, k)
+        if rule is None:
+            rule = {}
+        if not isinstance(rule, dict):
+            raise TypeError("%s: a server rule must be a dict, got %r" % (where, rule))
+        unknown = sorted(set(rule) - set(RULE_KEYS))
+        if unknown:
+            raise ValueError("%s: unknown key(s) %s in the server rule (use %s)"
+                             % (where, ", ".join(map(repr, unknown)), ", ".join(RULE_KEYS)))
+        if ("priorities" in rule) != ("mode" in rule):
+            raise ValueError("%s: 'priorities' and 'mode' go together" % where)
+        priorities = mode = lines = None
+        if "mode" in rule:
+            mode = rule["mode"]
+            if mode not in MODES:
+                raise ValueError("%s: unknown mode %r (use %s)" % (where, mode, ", ".join(MODES)))
+            priorities = rule["priorities"]
+            if isinstance(priorities, (str, bytes)) or not isinstance(priorities, (list, tuple)) \
+                    or not priorities or not all(isinstance(x, int) and not isinstance(x, bool)
+                                                  for x in priorities):
+                raise ValueError("%s: priorities must be a non-empty list of whole numbers, "
+                                 "got %r" % (where, priorities))
+            priorities = frozenset(priorities)
+        if "lines" in rule:
+            lines = rule["lines"]
+            if isinstance(lines, (str, bytes)) or not isinstance(lines, (list, tuple)) or not lines \
+                    or not all(isinstance(x, int) and not isinstance(x, bool) and 0 <= x < n
+                               for x in lines):
+                raise ValueError("%s: lines must be a non-empty list of line numbers 0..%d, "
+                                 "got %r" % (where, n - 1, lines))
+            lines = frozenset(lines)
+        rules.append(ServerRule(lines, priorities, mode))
+    unserved = [i for i in range(n) if not any(r.serves_line(i) for r in rules)]
+    if unserved:
+        raise ValueError("MultiQueue '%s': no server takes customers from line(s) %s: add them "
+                         "to a server's 'lines'" % (name, ", ".join(map(str, unserved))))
+    return rules
+
+
 class MultiQueue(Node):
     """n waiting lines and m servers in one node (n and m may differ).
 
-    An arriving customer who finds a free server starts at once; otherwise it
-    joins a line chosen by `routing`, if there is room:
+    Server rules (server_rules, one dict per server, {} = a general server):
+    "lines": the lines the server takes customers from (default: all);
+    "priorities" with "mode": "exclusive" serves only these priorities (and
+    stays idle otherwise), "preferred" serves them first. A server is
+    *eligible* for a customer of line i if it takes customers from line i and
+    its mode allows the customer's priority (lower number = higher priority).
+
+    An arriving customer can only join a line with an eligible server. If the
+    line chosen by `routing` has a free eligible server, the customer starts
+    at once; otherwise it waits there, if there is room:
 
     - "jsq": the line with the fewest customers (waiting + in service from that
       line); ties at random.
@@ -59,9 +144,16 @@ class MultiQueue(Node):
       (default) or "any_line" (JSQ over all the lines with room).
     - "random": any line with room.
 
-    A server that becomes free takes the waiting customer who joined their line
-    first (compares the heads of the lines; ties: the lowest line number).
-    Free servers are taken lowest number first (ordered entry).
+    "jiq" counts a line as idle when it has a free eligible server and nobody
+    waiting. Lines with no room, or no eligible server, are never chosen.
+
+    A server that becomes free looks at the customers waiting in its lines
+    that it may serve; a preferred server keeps those of its priorities if
+    there are any; with PRIO, the best priority; then it takes the one who
+    joined their line first (ties: the lowest line number).
+    Among free eligible servers, a customer takes one exclusive to its
+    priority, then one preferring it, then a general one, then one
+    preferring other priorities; the lowest number first in each group.
 
     Args:
         lines, servers: n and m.
@@ -70,13 +162,14 @@ class MultiQueue(Node):
             of the server that takes the customer. With one shared
             distribution_param, server 0 uses its seed and the others streams
             derived from it.
-        service_discipline: Discipline.FIFO (PRIO comes with server rules).
+        service_discipline: Discipline.FIFO or Discipline.PRIO.
+        server_rules: None (every server general) or a list of m dicts.
         waiting_room_capacity: waiting customers per line, one value or a list
             of n (None = no limit, 0 = no waiting).
         total_capacity: waiting customers in the whole node (None = no limit).
         seed: the routing choices (ties, samples, random lines).
         stat_indicator: collect statistics; summary() adds "lines" (one summary
-            per line) and the rejections by cause.
+            per line), the rejections by cause and "by_priority".
 
     Add it with QueueSystem.add_multi_queue(node, destination, rejection_destination).
     """
@@ -84,7 +177,7 @@ class MultiQueue(Node):
     def __init__(self, name, lines=1, servers=1, routing="jsq", d=None,
                  when_sampled_full=None, jiq_fallback=None, seed=None,
                  service_process=Distribution.M, distribution_param=None,
-                 service_discipline=Discipline.FIFO,
+                 service_discipline=Discipline.FIFO, server_rules=None,
                  waiting_room_capacity=None, total_capacity=None,
                  stat_indicator=False):
         super(MultiQueue, self).__init__(name)
@@ -124,7 +217,7 @@ class MultiQueue(Node):
 
         # service
         if service_discipline not in SUPPORTED_DISCIPLINES:
-            raise ValueError("MultiQueue '%s' supports only the FIFO discipline for now, got %s"
+            raise ValueError("MultiQueue '%s' supports the FIFO and PRIO disciplines, got %s"
                              % (name, service_discipline))
         self.service_discipline = service_discipline
         processes = _per_item(service_process, self.m, "server", "service_process", name,
@@ -133,6 +226,8 @@ class MultiQueue(Node):
         params = _per_item(distribution_param, self.m, "server", "distribution_param", name,
                            lambda v: v is None or isinstance(v, dict))
         self.service_process = service_process
+        self.server_rules = _check_rules(server_rules, self.n, self.m, name)
+        self._reachable = {}                             # priority -> lines with an eligible server
         self.server_generators = []
         for k, (process, param) in enumerate(zip(processes, params)):
             if param is not None and not isinstance(param, dict):
@@ -157,13 +252,15 @@ class MultiQueue(Node):
         self.lines = [[] for _ in range(self.n)]        # waiting customers, in line-time order
         self._in_service = []                            # customers being served
         self._in_service_by_line = [0] * self.n
-        self._free_servers = list(range(self.m))         # a heap: lowest number first
+        self._server_free = [True] * self.m
 
         # statistics: the whole node, and each line
         self.metrics_2 = _queue_metrics_2(self.queue_name, stat_indicator)
         self.line_metrics = [_queue_metrics_2("%s[%d]" % (self.queue_name, i), stat_indicator)
                              for i in range(self.n)]
-        self._rejections = [] if stat_indicator else None   # (time, "line_full" | "node_full")
+        self._rejections = [] if stat_indicator else None   # (time, cause, priority)
+        # (departure time, arrival time, start time, priority) of each departure
+        self._departures = [] if stat_indicator else None
 
     # --- state seen by the rest of the library ----------------------------------
 
@@ -193,16 +290,36 @@ class MultiQueue(Node):
 
     # --- routing ---------------------------------------------------------------------
 
-    def _choose_line(self, candidates, server_free):
+    def lines_for(self, priority):
+        """The lines where a customer of this priority has an eligible server."""
+        lines = self._reachable.get(priority)
+        if lines is None:
+            lines = [i for i in range(self.n)
+                     if any(r.serves_line(i) and r.allows(priority) for r in self.server_rules)]
+            self._reachable[priority] = lines
+        return lines
+
+    def _free_server_for(self, priority, line):
+        """The free server that takes a customer of this priority from this
+        line (see the class doc for the order), or None."""
+        best = None
+        for k, rule in enumerate(self.server_rules):
+            if self._server_free[k] and rule.serves_line(line) and rule.allows(priority):
+                key = (rule.group(priority), k)
+                if best is None or key < best:
+                    best = key
+        return None if best is None else best[1]
+
+    def _choose_line(self, candidates, idle):
         """The line for an arriving customer, among the candidates (lines it may
-        join), or None if the routing rejects it (jsq_d, sampled lines full)."""
+        join), or None if the routing rejects it (jsq_d, sampled lines full).
+        idle[i]: line i has a free eligible server and nobody waiting."""
         lengths = [self.line_length(i) for i in range(self.n)]
         if self.routing == "random":
             return pick(candidates, self.rng)
         if self.routing == "jsq":
             return join_shortest(lengths, self.rng, candidates)
         if self.routing == "jiq":
-            idle = [server_free and not self.lines[i] for i in range(self.n)]
             return join_idle(idle, lengths, self.rng, self.jiq_fallback, candidates)
         allowed = set(candidates)
         sampled = [i for i in sample_lines(self.n, self.d, self.rng) if i in allowed]
@@ -219,19 +336,23 @@ class MultiQueue(Node):
             raise TypeError("expected a customer, got %s" % type(the_customer).__name__)
         the_customer.add_event(self, "EVENT_ENTER_QUEUE", time)
 
-        server_free = bool(self._free_servers)
-        if not server_free and self.total_capacity is not None \
-                and self._waiting() >= self.total_capacity:
+        priority = the_customer.priority
+        free = {i: self._free_server_for(priority, i) for i in self.lines_for(priority)}
+        node_full = self.total_capacity is not None and self._waiting() >= self.total_capacity
+        candidates = [i for i, server in free.items()
+                      if server is not None or (not node_full and self._room(i))]
+        if not candidates and node_full and any(server is None for server in free.values()):
             return self._schedule_reject(the_customer, "node_full", time)
-        candidates = [i for i in range(self.n) if server_free or self._room(i)]
-        line = self._choose_line(candidates, server_free) if candidates else None
+        idle = [free.get(i) is not None and not self.lines[i] for i in range(self.n)]
+        line = self._choose_line(candidates, idle) if candidates else None
         if line is None:
             return self._schedule_reject(the_customer, "line_full", time)
 
         the_customer._mq_line = line
         the_customer._mq_line_time = time
-        if server_free:
-            self._start(the_customer, heapq.heappop(self._free_servers), time)
+        the_customer._mq_arrival = time
+        if free[line] is not None:
+            self._start(the_customer, free[line], time)
         else:
             self.lines[line].append(the_customer)
         self.metrics_2.customer_arrival(self._waiting(), len(self._in_service), time, the_customer)
@@ -245,6 +366,7 @@ class MultiQueue(Node):
     def _start(self, the_customer, server, time):
         """Server `server` takes the customer now: draw its service time from
         that server's law. The start itself is an EVENT_START_PROC."""
+        self._server_free[server] = False
         the_customer._mq_server = server
         the_customer._mq_period = self.metrics_2.server_busy_start(server, time)
         the_customer.set_processing_time(float(self.server_generators[server].get_random()))
@@ -259,14 +381,35 @@ class MultiQueue(Node):
         the_customer._end_time = time + the_customer.processing_time
         self.schedule("EVENT_END_PROC", self, the_customer, the_customer._end_time)
 
-    def _next_customer(self):
-        """The waiting customer a free server takes: the earliest line time,
-        then the lowest line number. Removes it from its line."""
-        best = None
-        for i, line in enumerate(self.lines):
-            if line and (best is None or line[0]._mq_line_time < self.lines[best][0]._mq_line_time):
-                best = i
-        return self.lines[best].pop(0) if best is not None else None
+    def _next_customer(self, server):
+        """The waiting customer this server takes now, removed from its line,
+        or None: allowed customers, then (preferred server) its priorities,
+        then (PRIO) the best priority, then the earliest line time and the
+        lowest line number."""
+        rule = self.server_rules[server]
+        lines = range(self.n) if rule.lines is None else sorted(rule.lines)
+        if rule.mode is None and self.service_discipline == Discipline.FIFO:
+            # FIFO, general server: the earliest head of its lines
+            best = None
+            for i in lines:
+                line = self.lines[i]
+                if line and (best is None or
+                             line[0]._mq_line_time < self.lines[best][0]._mq_line_time):
+                    best = i
+            return self.lines[best].pop(0) if best is not None else None
+        allowed = [(c, i, j) for i in lines for j, c in enumerate(self.lines[i])
+                   if rule.allows(c.priority)]
+        if not allowed:
+            return None
+        if rule.mode == "preferred":
+            preferred = [x for x in allowed if x[0].priority in rule.priorities]
+            allowed = preferred or allowed
+        if self.service_discipline == Discipline.PRIO:
+            top = min(x[0].priority for x in allowed)
+            allowed = [x for x in allowed if x[0].priority == top]
+        # the first in (lines, positions) order among the earliest line times
+        customer, i, j = min(allowed, key=lambda x: (x[0]._mq_line_time, x[1], x[2]))
+        return self.lines[i].pop(j)
 
     def event_end(self, the_customer, time):
         if the_customer not in self._in_service:
@@ -279,11 +422,13 @@ class MultiQueue(Node):
         self.metrics_2.server_busy_end(the_customer._mq_period, time)
         the_customer._mq_server = None
 
-        following = self._next_customer()
+        self._server_free[server] = True
+        following = self._next_customer(server)
         if following is not None:
             self._start(following, server, time)          # the freed server takes it
-        else:
-            heapq.heappush(self._free_servers, server)
+        if self._departures is not None:
+            self._departures.append((time, the_customer._mq_arrival, the_customer._service_start,
+                                     the_customer.priority))
 
         self.metrics_2.customer_departure(self._waiting(), len(self._in_service), time,
                                           the_customer.events, self, the_customer)
@@ -300,7 +445,8 @@ class MultiQueue(Node):
         the_customer.add_event(self, "EVENT_REJECT", time)
         self.metrics_2.customer_rejection(time, the_customer)
         if self._rejections is not None:
-            self._rejections.append((time, getattr(the_customer, "_mq_reject", "line_full")))
+            self._rejections.append((time, getattr(the_customer, "_mq_reject", "line_full"),
+                                     the_customer.priority))
         self.send_to_next(time, self, the_customer, rejection_indicator=True)
 
     # --- statistics ------------------------------------------------------------------
@@ -312,7 +458,10 @@ class MultiQueue(Node):
             utilization is None, the servers belong to the node);
         rejection_rate, rejection_line_full, rejection_node_full: rejections
             per time unit, in total and by cause (no line with room for the
-            customer / the node's total_capacity reached).
+            customer / the node's total_capacity reached);
+        by_priority: for each priority seen, {W, Wq, waiting_probability,
+            throughput, departures, rejected, customers_measured} (same
+            window rules as the node's W and Wq).
         """
         result = self.metrics_2.summary(warmup, end_time, servers=self.m, target_wait=target_wait)
         end_time = result["end_time"]
@@ -322,14 +471,37 @@ class MultiQueue(Node):
             line = metrics.summary(warmup, end_time, servers=None, target_wait=target_wait)
             line["utilization"] = None
             lines.append(line)
-        causes = [cause for t, cause in self._rejections if warmup <= t <= end_time]
+        rejections = [(cause, p) for t, cause, p in self._rejections if warmup <= t <= end_time]
+        causes = [cause for cause, _ in rejections]
         result.update({
             "lines": lines,
             "rejection_rate": len(causes) / duration,
             "rejection_line_full": causes.count("line_full") / duration,
             "rejection_node_full": causes.count("node_full") / duration,
+            "by_priority": self._by_priority(warmup, end_time, rejections),
         })
         return result
+
+    def _by_priority(self, warmup, end_time, rejections):
+        duration = end_time - warmup
+        out = {}
+        priorities = {row[3] for row in self._departures} | {p for _, p in rejections}
+        for p in sorted(priorities):
+            rows = [r for r in self._departures if r[3] == p]
+            measured = [r for r in rows if r[1] >= warmup and r[0] <= end_time]
+            departures = sum(1 for r in rows if warmup <= r[0] <= end_time)
+            waits = [r[2] - r[1] for r in measured]
+            out[p] = {
+                "W": _mean([r[0] - r[1] for r in measured]),
+                "Wq": _mean(waits),
+                "waiting_probability": (sum(1 for w in waits if w > 1e-12) / len(waits)
+                                        if waits else None),
+                "throughput": departures / duration,
+                "departures": departures,
+                "rejected": sum(1 for _, q in rejections if q == p),
+                "customers_measured": len(measured),
+            }
+        return out
 
     def number_distribution(self, warmup=0.0, end_time=None):
         """p[n] = fraction of the time with n customers in the node."""
