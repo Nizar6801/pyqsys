@@ -5,6 +5,7 @@ from pyqsys.node.pqs_router import STATE_POLICIES, Router
 from pyqsys.node.pqs_nt_section_edge import SectionEdge
 from pyqsys.node.pqs_queue_network_abstract_object import Node
 from pyqsys.node.pqs_timeshare_queue import PSQueue
+from pyqsys.node.pqs_multi_queue import MultiQueue
 from pyqsys.pqs_customer import Customer
 from pyqsys.node.pqs_sub_queue_network import SubNetwork
 
@@ -189,6 +190,18 @@ class QueueNetwork():
         node.set_environment ( self.schedule, self.send_to_next)
         self._register(("QUEUE",node, destination_list,rejection_destination))
 
+    def add_multi_queue(self, node, destination=None, rejection_destination=None):
+        """Add a MultiQueue (n lines, m servers). destination: where its customers
+        go after service (None: they leave); rejection_destination: where the
+        rejected ones go (None: they leave)."""
+        if not isinstance(node, MultiQueue):
+            raise TypeError("expected a MultiQueue node, got %s" % type(node).__name__)
+        for name, value in (("destination", destination),
+                            ("rejection_destination", rejection_destination)):
+            if value is not None and not isinstance(value, Node):
+                raise TypeError("%s must be a node or None, got %s" % (name, type(value).__name__))
+        node.set_environment(self.schedule, self.send_to_next)
+        self._register(("QUEUE", node, [destination], rejection_destination))
 
     def add_flow_splitter(self, node : FlowSplitter, destination: list):
         """Add a new node of type 'flow_splitter' to the queue Network.
@@ -233,7 +246,8 @@ class QueueNetwork():
 
     def add_router(self, node, destination):
         """Add a Router, with the list of nodes it chooses from (already added).
-        Except with the "round_robin" policy, they must be queues (Queue or PSQueue),
+        Except with the "round_robin" policy, they must be queues (Queue, PSQueue
+        or MultiQueue),
         and with "jsq_d" there must be at least d of them."""
         if not isinstance(node, Router):
             raise TypeError("expected a Router node, got %s" % type(node).__name__)

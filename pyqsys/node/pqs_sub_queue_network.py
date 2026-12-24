@@ -1,6 +1,7 @@
 from pyqsys.node.pqs_queue import Queue
 from pyqsys.pqs_scheduler import SERVER_EVENTS
 from pyqsys.node.pqs_timeshare_queue import PSQueue
+from pyqsys.node.pqs_multi_queue import MultiQueue
 from pyqsys.node.pqs_queue_network_abstract_object import Node
 
 
@@ -48,6 +49,9 @@ class SubNetwork(Node):
         else:
             raise TypeError("a sub-network's add_queue takes a Queue or a PSQueue, got %s"
                             % type(queue).__name__)
+
+    def add_multi_queue(self, queue, destination=None, rejection_destination=None):
+        self._network.add_multi_queue(queue, destination, rejection_destination)
 
     def add_flow_splitter(self, queue, destination_list):
         self._network.add_flow_splitter(queue, destination_list)

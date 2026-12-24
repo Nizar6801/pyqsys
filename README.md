@@ -4,7 +4,7 @@
 
 A discrete-event simulator for **queueing systems and queueing networks**, in pure Python + NumPy.
 
-- **Nodes:** generators, queues (FIFO, FILO, SIRO, SPT, BIFS, priority with or without preemption), processor-sharing queues, flow splitters, sections, and reusable sub-networks
+- **Nodes:** generators, queues (FIFO, FILO, SIRO, SPT, BIFS, priority with or without preemption), processor-sharing queues, multi-line queues (n lines sharing m servers), flow splitters, sections, and reusable sub-networks
 - **Customer classes and priorities:** per-class W, Wq and throughput
 - **Impatient customers and busy hours:** balking, reneging (abandonment), arrival rates that vary over time
 - **Smarter routing:** join the shortest queue, round robin, join the idle queue, power of d choices (JSQ(d)), routing by customer class, blocking when the next queue is full
@@ -124,6 +124,7 @@ The chapters below also form a website (`pip install -e ".[docs]"`, then `mkdocs
 - [Impatient customers and time-varying arrivals](https://github.com/Nizar6801/pyqsys/blob/main/Documentation/9_impatience_and_arrival_rates.md)
 - [Routing policies and blocking](https://github.com/Nizar6801/pyqsys/blob/main/Documentation/10_routing_and_blocking.md)
 - [Breakdowns, vacations and batch arrivals](https://github.com/Nizar6801/pyqsys/blob/main/Documentation/11_breakdowns_vacations_batches.md)
+- [Several lines, a pool of servers (MultiQueue)](https://github.com/Nizar6801/pyqsys/blob/main/Documentation/12_multi_queue.md)
 - [Examples](https://github.com/Nizar6801/pyqsys/blob/main/examples/README.md): 16 runnable scripts, from M/M/1 to closed networks and confidence intervals. Example `.pqs` models: [`Test_pqs_files/`](https://github.com/Nizar6801/pyqsys/tree/main/Test_pqs_files)
 
 ## Running the tests

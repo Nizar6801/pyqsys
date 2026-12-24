@@ -21,6 +21,7 @@ from pyqsys.node.pqs_generator import Generator
 from pyqsys.node.pqs_nt_section_edge import SectionEdge
 from pyqsys.node.pqs_queue import Queue
 from pyqsys.node.pqs_router import Router
+from pyqsys.node.pqs_multi_queue import MultiQueue
 from pyqsys.node.pqs_sub_queue_network import SubNetwork
 from pyqsys.node.pqs_timeshare_queue import PSQueue
 from pyqsys.pqs_discipline import Discipline
@@ -287,7 +288,8 @@ def _parse_entries(source, body):
 # --- section 3: building ------------------------------------------------------
 
 _NODE_TYPES = {cls.__name__: cls for cls in
-               (Generator, Queue, PSQueue, FlowSplitter, SectionEdge, SubNetwork, Router)}
+               (Generator, Queue, PSQueue, FlowSplitter, SectionEdge, SubNetwork, Router,
+                MultiQueue)}
 
 
 def _loose(name):
@@ -297,10 +299,11 @@ def _loose(name):
 # how each kind of node is added to the main network, and to a sub-network
 _ADD_TO_NETWORK = {Generator: "add_generator", Queue: "add_queue", PSQueue: "add_ps_queue",
                    FlowSplitter: "add_flow_splitter", SectionEdge: "add_section_edge",
-                   SubNetwork: "add_sub_network", Router: "add_router"}
+                   SubNetwork: "add_sub_network", Router: "add_router",
+                   MultiQueue: "add_multi_queue"}
 _ADD_TO_SUBNETWORK = {Generator: "add_generator", Queue: "add_queue", PSQueue: "add_queue",
                       FlowSplitter: "add_flow_splitter", SectionEdge: "add_section_edge",
-                      Router: "add_router"}
+                      Router: "add_router", MultiQueue: "add_multi_queue"}
 
 # nodes whose destination is a list (section 3.2)
 _LIST_DESTINATIONS = (FlowSplitter, SectionEdge, Router)
