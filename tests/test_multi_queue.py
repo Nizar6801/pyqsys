@@ -337,8 +337,8 @@ def test_multi_queue_in_a_pqs_file():
     (dict(lines=3, waiting_room_capacity=[1, 2]), ValueError, "waiting_room_capacity has 2"),
     (dict(lines=2, waiting_room_capacity=[1, -1]), ValueError, "waiting_room_capacity must be"),
     (dict(total_capacity=-1), ValueError, "total_capacity must be a whole number >= 0"),
-    (dict(service_discipline=Discipline.PRIO_PREEMPTIVE), ValueError, "the FIFO and PRIO disciplines"),
-    (dict(service_discipline=Discipline.SIRO), ValueError, "the FIFO and PRIO disciplines"),
+    (dict(service_discipline=Discipline.SIRO), ValueError, "the FIFO, PRIO and PRIO_PREEMPTIVE"),
+    (dict(service_discipline=Discipline.SPT), ValueError, "the FIFO, PRIO and PRIO_PREEMPTIVE"),
 ])
 def test_validation(kwargs, error, message):
     kwargs.setdefault("distribution_param", {"scale": 1})

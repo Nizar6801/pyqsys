@@ -109,7 +109,7 @@ The plots need matplotlib (`pip install matplotlib`, or the `[plot]` extra).
 
 ## Documentation
 
-**Notebooks for learning** (with exercises): [a first queue](https://github.com/Nizar6801/pyqsys/blob/main/notebooks/01_first_queue.ipynb), [one queue or several?](https://github.com/Nizar6801/pyqsys/blob/main/notebooks/02_servers_and_pooling.ipynb), [how long to simulate](https://github.com/Nizar6801/pyqsys/blob/main/notebooks/03_how_long_to_simulate.ipynb), [a call centre](https://github.com/Nizar6801/pyqsys/blob/main/notebooks/04_call_centre.ipynb). See [`notebooks/`](https://github.com/Nizar6801/pyqsys/tree/main/notebooks).
+**Notebooks for learning** (with exercises): [a first queue](https://github.com/Nizar6801/pyqsys/blob/main/notebooks/01_first_queue.ipynb), [one queue or several?](https://github.com/Nizar6801/pyqsys/blob/main/notebooks/02_servers_and_pooling.ipynb), [how long to simulate](https://github.com/Nizar6801/pyqsys/blob/main/notebooks/03_how_long_to_simulate.ipynb), [a call centre](https://github.com/Nizar6801/pyqsys/blob/main/notebooks/04_call_centre.ipynb), [several lines, a pool of servers](https://github.com/Nizar6801/pyqsys/blob/main/notebooks/05_lines_and_servers.ipynb). See [`notebooks/`](https://github.com/Nizar6801/pyqsys/tree/main/notebooks).
 
 The chapters below also form a website (`pip install -e ".[docs]"`, then `mkdocs serve`).
 

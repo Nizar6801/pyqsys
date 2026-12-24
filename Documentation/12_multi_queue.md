@@ -8,11 +8,9 @@ The node has:
 - one service law for every server, or one per server;
 - a capacity per line and for the whole node, with the rejections counted by cause;
 - **server rules**: servers that take customers only from some lines, and servers reserved for some priorities (`exclusive`) or that serve them first (`preferred`);
-- the `FIFO` and `PRIO` disciplines;
+- the `FIFO`, `PRIO` and `PRIO_PREEMPTIVE` disciplines: with **preemption**, an urgent customer interrupts a less urgent one;
 - **jockeying**: customers who move from a long line to a shorter one;
 - the usual statistics for the node, the same statistics for each line, and results per priority.
-
-Preemption will come in a later version (see the end of the chapter).
 
 ## A first example
 
@@ -126,6 +124,47 @@ all general, PRIO : (0.16, 0.67)
 - **An exclusive teller** cuts their wait by a quarter, but the other customers wait twice as long: three tellers do all their work, and the fourth often stays idle.
 - **A preferred teller** gives business customers the same gain, and costs the others almost nothing: the teller serves them whenever no business customer is waiting.
 
+## Preemption: urgent customers interrupt the others
+
+With `service_discipline=Discipline.PRIO_PREEMPTIVE`, the node works as with `PRIO`, and in addition an arriving customer who finds no free server for them on their line **interrupts** a customer of lower priority:
+
+- the interrupted customer is the one with the lowest priority on a server that may serve the newcomer on that line; among several, the one who started last;
+- the interrupted customer goes back to the **head of their own line**, keeps their line time, and later **resumes** with the work they had left (in time units, whatever server takes them then);
+- a line where the newcomer can interrupt someone counts as having room. The interrupted customer goes back to their line even if it is full: capacities limit who gets in, not who comes back;
+- the interrupted customer gets an `EVENT_PREEMPT`, and the summary counts the `preemptions`.
+
+An emergency desk with 2 doctors: urgent patients (priority 0) arrive at rate 0.5, the others at rate 1.1, and a consultation takes 1 on average. The mean time in the system for each priority, and for everybody:
+
+```python
+def desk(discipline, until=60000):
+    qs = QueueSystem()
+    node = MultiQueue("desk", servers=2, distribution_param={"scale": 1, "seed": 2},
+                      service_discipline=discipline, stat_indicator=True)
+    qs.add_multi_queue(node)
+    qs.add_generator(Generator("urgent", distribution_param={"scale": 1 / 0.5, "seed": 3},
+                               priority=0), node)
+    qs.add_generator(Generator("normal", distribution_param={"scale": 1 / 1.1, "seed": 4},
+                               priority=1), node)
+    qs.run(until=until)
+    s = qs.summary(warmup=200)["desk"]
+    return round(s["by_priority"][0]["W"], 2), round(s["by_priority"][1]["W"], 2), round(s["W"], 2)
+
+for discipline in (Discipline.FIFO, Discipline.PRIO, Discipline.PRIO_PREEMPTIVE):
+    print(discipline, desk(discipline))
+```
+
+```text
+FIFO (2.75, 2.76, 2.76)
+PRIO (1.46, 3.34, 2.76)
+PRIO_PREEMPTIVE (1.05, 3.52, 2.75)
+```
+
+(Runs longer than this one: 1.47 and 3.4 with `PRIO`, 1.05 and 3.6 with preemption.)
+
+- The mean over everybody does not change: with exponential services, the servers do the same work in any order (M/M/2: W = 2.78).
+- `PRIO` serves urgent patients first, but they still wait for a consultation already started.
+- With preemption, urgent patients ignore the others completely: they see an M/M/2 queue of their own (W = 1.07). The others pay for it.
+
 ## Jockeying: moving to a shorter line
 
 With `jockeying=True`, customers change lines, as in a supermarket. After every arrival and every departure, while a line i has more customers than a line j by more than `jockey_threshold` (default 1), the **last** customer waiting in line i moves to the end of line j, if line j has room and a server that may serve them. Among several possible moves, the longest line goes first, then the shortest target; ties at random.
@@ -218,6 +257,7 @@ With one line, m servers and a waiting capacity of K − m, the node is an M/M/m
 | `lines` | one summary per line: `L`, `Lq`, `W`, `Wq`, `throughput`, `arrivals`, `N_max`, ... Its `utilization` is `None`: the servers belong to the node. With jockeying, a line's `W` and `Wq` start when the customer joined that line, and its `arrivals` include the customers who moved in |
 | `rejection_rate` | rejections per time unit |
 | `rejection_line_full`, `rejection_node_full` | the same, by cause |
+| `preemptions` | services interrupted by a higher priority (`PRIO_PREEMPTIVE`) |
 | `jockeys`, `jockey_rate` | moves between lines: their number, and per time unit. Each line also gives `jockeys_in` and `jockeys_out` |
 | `by_priority` | for each priority: `W`, `Wq`, `waiting_probability`, `throughput`, `departures`, `rejected`, `customers_measured` |
 
@@ -254,10 +294,6 @@ The type is `MultiQueue`. Lists are written as in Python:
 
 In the `<Network>` section, a `MultiQueue` takes a `destination` and a `rejection_destination`, like a `Queue`.
 
-## What comes next
-
-The design (`Documentation/design_multi_queue.md`) adds, in a later version:
-
-- **preemption**: a high-priority customer interrupts a lower-priority one.
+## Limits
 
 `MultiQueue` has no breakdowns, vacations, balking or reneging, and SPT or BIFS cannot be used: the service time depends on the server, which is only known when the service starts.

@@ -8,6 +8,7 @@ Jupyter notebooks for learning queueing theory with pyqsys. Each one compares th
 | [02_servers_and_pooling](02_servers_and_pooling.ipynb) | M/M/c, Erlang C, one shared queue vs separate queues vs the shortest queue |
 | [03_how_long_to_simulate](03_how_long_to_simulate.ipynb) | warm-up, replications, confidence intervals, run length |
 | [04_call_centre](04_call_centre.ipynb) | a case study: busy hours, impatient callers, staffing |
+| [05_lines_and_servers](05_lines_and_servers.ipynb) | several lines and a pool of servers (`MultiQueue`): separate vs shared lines, jockeying, priorities, preemption, reserved servers |
 
 Run them with:
 
