@@ -1,7 +1,7 @@
 from pyqsys.node.pqs_generator import Generator
 from pyqsys.node.pqs_queue import Queue
 from pyqsys.node.pqs_flow_splitter import FlowSplitter
-from pyqsys.node.pqs_router import Router
+from pyqsys.node.pqs_router import STATE_POLICIES, Router
 from pyqsys.node.pqs_nt_section_edge import SectionEdge
 from pyqsys.node.pqs_queue_network_abstract_object import Node
 from pyqsys.node.pqs_timeshare_queue import PSQueue
@@ -233,7 +233,8 @@ class QueueNetwork():
 
     def add_router(self, node, destination):
         """Add a Router, with the list of nodes it chooses from (already added).
-        With the "shortest_queue" policy, they must be queues (Queue or PSQueue)."""
+        Except with the "round_robin" policy, they must be queues (Queue or PSQueue),
+        and with "jsq_d" there must be at least d of them."""
         if not isinstance(node, Router):
             raise TypeError("expected a Router node, got %s" % type(node).__name__)
         if not isinstance(destination, list) or not destination:
@@ -244,9 +245,12 @@ class QueueNetwork():
             if x not in self._routes:
                 raise ValueError("destination '%s' must be added to the network before the node "
                                  "that sends customers to it" % x.get_queue_name())
-            if node.policy == "shortest_queue" and not hasattr(x, "list_waiting_customers"):
-                raise TypeError("router '%s': with the shortest_queue policy every destination "
-                                "must be a queue, got %s" % (node.get_queue_name(), type(x).__name__))
+            if node.policy in STATE_POLICIES and not hasattr(x, "list_waiting_customers"):
+                raise TypeError("router '%s': with the %s policy every destination must be a "
+                                "queue, got %s" % (node.get_queue_name(), node.policy, type(x).__name__))
+        if node.policy == "jsq_d" and node.d > len(destination):
+            raise ValueError("router '%s': d = %d but only %d destinations"
+                             % (node.get_queue_name(), node.d, len(destination)))
         node.set_environment(self.schedule, self.send_to_next)
         node.destinations = list(destination)
         self._register(("ROUTER", node, destination, None))

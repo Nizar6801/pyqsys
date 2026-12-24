@@ -4,6 +4,11 @@ All notable changes to PyQSys. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+### Added
+
+- **Two new `Router` policies** for many parallel queues. `"jiq"` (join the idle queue) sends a customer to a queue with a free server and nobody waiting; when there is none, `jiq_fallback` chooses `"shortest_queue"` (default) or `"random"`. `"jsq_d"` (the power of d choices) draws `d` queues at random (default 2) and joins the shortest of them. Both work in `.pqs` files. Chapter 10 compares them with random splitting and join the shortest queue.
+- `pyqsys.node.routing`: the routing rules (JSQ, JIQ, JSQ(d) sampling) as small functions, to be shared with the coming `MultiQueue` node.
+
 ## [0.5.0] - 2026-12-08
 
 One name for each class. The old lower-case names and spellings, kept until now so that code written for the first version kept working, are removed. Code that uses only the class names (`QueueSystem`, `Queue`, `Generator`, ...) runs unchanged, with the same results.

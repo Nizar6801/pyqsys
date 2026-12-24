@@ -156,7 +156,7 @@ class QueueSystem():
         self.queue_network.add_flow_splitter(node, destination_list)
 
     def add_router(self, node, destination: list):
-        """Add a Router (state-dependent routing: shortest queue, round robin)
+        """Add a Router (state-dependent routing: shortest queue, round robin, JIQ, JSQ(d))
         with the list of nodes it chooses from. They must already be added."""
         self.queue_network.add_router(node, destination)
 

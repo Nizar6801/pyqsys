@@ -3,7 +3,7 @@
 A `FlowSplitter` sends customers at random, with fixed probabilities. This chapter adds three ways to route that come closer to real systems:
 
 - different probabilities for each **customer class**;
-- a **Router** that looks at the network: join the shortest queue, or serve the queues in turn;
+- a **Router** that looks at the network: join the shortest queue, serve the queues in turn, join an idle queue, or compare a few queues drawn at random;
 - **blocking**: a customer who cannot enter a full queue waits where it is, instead of being lost.
 
 ## Routing by customer class
@@ -30,7 +30,7 @@ print("C1 classes:", sorted(s["C1"]["classes"]), "  C2 classes:", sorted(s["C2"]
 
 A class that is not listed uses `probability_list`, if one is given. Otherwise, a customer of that class is an error.
 
-## Router: join the shortest queue, round robin
+## Router: join the shortest queue, round robin, JIQ, JSQ(d)
 
 `Router(name, policy)` chooses the destination of each customer when it arrives:
 
@@ -38,6 +38,10 @@ A class that is not listed uses `probability_list`, if one is given. Otherwise, 
 |---|---|
 | `"shortest_queue"` | the queue with the fewest customers (waiting or being served); ties are broken at random, with the router's `seed` |
 | `"round_robin"` | each destination in turn: 1, 2, ..., n, 1, 2, ... |
+| `"jiq"` | join the idle queue: a queue with a free server and nobody waiting (several: at random). If there is none, `jiq_fallback` decides: `"shortest_queue"` (the default) or `"random"` (any queue, the textbook rule) |
+| `"jsq_d"` | the power of d choices: draw `d` different queues at random (default 2), and join the shortest of them; ties at random |
+
+Except for round robin, the destinations must be queues (`Queue` or `PSQueue`). A server that is broken down or on vacation is not free, so JIQ does not count a queue with such a server as idle.
 
 ### A first router
 
@@ -105,6 +109,43 @@ This short run prints about 1.9, 1.5 and 1.2; longer runs give 2.0, 1.55 and abo
 - **Random splitting** gives two independent M/M/1 queues: W = 1 / (μ − λ/2) = 2.
 - **Round robin** sends each queue every second customer. These arrivals are more regular (Erlang-2 inter-arrival times), which makes the waits shorter: the E2/M/1 queue gives W = 1.549.
 - **Join the shortest queue** comes closest to the shared queue: it almost never leaves a customer waiting while the other server is idle.
+
+### Many queues: JIQ and JSQ(d)
+
+Join the shortest queue must look at every queue for every customer. With hundreds of servers, as in a data centre, that is costly, and two cheaper rules are used instead:
+
+- **JIQ** only needs to know which servers are idle (each idle server can report itself), and picks blindly when none is;
+- **JSQ(d)** looks at only `d` queues drawn at random. Already with d = 2, the waits are far shorter than with random splitting: the fraction of queues with at least k customers falls like ρ^(2^k − 1) instead of ρ^k (Mitzenmacher, "the power of two choices").
+
+The function below builds 10 servers (rate 1 each) with arrivals at rate 9, a load of 0.9, and returns the mean time in the system for the node in front of the queues:
+
+```python
+from pyqsys import QueueSystem, Queue, Generator, FlowSplitter, Router
+
+def mean_wait(node, n=10, load=0.9, until=2000):
+    """n servers (rate 1 each), arrivals at rate load * n, `node` in front."""
+    qs = QueueSystem()
+    queues = [Queue("Q%d" % i, distribution_param={"scale": 1, "seed": 10 + i}, stat_indicator=True)
+              for i in range(n)]
+    for q in queues:
+        qs.add_queue(q)
+    if isinstance(node, FlowSplitter):
+        qs.add_flow_splitter(node, queues)
+    else:
+        qs.add_router(node, queues)
+    qs.add_generator(Generator("G", distribution_param={"scale": 1 / (load * n), "seed": 1}), node)
+    qs.run(until=until)
+    s = qs.summary(warmup=100)
+    served = sum(s[q.get_queue_name()]["throughput"] for q in queues)
+    return sum(s[q.get_queue_name()]["W"] * s[q.get_queue_name()]["throughput"] for q in queues) / served
+
+print("random W =", round(mean_wait(FlowSplitter("S", [0.1] * 10, seed=1)), 2))
+print("JIQ    W =", round(mean_wait(Router("R", "jiq", seed=1, jiq_fallback="random")), 2))
+print("JSQ(2) W =", round(mean_wait(Router("R", "jsq_d", seed=1, d=2)), 2))
+print("JSQ    W =", round(mean_wait(Router("R", "shortest_queue", seed=1)), 2))
+```
+
+This prints about 9.2, 2.4, 2.9 and 1.9 (runs ten times longer give 10.9, 2.5, 3.0 and 1.9). Random splitting gives ten M/M/1 queues at load 0.9, W = 10; one shared queue (M/M/10) would give W = 1.67. Looking at only two queues, or only at who is idle, removes most of the gap.
 
 ### In a .pqs file
 
