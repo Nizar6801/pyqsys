@@ -1,10 +1,11 @@
-"""Routing by customer class, Router policies (shortest queue, round robin),
+"""Routing by customer class, Router policies (shortest queue, round robin, JIQ, JSQ(d)),
 and blocking after service."""
 import pytest
 
 import theory
 from helpers import ExitSpy, assert_close, make_generator, make_queue
-from pyqsys import Discipline, FlowSplitter, Generator, Queue, QueueSystem, Router, replicate
+from pyqsys import Discipline, Distribution, FlowSplitter, Generator, PSQueue, Queue, QueueSystem, Router, replicate
+from pyqsys.node import pqs_router, routing
 
 
 # --- routing by customer class --------------------------------------------------
@@ -145,6 +146,176 @@ def test_shortest_queue_lies_between_pooling_and_random_splitting():
     assert jsq < 0.7 * theory.mm1(lam / 2, mu)["W"]                  # much better than random
 
 
+# --- Router: join the idle queue (JIQ) ---------------------------------------------
+
+def record_choices(router, queues, check):
+    """Wrap router.choose: check(queues, index) is stored for every customer."""
+    choices = []
+    original = router.choose
+
+    def recording_choose():
+        before = [(len(q.list_waiting_customers), len(q.list_customers_benning_served)) for q in queues]
+        index = original()
+        choices.append(check(before, index))
+        return index
+
+    router.choose = recording_choose
+    return choices
+
+
+def jsq_network(policy, lam, until, n=3, mu=1, servers=1, **router_kwargs):
+    qs = QueueSystem()
+    queues = [make_queue(mu, seed=10 + i, name="Q%d" % i, servers=servers) for i in range(n)]
+    for q in queues:
+        qs.add_queue(q)
+    r = Router("R", policy, seed=5, **router_kwargs)
+    qs.add_router(r, queues)
+    qs.add_generator(make_generator(lam), r)
+    return qs, r, queues
+
+
+@pytest.mark.parametrize("fallback", [None, "random"])
+def test_jiq_joins_an_idle_queue_when_there_is_one(fallback):
+    """Two servers per queue: a queue with one busy server and nobody waiting
+    is still idle (a free server)."""
+    qs, r, queues = jsq_network("jiq", 4.5, 1500, servers=2, jiq_fallback=fallback)
+
+    def check(before, index):
+        idle = [w == 0 and b < 2 for w, b in before]
+        lengths = [w + b for w, b in before]
+        if any(idle):
+            return idle[index]
+        if fallback is None:                                 # shortest_queue
+            return lengths[index] == min(lengths)
+        return True
+
+    choices = record_choices(r, queues, check)
+    qs.run(until=1500)
+    assert len(choices) > 5000 and all(choices)
+
+
+def test_jiq_random_fallback_does_not_always_join_the_shortest():
+    qs, r, queues = jsq_network("jiq", 2.8, 1500, jiq_fallback="random")
+    shortest = record_choices(r, queues, lambda before, i: sum(before[i]) ==
+                              min(sum(x) for x in before) or None)
+    qs.run(until=1500)
+    assert shortest.count(None) > 100                       # it sometimes joins a longer queue
+
+
+def test_jiq_sees_servers_that_are_down():
+    """A queue whose only server is on vacation is not idle."""
+    qs = QueueSystem()
+    away = Queue("AWAY", distribution_param={"scale": 0.1, "seed": 1},
+                 vacation_process=Distribution.D, vacation_param={"value": 1e9},
+                 stat_indicator=True)
+    here = make_queue(5, seed=2, name="HERE")
+    qs.add_queue(away)
+    qs.add_queue(here)
+    r = Router("R", "jiq", seed=3)
+    qs.add_router(r, [away, here])
+    qs.add_generator(make_generator(0.5), r)
+    qs.run(until=500)
+    s = qs.summary()
+    assert s["HERE"]["arrivals"] > 20 * max(1, s["AWAY"]["arrivals"])
+
+
+def test_jiq_with_processor_sharing_queues():
+    qs = QueueSystem()
+    queues = [PSQueue("P%d" % i, distribution_param={"scale": 1, "seed": i}, stat_indicator=True)
+              for i in range(2)]
+    for q in queues:
+        qs.add_ps_queue(q)
+    r = Router("R", "jiq", seed=1)
+    qs.add_router(r, queues)
+    qs.add_generator(make_generator(1), r)
+    qs.run(until=500)
+    s = qs.summary()
+    assert s["P0"]["departures"] > 100 and s["P1"]["departures"] > 100
+
+
+@pytest.mark.slow
+def test_jiq_lies_between_jsq_and_random():
+    """JIQ with the random fallback, 3 queues at load 0.8: it avoids idle
+    servers like JSQ but picks blindly once all are busy."""
+    def mean_w(policy, **kw):
+        qs, _, queues = jsq_network(policy, 2.4, 30_000, **kw)
+        qs.run(until=30_000)
+        s = qs.summary(warmup=100)
+        return sum(s[q.get_queue_name()]["W"] * s[q.get_queue_name()]["throughput"] for q in queues) / \
+            sum(s[q.get_queue_name()]["throughput"] for q in queues)
+
+    jsq = mean_w("shortest_queue")
+    jiq = mean_w("jiq", jiq_fallback="random")
+    assert 1.1 * jsq < jiq < 0.8 * theory.mm1(0.8, 1)["W"]
+
+
+# --- Router: power of d choices, JSQ(d) ----------------------------------------------
+
+def test_jsq_d_joins_the_shortest_of_its_sample():
+    qs, r, queues = jsq_network("jsq_d", 2.5, 1500, n=5, d=2)
+    samples = []
+    original = routing.sample_lines
+
+    def recording_sample(n, d, rng):
+        sample = original(n, d, rng)
+        samples.append(sample)
+        return sample
+
+    pqs_router.sample_lines = recording_sample
+    try:
+        choices = record_choices(r, queues, lambda before, i: (i, [sum(x) for x in before]))
+        qs.run(until=1500)
+    finally:
+        pqs_router.sample_lines = original
+    assert len(choices) == len(samples) > 3000
+    for sample, (index, lengths) in zip(samples, choices):
+        assert len(sample) == len(set(sample)) == 2
+        assert index in sample and lengths[index] == min(lengths[i] for i in sample)
+    assert any(lengths[index] > min(lengths) for _, (index, lengths) in zip(samples, choices))
+
+
+def test_jsq_d_with_d_equal_to_n_is_jsq():
+    """d = n samples every queue and draws nothing: the very same run as JSQ."""
+    results = []
+    for policy, kw in (("shortest_queue", {}), ("jsq_d", {"d": 3})):
+        qs, _, _ = jsq_network(policy, 2.5, 500, **kw)
+        qs.run(until=500)
+        s = qs.summary()
+        results.append([(s["Q%d" % i]["arrivals"], s["Q%d" % i]["W"]) for i in range(3)])
+    assert results[0] == results[1]
+
+
+def test_jsq_d_default_d_is_2():
+    assert Router("R", "jsq_d").d == 2
+
+
+@pytest.mark.slow
+def test_jsq_d_matches_the_mean_field_limit():
+    """50 queues at load 0.8 with JSQ(2): the fraction of queues with at least
+    k customers is close to rho^(2^k - 1) (Mitzenmacher; Vvedenskaya et al.),
+    far below rho^k for random splitting. Finite n is slightly above the limit."""
+    n, rho = 50, 0.8
+    qs, _, queues = jsq_network("jsq_d", rho * n, 400, n=n, d=2)
+    qs.run(until=400)
+    tail = [sum(sum(q.number_distribution(50)[k:]) for q in queues) / n for k in range(5)]
+    assert_close(tail[1], rho, 0.02, "P(N >= 1)")
+    assert_close(tail[2], rho ** 3, 0.05, "P(N >= 2)")
+    assert_close(tail[3], rho ** 7, 0.12, "P(N >= 3)")
+    assert tail[4] < 0.15 * rho ** 4                         # random splitting: rho^4
+
+
+def test_shared_routing_functions():
+    import numpy as np
+    rng = np.random.default_rng(0)
+    assert routing.join_shortest([3, 1, 2], rng) == 1
+    assert routing.join_shortest([3, 1, 2], rng, candidates=[0, 2]) == 2
+    assert routing.join_idle([False, True, False], [1, 0, 2], rng) == 1
+    assert routing.join_idle([False, False], [3, 1], rng) == 1
+    assert {routing.join_idle([False, False], [3, 1], rng, "random") for _ in range(50)} == {0, 1}
+    assert routing.sample_lines(4, 4, rng) == [0, 1, 2, 3]
+    assert all(len(set(routing.sample_lines(10, 3, rng))) == 3 for _ in range(50))
+
+
 def test_router_validation():
     with pytest.raises(ValueError, match="unknown policy"):
         Router("R", "fastest")
@@ -157,6 +328,23 @@ def test_router_validation():
         qs.add_router(Router("R", "shortest_queue"), [split])
     with pytest.raises(ValueError, match="must be added to the network"):
         qs.add_router(Router("R", "round_robin"), [make_queue(1, name="LATER")])
+    with pytest.raises(TypeError, match="with the jsq_d policy every destination must be a queue"):
+        qs.add_router(Router("R", "jsq_d", d=1), [split])
+    with pytest.raises(ValueError, match="d = 3 but only 1 destinations"):
+        qs.add_router(Router("R", "jsq_d", d=3), [q])
+
+
+@pytest.mark.parametrize("kwargs, message", [
+    (dict(policy="shortest_queue", d=2), "d is only used with the jsq_d policy"),
+    (dict(policy="jsq_d", d=0), "d must be a whole number >= 1"),
+    (dict(policy="jsq_d", d=1.5), "d must be a whole number >= 1"),
+    (dict(policy="jsq_d", d=True), "d must be a whole number >= 1"),
+    (dict(policy="jsq_d", jiq_fallback="random"), "jiq_fallback is only used with the jiq policy"),
+    (dict(policy="jiq", jiq_fallback="jsq"), "unknown jiq_fallback 'jsq'"),
+])
+def test_router_parameter_validation(kwargs, message):
+    with pytest.raises(ValueError, match=message):
+        Router("R", **kwargs)
 
 
 def test_router_in_a_pqs_file():
@@ -173,6 +361,23 @@ def test_router_in_a_pqs_file():
     qs.run(until=200)
     s = qs.summary()
     assert s["q1"]["departures"] > 0 and s["q2"]["departures"] > 0
+
+
+@pytest.mark.parametrize("extra", ['    policy: "jsq_d"\n    d: 2\n',
+                                   '    policy: "jiq"\n    jiq_fallback: "random"\n'])
+def test_jiq_and_jsq_d_in_a_pqs_file(extra):
+    queues = "".join('<Q%d@Queue>:\n    id: %d\n    name: "q%d"\n'
+                     '    distribution_param: {"scale": 0.5, "seed": %d}\n    stat_indicator: True\n'
+                     % (i, i, i, i) for i in (1, 2, 3))
+    text = (queues + '<R@Router>:\n    id: "r"\n    name: "router"\n' + extra + '    seed: 3\n'
+            '<G@Generator>:\n    id: "g"\n    name: "gen"\n    distribution_param: {"scale": 0.3, "seed": 4}\n'
+            '<Network>:\n    Q1:\n    Q2:\n    Q3:\n    R:\n        destination: 1, 2, 3\n'
+            '    G:\n        destination: "r"\n')
+    qs = QueueSystem()
+    qs.load_string(text)
+    qs.run(until=300)
+    s = qs.summary()
+    assert all(s["q%d" % i]["departures"] > 50 for i in (1, 2, 3))
 
 
 # --- blocking after service -------------------------------------------------------

@@ -7,7 +7,7 @@ A discrete-event simulator for **queueing systems and queueing networks**, in pu
 - **Nodes:** generators, queues (FIFO, FILO, SIRO, SPT, BIFS, priority with or without preemption), processor-sharing queues, flow splitters, sections, and reusable sub-networks
 - **Customer classes and priorities:** per-class W, Wq and throughput
 - **Impatient customers and busy hours:** balking, reneging (abandonment), arrival rates that vary over time
-- **Smarter routing:** join the shortest queue, round robin, routing by customer class, blocking when the next queue is full
+- **Smarter routing:** join the shortest queue, round robin, join the idle queue, power of d choices (JSQ(d)), routing by customer class, blocking when the next queue is full
 - **Unreliable servers and group arrivals:** breakdowns and repairs, server vacations, batch arrivals
 - **Live callbacks:** follow a run event by event, collect your own statistics, stop it on a condition
 - **Laws:** exponential (`M`), Erlang (`Ek`), general with a given mean and variance (`G`), deterministic (`D`), uniform (`U`), hyper-exponential (`H2`), empirical (from observed values)
