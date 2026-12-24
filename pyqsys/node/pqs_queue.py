@@ -986,6 +986,9 @@ class Queue(Node):
         self._update_metrics("OUT", time, customer_next != None, event_list = the_customer.events,
                              customer = the_customer)
 
+        # measured here: the next node must not see this visit's interruption
+        the_customer._preempted = False
+
         # move the customer that finished the processing to the next queue
         self.send_to_next ( time, self, the_customer)
 
