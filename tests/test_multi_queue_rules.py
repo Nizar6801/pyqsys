@@ -17,7 +17,13 @@ def bare(**kwargs):
     kwargs.setdefault("distribution_param", {"value": 10})
     mq = MultiQueue("MQ", **kwargs)
     mq.scheduled = []
-    mq.set_environment(lambda *event: mq.scheduled.append(event), lambda *a, **k: None)
+
+    def schedule(*event):
+        mq.scheduled.append(event)
+        if event[0] == "EVENT_START_PROC":           # a start happens at once
+            mq.event_start(event[2], event[3])
+
+    mq.set_environment(schedule, lambda *a, **k: None)
     return mq
 
 
@@ -25,8 +31,6 @@ def arrive(mq, priority, time=0.0, number=[0]):
     number[0] += 1
     c = Customer(number[0], priority=priority)
     mq.event_enter(c, time)
-    if getattr(c, "_mq_server", None) is not None:
-        mq.event_start(c, time)
     return c
 
 

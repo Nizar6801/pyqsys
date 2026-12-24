@@ -1,8 +1,8 @@
 """MultiQueue: n waiting lines served by a pool of m servers, in one node.
 
-Design: Documentation/design_multi_queue.md. Phases 2 to 4: lines, servers,
-routing, capacities, server rules (lines, exclusive / preferred priorities),
-the FIFO and PRIO disciplines, and jockeying. Preemption comes later.
+Design: Documentation/design_multi_queue.md: lines, servers, routing,
+capacities, server rules (lines, exclusive / preferred priorities), the FIFO,
+PRIO and PRIO_PREEMPTIVE disciplines, and jockeying.
 """
 from numpy import random
 
@@ -16,7 +16,8 @@ from pyqsys.pqs_distribution import Distribution, RandomGenerator, derived_rng
 ROUTINGS = ("jsq", "jiq", "jsq_d", "random")
 WHEN_SAMPLED_FULL = ("reject", "any_line")
 JIQ_FALLBACKS = ("jsq", "random")
-SUPPORTED_DISCIPLINES = (Discipline.FIFO, Discipline.PRIO)
+SUPPORTED_DISCIPLINES = (Discipline.FIFO, Discipline.PRIO, Discipline.PRIO_PREEMPTIVE)
+PRIORITY_DISCIPLINES = (Discipline.PRIO, Discipline.PRIO_PREEMPTIVE)
 RULE_KEYS = ("priorities", "mode", "lines")
 MODES = ("exclusive", "preferred")
 
@@ -165,6 +166,15 @@ class MultiQueue(Node):
     waiting plus those in service from the line when every server is fixed
     to lines. Each move adds EVENT_JOCKEY to the customer's events.
 
+    Preemption (service_discipline=Discipline.PRIO_PREEMPTIVE, otherwise as
+    PRIO): when the chosen line has no free eligible server, an arriving
+    customer interrupts the customer with the lowest priority (the one who
+    started last among them) on a server eligible for them, if that priority
+    is lower than theirs. The interrupted customer goes back to the head of
+    their own line, keeps their line time, and later resumes with the work
+    left (in time units, whatever server takes them then). Lines where the
+    customer could preempt count as having room.
+
     Args:
         lines, servers: n and m.
         service_process, distribution_param: one law for every server, or a
@@ -172,7 +182,7 @@ class MultiQueue(Node):
             of the server that takes the customer. With one shared
             distribution_param, server 0 uses its seed and the others streams
             derived from it.
-        service_discipline: Discipline.FIFO or Discipline.PRIO.
+        service_discipline: Discipline.FIFO, PRIO or PRIO_PREEMPTIVE.
         server_rules: None (every server general) or a list of m dicts.
         waiting_room_capacity: waiting customers per line, one value or a list
             of n (None = no limit, 0 = no waiting).
@@ -229,7 +239,8 @@ class MultiQueue(Node):
 
         # service
         if service_discipline not in SUPPORTED_DISCIPLINES:
-            raise ValueError("MultiQueue '%s' supports the FIFO and PRIO disciplines, got %s"
+            raise ValueError("MultiQueue '%s' supports the FIFO, PRIO and PRIO_PREEMPTIVE "
+                             "disciplines, got %s"
                              % (name, service_discipline))
         self.service_discipline = service_discipline
         processes = _per_item(service_process, self.m, "server", "service_process", name,
@@ -287,6 +298,7 @@ class MultiQueue(Node):
         # (departure time, arrival time, start time, priority) of each departure
         self._departures = [] if stat_indicator else None
         self._jockeys = [] if stat_indicator else None       # (time, from line, to line)
+        self._preemptions = [] if stat_indicator else None   # times
 
     # --- state seen by the rest of the library ----------------------------------
 
@@ -336,6 +348,41 @@ class MultiQueue(Node):
                     best = key
         return None if best is None else best[1]
 
+    def _victim_for(self, priority, line):
+        """PRIO_PREEMPTIVE: the customer in service that a customer of this
+        priority arriving in this line would interrupt, or None: the lowest
+        priority below theirs on a server eligible for them, and among those
+        the one who started last."""
+        if self.service_discipline != Discipline.PRIO_PREEMPTIVE:
+            return None
+        lower = [c for c in self._in_service if c.priority > priority
+                 and self.server_rules[c._mq_server].serves_line(line)
+                 and self.server_rules[c._mq_server].allows(priority)]
+        if not lower:
+            return None
+        return max(lower, key=lambda c: (c.priority, c._service_start))
+
+    def _preempt(self, victim, time):
+        """Interrupt the victim: it goes back to the head of its line with the
+        work it has left. Returns its server, now free."""
+        server = victim._mq_server
+        self._in_service.remove(victim)
+        self._in_service_by_line[victim._mq_line] -= 1
+        self.metrics_2.server_busy_end(victim._mq_period, time)
+        done = time - victim._service_start
+        left = victim.processing_time - victim.consumed_time
+        if done > 0:
+            victim.update_consumed_time(float(min(done, left)))
+        victim._mq_server = None
+        victim._end_time = None                  # its pending end of service is stale
+        victim._preempted = True
+        victim.add_event(self, "EVENT_PREEMPT", time)
+        self.lines[victim._mq_line].insert(0, victim)
+        self._server_free[server] = True
+        if self._preemptions is not None:
+            self._preemptions.append(time)
+        return server
+
     def _choose_line(self, candidates, idle):
         """The line for an arriving customer, among the candidates (lines it may
         join), or None if the routing rejects it (jsq_d, sampled lines full).
@@ -364,10 +411,12 @@ class MultiQueue(Node):
 
         priority = the_customer.priority
         free = {i: self._free_server_for(priority, i) for i in self.lines_for(priority)}
+        victims = {i: self._victim_for(priority, i) for i, server in free.items() if server is None}
         node_full = self.total_capacity is not None and self._waiting() >= self.total_capacity
         candidates = [i for i, server in free.items()
-                      if server is not None or (not node_full and self._room(i))]
-        if not candidates and node_full and any(server is None for server in free.values()):
+                      if server is not None or victims.get(i) is not None
+                      or (not node_full and self._room(i))]
+        if not candidates and node_full and free:
             return self._schedule_reject(the_customer, "node_full", time)
         idle = [free.get(i) is not None and not self.lines[i] for i in range(self.n)]
         line = self._choose_line(candidates, idle) if candidates else None
@@ -377,13 +426,20 @@ class MultiQueue(Node):
         the_customer._mq_line = line
         the_customer._mq_line_time = time
         the_customer._mq_arrival = time
+        victim = victims.get(line)
         if free[line] is not None:
             self._start(the_customer, free[line], time)
+        elif victim is not None:
+            self._start(the_customer, self._preempt(victim, time), time)
         else:
             self.lines[line].append(the_customer)
         self.metrics_2.customer_arrival(self._waiting(), len(self._in_service), time, the_customer)
         self.line_metrics[line].customer_arrival(len(self.lines[line]),
                                                  self._in_service_by_line[line], time, the_customer)
+        if victim is not None and free[line] is None and victim._mq_line != line:
+            other = victim._mq_line
+            self.line_metrics[other].state_change(len(self.lines[other]),
+                                                  self._in_service_by_line[other], time)
         self._jockey(time)
 
     # --- jockeying --------------------------------------------------------------------
@@ -447,21 +503,29 @@ class MultiQueue(Node):
 
     def _start(self, the_customer, server, time):
         """Server `server` takes the customer now: draw its service time from
-        that server's law. The start itself is an EVENT_START_PROC."""
+        that server's law (a customer interrupted before keeps the work it
+        has left). The start itself is an EVENT_START_PROC."""
         self._server_free[server] = False
         the_customer._service_start = time
         the_customer._mq_server = server
         the_customer._mq_period = self.metrics_2.server_busy_start(server, time)
-        the_customer.set_processing_time(float(self.server_generators[server].get_random()))
-        the_customer._preempted = False
+        the_customer._mq_started = False
+        if getattr(the_customer, "_mq_resume", None) is not self:
+            the_customer.set_processing_time(float(self.server_generators[server].get_random()))
+            the_customer._preempted = False
+            the_customer._mq_resume = self       # until it leaves: resume, do not redraw
         self._in_service.append(the_customer)
         self._in_service_by_line[the_customer._mq_line] += 1
         self.schedule("EVENT_START_PROC", self, the_customer, time)
 
     def event_start(self, the_customer, time):
+        # stale: interrupted before its start was processed, or already started
+        if the_customer not in self._in_service or the_customer._mq_started:
+            return
+        the_customer._mq_started = True
         the_customer.add_event(self, "EVENT_START_PROC", time)
         the_customer._service_start = time
-        the_customer._end_time = time + the_customer.processing_time
+        the_customer._end_time = time + (the_customer.processing_time - the_customer.consumed_time)
         self.schedule("EVENT_END_PROC", self, the_customer, the_customer._end_time)
 
     def _next_customer(self, server):
@@ -471,7 +535,7 @@ class MultiQueue(Node):
         lowest line number."""
         rule = self.server_rules[server]
         lines = range(self.n) if rule.lines is None else sorted(rule.lines)
-        if rule.mode is None and self.service_discipline == Discipline.FIFO:
+        if rule.mode is None and self.service_discipline not in PRIORITY_DISCIPLINES:
             # FIFO, general server: the earliest head of its lines
             best = None
             for i in lines:
@@ -487,7 +551,7 @@ class MultiQueue(Node):
         if rule.mode == "preferred":
             preferred = [x for x in allowed if x[0].priority in rule.priorities]
             allowed = preferred or allowed
-        if self.service_discipline == Discipline.PRIO:
+        if self.service_discipline in PRIORITY_DISCIPLINES:
             top = min(x[0].priority for x in allowed)
             allowed = [x for x in allowed if x[0].priority == top]
         # the first in (lines, positions) order among the earliest line times
@@ -495,8 +559,10 @@ class MultiQueue(Node):
         return self.lines[i].pop(j)
 
     def event_end(self, the_customer, time):
-        if the_customer not in self._in_service:
+        # stale: the end of a service that was interrupted
+        if the_customer not in self._in_service or getattr(the_customer, "_end_time", None) != time:
             return
+        the_customer._mq_resume = None
         the_customer.add_event(self, "EVENT_END_PROC", time)
         self._in_service.remove(the_customer)
         line = the_customer._mq_line
@@ -510,8 +576,11 @@ class MultiQueue(Node):
         if following is not None:
             self._start(following, server, time)          # the freed server takes it
         if self._departures is not None:
-            self._departures.append((time, the_customer._mq_arrival, the_customer._service_start,
-                                     the_customer.priority))
+            # an interrupted customer was served in several parts: its wait is
+            # everything but its whole service
+            start = (time - the_customer.processing_time if the_customer._preempted
+                     else the_customer._service_start)
+            self._departures.append((time, the_customer._mq_arrival, start, the_customer.priority))
 
         self.metrics_2.customer_departure(self._waiting(), len(self._in_service), time,
                                           the_customer.events, self, the_customer)
@@ -526,6 +595,7 @@ class MultiQueue(Node):
             self.line_metrics[other].state_change(len(self.lines[other]),
                                                   self._in_service_by_line[other], time)
         self._jockey(time)
+        the_customer._preempted = False          # measured: the next node must not see it
         self.send_to_next(time, self, the_customer)
 
     def event_reject(self, the_customer, time):
@@ -546,6 +616,7 @@ class MultiQueue(Node):
         rejection_rate, rejection_line_full, rejection_node_full: rejections
             per time unit, in total and by cause (no line with room for the
             customer / the node's total_capacity reached);
+        preemptions: services interrupted by a higher priority (PRIO_PREEMPTIVE);
         jockeys, jockey_rate: moves between lines (number, per time unit);
             each line also has jockeys_in and jockeys_out. A line's W and Wq
             start when the customer joined that line.
@@ -571,6 +642,7 @@ class MultiQueue(Node):
             "rejection_rate": len(causes) / duration,
             "rejection_line_full": causes.count("line_full") / duration,
             "rejection_node_full": causes.count("node_full") / duration,
+            "preemptions": sum(1 for t in self._preemptions if warmup <= t <= end_time),
             "jockeys": len(moves),
             "jockey_rate": len(moves) / duration,
             "by_priority": self._by_priority(warmup, end_time, rejections),
