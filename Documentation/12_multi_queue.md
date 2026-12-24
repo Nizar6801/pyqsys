@@ -9,9 +9,10 @@ The node has:
 - a capacity per line and for the whole node, with the rejections counted by cause;
 - **server rules**: servers that take customers only from some lines, and servers reserved for some priorities (`exclusive`) or that serve them first (`preferred`);
 - the `FIFO` and `PRIO` disciplines;
+- **jockeying**: customers who move from a long line to a shorter one;
 - the usual statistics for the node, the same statistics for each line, and results per priority.
 
-Customers who change lines and preemption will come in later versions (see the end of the chapter).
+Preemption will come in a later version (see the end of the chapter).
 
 ## A first example
 
@@ -125,6 +126,49 @@ all general, PRIO : (0.16, 0.67)
 - **An exclusive teller** cuts their wait by a quarter, but the other customers wait twice as long: three tellers do all their work, and the fourth often stays idle.
 - **A preferred teller** gives business customers the same gain, and costs the others almost nothing: the teller serves them whenever no business customer is waiting.
 
+## Jockeying: moving to a shorter line
+
+With `jockeying=True`, customers change lines, as in a supermarket. After every arrival and every departure, while a line i has more customers than a line j by more than `jockey_threshold` (default 1), the **last** customer waiting in line i moves to the end of line j, if line j has room and a server that may serve them. Among several possible moves, the longest line goes first, then the shortest target; ties at random.
+
+- The customer who moves starts again at the back: their **line time** restarts at the move, so they never pass the people already waiting in the new line. If the new line has a free server for them, their service starts at once.
+- What is compared depends on the servers. When every server is fixed to lines (a `lines` rule on every server), each line has its own servers, and the count is the customers waiting **plus** those in service from the line. Otherwise (a shared pool), only the **waiting** customers are compared.
+- Each move adds an `EVENT_JOCKEY` to the customer's events. The summary gives `jockeys` (the number of moves) and `jockey_rate` (moves per time unit), and each line gives `jockeys_in` and `jockeys_out`.
+
+Three counters, each with its own line; customers arrive at rate 2.4 and a service takes 1 on average. Customers who choose their line at random (`"random"`), or the shortest one (`"jsq"`), with and without jockeying:
+
+```python
+def counters(routing, jockeying, until=10000):
+    qs = QueueSystem()
+    node = MultiQueue("counters", lines=3, servers=3, routing=routing, seed=1,
+                      server_rules=[{"lines": [0]}, {"lines": [1]}, {"lines": [2]}],
+                      distribution_param={"scale": 1, "seed": 2},
+                      jockeying=jockeying, stat_indicator=True)
+    qs.add_multi_queue(node)
+    qs.add_generator(Generator("G", distribution_param={"scale": 1 / 2.4, "seed": 3}), node)
+    qs.run(until=until)
+    s = qs.summary(warmup=200)["counters"]
+    return round(s["W"], 2), round(s["jockey_rate"], 2)
+
+for routing in ("random", "jsq"):
+    for jockeying in (False, True):
+        print(routing, "jockeying" if jockeying else "no jockeying", counters(routing, jockeying))
+```
+
+```text
+random no jockeying (4.97, 0.0)
+random jockeying (2.09, 1.37)
+jsq no jockeying (2.22, 0.0)
+jsq jockeying (2.03, 0.59)
+```
+
+(Runs ten times longer give the same values within 0.05.)
+
+- **Random choice, no jockeying**: three independent M/M/1 queues at load 0.8, W = 5.
+- **With jockeying** (threshold 1), no server stays idle while someone waits: the node holds as many customers as one M/M/3 queue, whose W is 2.08. The price is 1.4 moves per time unit.
+- **Joining the shortest line** already balances the lines on arrival (W = 2.22); jockeying fixes what the departures unbalance, with fewer moves.
+
+With a shared pool and FIFO servers, a free server already takes the customer who joined their line first, whatever the line: jockeying then changes the lines (their lengths, capacities and statistics), not when the customers who stay are served. The customer who moves restarts at the back, so moving can even make them wait longer.
+
 ## One service law per server
 
 `service_process` and `distribution_param` take one value for every server, or a list with one value per server. The service time is drawn when the service starts, from the law of the server that takes the customer. Here, a trainee works at half the speed of the other two tellers:
@@ -171,9 +215,10 @@ With one line, m servers and a waiting capacity of K − m, the node is an M/M/m
 
 | Key | Content |
 |---|---|
-| `lines` | one summary per line: `L`, `Lq`, `W`, `Wq`, `throughput`, `arrivals`, `N_max`, ... Its `utilization` is `None`: the servers belong to the node |
+| `lines` | one summary per line: `L`, `Lq`, `W`, `Wq`, `throughput`, `arrivals`, `N_max`, ... Its `utilization` is `None`: the servers belong to the node. With jockeying, a line's `W` and `Wq` start when the customer joined that line, and its `arrivals` include the customers who moved in |
 | `rejection_rate` | rejections per time unit |
 | `rejection_line_full`, `rejection_node_full` | the same, by cause |
+| `jockeys`, `jockey_rate` | moves between lines: their number, and per time unit. Each line also gives `jockeys_in` and `jockeys_out` |
 | `by_priority` | for each priority: `W`, `Wq`, `waiting_probability`, `throughput`, `departures`, `rejected`, `customers_measured` |
 
 `number_distribution()`, `times()`, `replicate()`, `compare()`, `batch_means()` and the plots work on a `MultiQueue` as on a `Queue`, for the whole node. `replicate()` gives confidence intervals for the numbers of the node, not for `lines` or `by_priority`.
@@ -195,6 +240,7 @@ The type is `MultiQueue`. Lists are written as in Python:
     distribution_param: [{"scale": 1, "seed": 1}, {"value": 0.5}]
     service_discipline: "PRIO"
     server_rules: [{"priorities": [0], "mode": "preferred"}, {"lines": [1, 2]}]
+    jockeying: True
     stat_indicator: True
 <G@Generator>:
     id: "g"
@@ -210,9 +256,8 @@ In the `<Network>` section, a `MultiQueue` takes a `destination` and a `rejectio
 
 ## What comes next
 
-The design (`Documentation/design_multi_queue.md`) adds, in later versions:
+The design (`Documentation/design_multi_queue.md`) adds, in a later version:
 
-- **jockeying**: a customer at the end of a long line moves to a shorter one;
 - **preemption**: a high-priority customer interrupts a lower-priority one.
 
 `MultiQueue` has no breakdowns, vacations, balking or reneging, and SPT or BIFS cannot be used: the service time depends on the server, which is only known when the service starts.

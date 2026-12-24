@@ -1,8 +1,8 @@
 """MultiQueue: n waiting lines served by a pool of m servers, in one node.
 
-Design: Documentation/design_multi_queue.md. Phases 2 and 3: lines, servers,
-routing, capacities, server rules (lines, exclusive / preferred priorities)
-and the FIFO and PRIO disciplines. Jockeying and preemption come later.
+Design: Documentation/design_multi_queue.md. Phases 2 to 4: lines, servers,
+routing, capacities, server rules (lines, exclusive / preferred priorities),
+the FIFO and PRIO disciplines, and jockeying. Preemption comes later.
 """
 from numpy import random
 
@@ -155,6 +155,16 @@ class MultiQueue(Node):
     priority, then one preferring it, then a general one, then one
     preferring other priorities; the lowest number first in each group.
 
+    Jockeying (jockeying=True): after every arrival and departure, while a
+    line i has more customers than a line j by more than jockey_threshold,
+    the last customer waiting in i moves to the end of j, if j has room and
+    an eligible server for them (longest i first, then shortest j, ties at
+    random). Their line time restarts at the move, and if j has a free
+    eligible server they start at once. "Customers" counts the waiting ones
+    when at least one server has no "lines" rule (a shared pool), and the
+    waiting plus those in service from the line when every server is fixed
+    to lines. Each move adds EVENT_JOCKEY to the customer's events.
+
     Args:
         lines, servers: n and m.
         service_process, distribution_param: one law for every server, or a
@@ -167,6 +177,8 @@ class MultiQueue(Node):
         waiting_room_capacity: waiting customers per line, one value or a list
             of n (None = no limit, 0 = no waiting).
         total_capacity: waiting customers in the whole node (None = no limit).
+        jockeying, jockey_threshold: see above (threshold: a whole number
+            >= 1, default 1).
         seed: the routing choices (ties, samples, random lines).
         stat_indicator: collect statistics; summary() adds "lines" (one summary
             per line), the rejections by cause and "by_priority".
@@ -179,7 +191,7 @@ class MultiQueue(Node):
                  service_process=Distribution.M, distribution_param=None,
                  service_discipline=Discipline.FIFO, server_rules=None,
                  waiting_room_capacity=None, total_capacity=None,
-                 stat_indicator=False):
+                 jockeying=False, jockey_threshold=None, stat_indicator=False):
         super(MultiQueue, self).__init__(name)
         self.n = _whole(lines, "lines", name, 1)
         self.m = _whole(servers, "servers", name, 1)
@@ -248,6 +260,19 @@ class MultiQueue(Node):
         self.total_capacity = total_capacity
         self.block_senders = False
 
+        # jockeying
+        if not isinstance(jockeying, bool):
+            raise TypeError("MultiQueue '%s': jockeying must be True or False, got %r"
+                            % (name, jockeying))
+        if jockey_threshold is not None and not jockeying:
+            raise ValueError("MultiQueue '%s': jockey_threshold is only used with jockeying=True"
+                             % name)
+        self.jockeying = jockeying
+        self.jockey_threshold = _whole(1 if jockey_threshold is None else jockey_threshold,
+                                       "jockey_threshold", name, 1)
+        # a shared pool counts waiting customers only (design, Q3)
+        self._shared_pool = any(rule.lines is None for rule in self.server_rules)
+
         # state
         self.lines = [[] for _ in range(self.n)]        # waiting customers, in line-time order
         self._in_service = []                            # customers being served
@@ -261,6 +286,7 @@ class MultiQueue(Node):
         self._rejections = [] if stat_indicator else None   # (time, cause, priority)
         # (departure time, arrival time, start time, priority) of each departure
         self._departures = [] if stat_indicator else None
+        self._jockeys = [] if stat_indicator else None       # (time, from line, to line)
 
     # --- state seen by the rest of the library ----------------------------------
 
@@ -358,6 +384,62 @@ class MultiQueue(Node):
         self.metrics_2.customer_arrival(self._waiting(), len(self._in_service), time, the_customer)
         self.line_metrics[line].customer_arrival(len(self.lines[line]),
                                                  self._in_service_by_line[line], time, the_customer)
+        self._jockey(time)
+
+    # --- jockeying --------------------------------------------------------------------
+
+    def _jockey_count(self, i):
+        """What jockeying compares: waiting customers (shared pool), or waiting
+        plus in service from the line (every server fixed to lines)."""
+        if self._shared_pool:
+            return len(self.lines[i])
+        return self.line_length(i)
+
+    def _jockey_moves(self):
+        """Every possible move (count of i, count of j, i, j)."""
+        counts = [self._jockey_count(i) for i in range(self.n)]
+        moves = []
+        for i in range(self.n):
+            if not self.lines[i]:
+                continue
+            last = self.lines[i][-1]
+            for j in range(self.n):
+                if j != i and counts[i] - counts[j] > self.jockey_threshold \
+                        and self._room(j) and j in self.lines_for(last.priority):
+                    moves.append((counts[i], counts[j], i, j))
+        return moves
+
+    def _jockey(self, time):
+        """Move customers until no move is possible: the longest line first,
+        then the shortest target, ties at random. Each move narrows the gap
+        between two lines by 2 (threshold >= 1), so this ends."""
+        if not self.jockeying:
+            return
+        while True:
+            moves = self._jockey_moves()
+            if not moves:
+                return
+            longest = max(m[0] for m in moves)
+            moves = [m for m in moves if m[0] == longest]
+            shortest = min(m[1] for m in moves)
+            _, _, i, j = pick([m for m in moves if m[1] == shortest], self.rng)
+            self._move(self.lines[i].pop(), i, j, time)
+
+    def _move(self, the_customer, i, j, time):
+        the_customer.add_event(self, "EVENT_JOCKEY", time)
+        the_customer._mq_line = j
+        the_customer._mq_line_time = time
+        if self._jockeys is not None:
+            self._jockeys.append((time, i, j))
+        server = self._free_server_for(the_customer.priority, j)
+        if server is not None:
+            self._start(the_customer, server, time)
+        else:
+            self.lines[j].append(the_customer)
+        self.metrics_2.state_change(self._waiting(), len(self._in_service), time)
+        self.line_metrics[i].state_change(len(self.lines[i]), self._in_service_by_line[i], time)
+        self.line_metrics[j].customer_arrival(len(self.lines[j]), self._in_service_by_line[j],
+                                              time, the_customer)
 
     def _schedule_reject(self, the_customer, cause, time):
         the_customer._mq_reject = cause
@@ -367,6 +449,7 @@ class MultiQueue(Node):
         """Server `server` takes the customer now: draw its service time from
         that server's law. The start itself is an EVENT_START_PROC."""
         self._server_free[server] = False
+        the_customer._service_start = time
         the_customer._mq_server = server
         the_customer._mq_period = self.metrics_2.server_busy_start(server, time)
         the_customer.set_processing_time(float(self.server_generators[server].get_random()))
@@ -432,13 +515,17 @@ class MultiQueue(Node):
 
         self.metrics_2.customer_departure(self._waiting(), len(self._in_service), time,
                                           the_customer.events, self, the_customer)
+        # the line's times start when the customer joined this line
+        in_line = ({"queue": self, "type": "EVENT_ENTER_QUEUE", "time": the_customer._mq_line_time},
+                   {"queue": self, "type": "EVENT_START_PROC", "time": the_customer._service_start})
         self.line_metrics[line].customer_departure(len(self.lines[line]),
                                                    self._in_service_by_line[line], time,
-                                                   the_customer.events, self, the_customer)
+                                                   in_line, self, the_customer)
         if following is not None and following._mq_line != line:
             other = following._mq_line
             self.line_metrics[other].state_change(len(self.lines[other]),
                                                   self._in_service_by_line[other], time)
+        self._jockey(time)
         self.send_to_next(time, self, the_customer)
 
     def event_reject(self, the_customer, time):
@@ -459,6 +546,9 @@ class MultiQueue(Node):
         rejection_rate, rejection_line_full, rejection_node_full: rejections
             per time unit, in total and by cause (no line with room for the
             customer / the node's total_capacity reached);
+        jockeys, jockey_rate: moves between lines (number, per time unit);
+            each line also has jockeys_in and jockeys_out. A line's W and Wq
+            start when the customer joined that line.
         by_priority: for each priority seen, {W, Wq, waiting_probability,
             throughput, departures, rejected, customers_measured} (same
             window rules as the node's W and Wq).
@@ -466,10 +556,13 @@ class MultiQueue(Node):
         result = self.metrics_2.summary(warmup, end_time, servers=self.m, target_wait=target_wait)
         end_time = result["end_time"]
         duration = end_time - warmup
+        moves = [(i, j) for t, i, j in self._jockeys if warmup <= t <= end_time]
         lines = []
-        for metrics in self.line_metrics:
+        for k, metrics in enumerate(self.line_metrics):
             line = metrics.summary(warmup, end_time, servers=None, target_wait=target_wait)
             line["utilization"] = None
+            line["jockeys_in"] = sum(1 for _, j in moves if j == k)
+            line["jockeys_out"] = sum(1 for i, _ in moves if i == k)
             lines.append(line)
         rejections = [(cause, p) for t, cause, p in self._rejections if warmup <= t <= end_time]
         causes = [cause for cause, _ in rejections]
@@ -478,6 +571,8 @@ class MultiQueue(Node):
             "rejection_rate": len(causes) / duration,
             "rejection_line_full": causes.count("line_full") / duration,
             "rejection_node_full": causes.count("node_full") / duration,
+            "jockeys": len(moves),
+            "jockey_rate": len(moves) / duration,
             "by_priority": self._by_priority(warmup, end_time, rejections),
         })
         return result
