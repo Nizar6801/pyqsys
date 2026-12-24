@@ -1,5 +1,6 @@
-"""MultiQueue (n lines, m servers): phase 2, the core. Every server is
-general and serves every line, in FIFO order (earliest line time first)."""
+"""MultiQueue (n lines, m servers), phase 2: the core, with general servers
+that serve every line in FIFO order (earliest line time first). The server
+rules and priorities (phase 3) are in test_multi_queue_rules.py."""
 import pytest
 
 import theory
@@ -126,10 +127,10 @@ def run_recording(lam, until, **kwargs):
     choices = []
     original = mq._choose_line
 
-    def recording(candidates, server_free):
+    def recording(candidates, idle):
         lengths = [mq.line_length(i) for i in range(mq.n)]
-        line = original(candidates, server_free)
-        choices.append((line, lengths, list(candidates), server_free))
+        line = original(candidates, idle)
+        choices.append((line, lengths, list(candidates), any(idle)))
         return line
 
     mq._choose_line = recording
@@ -336,8 +337,8 @@ def test_multi_queue_in_a_pqs_file():
     (dict(lines=3, waiting_room_capacity=[1, 2]), ValueError, "waiting_room_capacity has 2"),
     (dict(lines=2, waiting_room_capacity=[1, -1]), ValueError, "waiting_room_capacity must be"),
     (dict(total_capacity=-1), ValueError, "total_capacity must be a whole number >= 0"),
-    (dict(service_discipline=Discipline.PRIO), ValueError, "only the FIFO discipline"),
-    (dict(service_discipline=Discipline.SIRO), ValueError, "only the FIFO discipline"),
+    (dict(service_discipline=Discipline.PRIO_PREEMPTIVE), ValueError, "the FIFO and PRIO disciplines"),
+    (dict(service_discipline=Discipline.SIRO), ValueError, "the FIFO and PRIO disciplines"),
 ])
 def test_validation(kwargs, error, message):
     kwargs.setdefault("distribution_param", {"scale": 1})
