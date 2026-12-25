@@ -687,9 +687,7 @@ class Queue(Node):
         Returns how many were started."""
         started = 0
         while self.list_waiting_customers and self._busy() < self.servers_available():
-            customer_next = self._get_customer_from_list()
-            if customer_next is None:
-                break
+            customer_next = self._get_customer_from_list()      # never None: the list is not empty
             self._schedule_start(customer_next, self._now)
             started += 1
         return started
@@ -745,8 +743,11 @@ class Queue(Node):
 
         Returns:
             object: the customer object or 'None' if no customer is waiting
+
+        Raises:
+            RuntimeError: if the service discipline has no rule here (a discipline
+                added without one): the caller would otherwise lose a customer
         """
-        customer = None
         if not self.list_waiting_customers:
             return None
 
@@ -777,6 +778,10 @@ class Queue(Node):
             waiting = self.list_waiting_customers
             index = max(range(len(waiting)), key=lambda i: waiting[i].get_processing_time()[0])
             customer = waiting.pop(index)
+
+        else:
+            raise RuntimeError("queue %r: no rule to choose the next customer for the service "
+                               "discipline %r" % (self.queue_name, self.service_discipline))
 
         return customer
 
@@ -903,12 +908,7 @@ class Queue(Node):
         the_customer.add_event(self, "EVENT_START_PROC", time)
         self._starting -= 1
 
-
-        if the_customer is not None :
-            self.list_customers_benning_served.append(the_customer)
-        else:
-            # need to handel this case:
-            return
+        self.list_customers_benning_served.append(the_customer)
 
         # its service starts: it can no longer renege
         the_customer._renege_at = None
@@ -972,13 +972,8 @@ class Queue(Node):
         customer_next = None
 
         if self.list_waiting_customers and self._busy() < self.servers_available():
-            customer_next = self._get_customer_from_list()
-
-            if customer_next is not None :
-                self._schedule_start(customer_next, time)
-            else:
-                # need to handel this case:
-                return
+            customer_next = self._get_customer_from_list()      # never None: the list is not empty
+            self._schedule_start(customer_next, time)
         elif self.vacation is not None and not self.list_waiting_customers:
             self._start_vacation(time)             # nobody to serve: the server leaves
 

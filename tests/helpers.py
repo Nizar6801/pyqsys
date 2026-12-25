@@ -32,9 +32,10 @@ def single_queue(lam, mu, customers, **queue_kwargs):
 
 
 def summary(q):
-    """Read the library's own metrics for a queue (or PSQueue).
+    """Read the library's own metrics for a queue (or PSQueue), from get_metrics("Full").
 
-    Call it only once per queue: get_metrics("Full") is not idempotent (bug C6).
+    It can be called several times: get_metrics is idempotent since bug C6 was fixed
+    (test_fixed_bugs.py::test_c6_get_metrics_is_idempotent).
     """
     numbers, times = q.get_metrics("Full")
     last_n, last_t = numbers[-1], times[-1]
