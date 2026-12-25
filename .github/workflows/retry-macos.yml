@@ -1,0 +1,27 @@
+name: Retry macOS
+
+# When a "Tests (macOS)" run is cancelled (usually: no macOS runner was free),
+# start its cancelled jobs again, up to 3 attempts in all. A run that failed
+# (a test failed) is not retried: that is a real result.
+# workflow_run only runs from the default branch: this file takes effect on main.
+on:
+  workflow_run:
+    workflows: ["Tests (macOS)"]
+    types: [completed]
+
+permissions:
+  actions: write               # to re-run a workflow run
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion == 'cancelled' && github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-latest
+    steps:
+      - name: Re-run the cancelled macOS jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          echo "attempt $ATTEMPT of run $RUN_ID was cancelled: starting it again"
+          gh run rerun "$RUN_ID" --failed --repo "$GITHUB_REPOSITORY"

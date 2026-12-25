@@ -4,6 +4,10 @@ All notable changes to PyQSys. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+### Changed
+
+- CI: macOS has its own workflow, `Tests (macOS)` (after each merge to `main`, every Monday, and on demand). A macOS job that GitHub cancels for lack of a runner no longer marks the main `Tests` workflow failed, and `Retry macOS` starts it again, up to 3 attempts.
+
 ## [0.6.0] - 2026-12-25
 
 ### Added

@@ -1,0 +1,38 @@
+name: Tests (macOS)
+
+# GitHub's macOS runners are often short of capacity: a job can wait for a runner
+# until GitHub cancels it, without running a single test. macOS therefore has its
+# own workflow, so that a cancellation never marks the main "Tests" workflow
+# failed, and retry-macos.yml starts it again (up to 3 attempts in all).
+#
+# It runs after each merge (push to main), every Monday (to catch a change of the
+# macOS image), on demand (Actions tab > Run workflow), and on pull requests that
+# change this file. It never runs on other pull requests, so it never blocks one.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths: [".github/workflows/tests-macos.yml"]
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-macos:
+    name: pytest (Python 3.12, macos-latest)
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install pyqsys with the test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Run the test suite
+        run: python -m pytest -p no:cacheprovider
