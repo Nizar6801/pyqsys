@@ -4,11 +4,19 @@ All notable changes to PyQSys. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-25
+
 ### Added
 
 - **Two new `Router` policies** for many parallel queues. `"jiq"` (join the idle queue) sends a customer to a queue with a free server and nobody waiting; when there is none, `jiq_fallback` chooses `"shortest_queue"` (default) or `"random"`. `"jsq_d"` (the power of d choices) draws `d` queues at random (default 2) and joins the shortest of them. Both work in `.pqs` files. Chapter 10 compares them with random splitting and join the shortest queue.
-- **`MultiQueue`**: n waiting lines and m servers in one node (n and m may differ), added with `add_multi_queue(node, destination, rejection_destination)`. Arrivals join a line by `"jsq"`, `"jiq"`, `"jsq_d"` or `"random"` routing; a free server takes the customer who joined their line first. One service law for all the servers or one per server, a waiting capacity per line and for the whole node, rejections counted by cause (`rejection_line_full`, `rejection_node_full`), and a summary per line (`summary()["lines"]`). Works in `.pqs` files and inside sub-networks. New chapter 12. Server rules (`server_rules`, one dict per server): `lines` fixes a server to some lines; `priorities` with `mode` `"exclusive"` or `"preferred"` reserves it for some priorities or makes it serve them first. Arrivals only join lines with an eligible server; free servers are taken exclusive, then preferred, then general first. The `PRIO` discipline, and `summary()["by_priority"]` (W, Wq, waiting probability, throughput, rejections per priority). Jockeying (`jockeying=True`, `jockey_threshold`): after each arrival and departure, the last customer of a line longer than another by more than the threshold moves to the end of the shorter one (if it has room and an eligible server), restarting their line time; counts are waiting customers with a shared pool, waiting plus in service when every server is fixed to lines. `EVENT_JOCKEY`, `summary()` `jockeys`, `jockey_rate` and per line `jockeys_in`, `jockeys_out`; a line's W and Wq start when the customer joined it. Preemption (`service_discipline=Discipline.PRIO_PREEMPTIVE`): an arriving customer with no free eligible server on their line interrupts the lowest-priority customer (the last started) on a server eligible for them; the interrupted customer goes back to the head of their line and later resumes with the work left. `EVENT_PREEMPT`, `summary()["preemptions"]`. Notebook 5 on lines, servers, routing, jockeying and priorities.
-- `pyqsys.node.routing`: the routing rules (JSQ, JIQ, JSQ(d) sampling) as small functions, to be shared with the coming `MultiQueue` node.
+- **`MultiQueue`**: n waiting lines and m servers in one node (n and m may differ), added with `add_multi_queue(node, destination, rejection_destination)`. Works in `.pqs` files and inside sub-networks. New chapter 12, with charts from simulations, and notebook 5.
+  - **Routing**: arrivals join a line by `"jsq"`, `"jiq"`, `"jsq_d"` or `"random"`; a free server takes the customer who joined their line first. One service law for all the servers or one per server.
+  - **Capacities**: a waiting capacity per line and for the whole node; rejections counted by cause (`rejection_line_full`, `rejection_node_full`).
+  - **Server rules** (`server_rules`, one dict per server): `lines` fixes a server to some lines; `priorities` with `mode` `"exclusive"` or `"preferred"` reserves it for some priorities or makes it serve them first. Arrivals only join lines with an eligible server; free servers are taken exclusive, then preferred, then general first.
+  - **Priorities**: the `PRIO` discipline, and preemption with `PRIO_PREEMPTIVE`: an arriving customer with no free eligible server on their line interrupts the lowest-priority customer (the last started) on a server eligible for them; the interrupted customer goes back to the head of their line and later resumes with the work left. `EVENT_PREEMPT`, `summary()["preemptions"]`.
+  - **Jockeying** (`jockeying=True`, `jockey_threshold`): after each arrival and departure, the last customer of a line longer than another by more than the threshold moves to the end of the shorter one (if it has room and an eligible server), restarting their line time. Counts are waiting customers with a shared pool, waiting plus in service when every server is fixed to lines. `EVENT_JOCKEY`, `summary()` `jockeys`, `jockey_rate`, and per line `jockeys_in`, `jockeys_out`.
+  - **Statistics**: everything a `Queue` gives for the whole node, plus a summary per line (`summary()["lines"]`; a line's W and Wq start when the customer joined it) and per priority (`summary()["by_priority"]`: W, Wq, waiting probability, throughput, rejections).
+- `pyqsys.node.routing`: the routing rules (JSQ, JIQ, JSQ(d) sampling) as small functions, shared by `Router` and `MultiQueue`.
 
 ### Documentation
 
@@ -148,7 +156,8 @@ The first release. It follows a code review: the simulator was checked against q
 - Generated files from the repository: compiled `.pyc` files, the CSV files in `Data/` (the examples recreate them), draw.io temporary files.
 - The course PDF and the manual test scripts at the repository root.
 
-[Unreleased]: https://github.com/Nizar6801/pyqsys/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/Nizar6801/pyqsys/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/Nizar6801/pyqsys/releases/tag/v0.6.0
 [0.5.0]: https://github.com/Nizar6801/pyqsys/releases/tag/v0.5.0
 [0.4.0]: https://github.com/Nizar6801/pyqsys/releases/tag/v0.4.0
 [0.3.0]: https://github.com/Nizar6801/pyqsys/tree/v0.3.0
