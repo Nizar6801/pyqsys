@@ -9,6 +9,7 @@ docs_dir: Documentation
 exclude_docs: |
   todo.md
   Images/make_diagrams.py
+  Images/make_multi_queue_charts.py
 
 theme:
   name: material
