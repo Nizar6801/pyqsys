@@ -124,6 +124,10 @@ all general, PRIO : (0.16, 0.67)
 - **An exclusive teller** cuts their wait by a quarter, but the other customers wait twice as long: three tellers do all their work, and the fourth often stays idle.
 - **A preferred teller** gives business customers the same gain, and costs the others almost nothing: the teller serves them whenever no business customer is waiting.
 
+The same four set-ups, run for 200 000 time units:
+
+![Mean wait of business customers and of the others, for four set-ups of the tellers](./Images/mq_server_rules.png)
+
 ## Preemption: urgent customers interrupt the others
 
 With `service_discipline=Discipline.PRIO_PREEMPTIVE`, the node works as with `PRIO`, and in addition an arriving customer who finds no free server for them on their line **interrupts** a customer of lower priority:
@@ -164,6 +168,10 @@ PRIO_PREEMPTIVE (1.05, 3.52, 2.75)
 - The mean over everybody does not change: with exponential services, the servers do the same work in any order (M/M/2: W = 2.78).
 - `PRIO` serves urgent patients first, but they still wait for a consultation already started.
 - With preemption, urgent patients ignore the others completely: they see an M/M/2 queue of their own (W = 1.07). The others pay for it.
+
+![Mean time in the system of urgent patients and of the others, with FIFO, PRIO and PRIO_PREEMPTIVE](./Images/mq_preemption.png)
+
+Over 200 000 time units, the urgent patients' bar with preemption stops on the M/M/2 line, and every pair of bars keeps the same mean over everybody.
 
 ## Jockeying: moving to a shorter line
 
@@ -206,7 +214,19 @@ jsq jockeying (2.03, 0.59)
 - **With jockeying** (threshold 1), no server stays idle while someone waits: the node holds as many customers as one M/M/3 queue, whose W is 2.08. The price is 1.4 moves per time unit.
 - **Joining the shortest line** already balances the lines on arrival (W = 2.22); jockeying fixes what the departures unbalance, with fewer moves.
 
+The number of customers in each line, between times 200 and 400 of the same run with random choice. Without jockeying, a line can hold 15 customers while another counter is idle. With jockeying, the three lines (waiting customers plus the one in service) never differ by more than one customer:
+
+![Customers in each of the three lines over time, without and with jockeying](./Images/mq_line_lengths.png)
+
+How the choice of a line matters as the load grows. Each point is a run of 40 000 time units; the grey bands are the formulas. Random choice gives three M/M/1 queues (top band); jockeying gives one shared line, an M/M/3 queue (bottom band). Looking at two lines (`"jsq_d"`, `d=2`) already gets most of the way, and joining the shortest line gets closer still:
+
+![Mean time in the system against the load for four ways of choosing a line, with the M/M/1 and M/M/3 formulas](./Images/mq_routing_load.png)
+
+The gap grows with the load: at 0.9, a customer who picks a line at random spends 2.6 times longer in the bank than with jockeying.
+
 With a shared pool and FIFO servers, a free server already takes the customer who joined their line first, whatever the line: jockeying then changes the lines (their lengths, capacities and statistics), not when the customers who stay are served. The customer who moves restarts at the back, so moving can even make them wait longer.
+
+The charts of this chapter are drawn by `Documentation/Images/make_multi_queue_charts.py` from seeded runs of these models: run it again to redraw them.
 
 ## One service law per server
 
