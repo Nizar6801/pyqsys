@@ -1,8 +1,12 @@
 name: Retry macOS
 
-# When a "Tests (macOS)" run is cancelled (usually: no macOS runner was free),
-# start its cancelled jobs again, up to 3 attempts in all. A run that failed
-# (a test failed) is not retried: that is a real result.
+# When GitHub has no macOS runner free, it cancels the waiting job after about
+# 15 minutes, before any step runs. The job then ends "cancelled", but the run
+# ends "failure" (a run cancelled by hand ends "cancelled"). So this workflow
+# looks at the jobs: if a job of a finished "Tests (macOS)" run was cancelled, or
+# ended without running a step, it starts the run's unfinished jobs again, up to
+# 3 attempts in all. A run where a test failed (steps ran) is not retried: that
+# is a real result.
 # workflow_run only runs from the default branch: this file takes effect on main.
 on:
   workflow_run:
@@ -14,14 +18,24 @@ permissions:
 
 jobs:
   retry:
-    if: github.event.workflow_run.conclusion == 'cancelled' && github.event.workflow_run.run_attempt < 3
+    if: >-
+      (github.event.workflow_run.conclusion == 'cancelled' ||
+       github.event.workflow_run.conclusion == 'failure') &&
+      github.event.workflow_run.run_attempt < 3
     runs-on: ubuntu-latest
     steps:
-      - name: Re-run the cancelled macOS jobs
+      - name: Re-run the macOS jobs that never ran
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.event.workflow_run.id }}
           ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
         run: |
-          echo "attempt $ATTEMPT of run $RUN_ID was cancelled: starting it again"
+          # jobs of this attempt that were cancelled or ran no step
+          not_run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" \
+            --jq '[.jobs[] | select(.conclusion == "cancelled" or (.steps | length) == 0)] | length')
+          if [ "$not_run" = "0" ]; then
+            echo "attempt $ATTEMPT of run $RUN_ID failed in its tests: not retried"
+            exit 0
+          fi
+          echo "attempt $ATTEMPT of run $RUN_ID: $not_run job(s) never ran: starting it again"
           gh run rerun "$RUN_ID" --failed --repo "$GITHUB_REPOSITORY"
