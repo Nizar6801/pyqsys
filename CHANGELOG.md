@@ -7,7 +7,7 @@ All notable changes to PyQSys. The format follows [Keep a Changelog](https://kee
 ### Changed
 
 - `Queue`: a service discipline without a rule for choosing the next customer is now an explicit error. Before, the end of a service would have returned early and silently lost the finished customer (no current discipline was affected). Two unreachable branches are removed.
-- CI: macOS has its own workflow, `Tests (macOS)` (after each merge to `main`, every Monday, and on demand). A macOS job that GitHub cancels for lack of a runner no longer marks the main `Tests` workflow failed, and `Retry macOS` starts it again, up to 3 attempts.
+- CI: macOS has its own workflow, `Tests (macOS)` (after each merge to `main`, every Monday, and on demand). A macOS job that GitHub cancels for lack of a runner no longer marks the main `Tests` workflow failed, and `Retry macOS` starts it again, up to 3 attempts. It looks at the jobs, not at the run: GitHub marks a run whose job got no runner as failed, not cancelled. A run where a test failed is not retried.
 
 ## [0.6.0] - 2026-12-25
 
