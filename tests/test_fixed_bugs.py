@@ -350,3 +350,16 @@ def test_an_interrupted_customer_is_measured_normally_at_the_next_node(interrupt
     assert len(hit) > 20                                   # interruptions did happen
     rows = after.get_metrics("Basic")[1][1:]
     assert len(rows) > 500 and all(row[1] == 0 for row in rows)
+
+
+def test_a_discipline_without_a_picking_rule_is_an_error_not_a_lost_customer():
+    """A finished service used to end event_end early when no next customer was
+    chosen: the finished customer was never sent on, silently. A discipline that
+    the picker does not know is now an explicit error."""
+    q = make_queue(1)
+    qs = QueueSystem()
+    qs.add_queue(q, None)
+    qs.add_generator(make_generator(3), q)          # overloaded: someone is waiting
+    q.service_discipline = "NO_SUCH_RULE"            # as if a discipline had no rule
+    with pytest.raises(RuntimeError, match="no rule to choose the next customer"):
+        qs.run(50)
