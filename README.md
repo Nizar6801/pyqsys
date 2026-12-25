@@ -135,7 +135,7 @@ pytest                  # full suite, about 2 minutes
 pytest -m "not slow"    # quick checks, about 2 s
 ```
 
-GitHub Actions runs the suite on every push to `main` and every pull request: Python 3.10 to 3.14 on Linux, plus Windows. It also builds the package and tests the built wheel. macOS is tested after each merge to `main` (its runners are often too busy for pull requests).
+GitHub Actions runs the suite on every push to `main` and every pull request: Python 3.10 to 3.14 on Linux, plus Windows. It also builds the package and tests the built wheel. macOS is tested in a separate workflow after each merge to `main` and every Monday (its runners are often too busy for pull requests); a macOS run cancelled for lack of a runner is started again automatically.
 
 ## Project status
 
