@@ -354,3 +354,111 @@ def test_resume_with_a_set_up_against_the_formula():
     assert n > 15000 and abs(mean - expected) < 4 * sd / math.sqrt(n), (mean, expected)
     setups = [k for _, k, _ in q.metrics_2.interruption_rows]
     assert sum(setups) / len(setups) == pytest.approx(s * (math.exp(R * K) - 1), rel=0.04)
+
+
+# --- a start pending at the same instant ---------------------------------------------
+# A customer who takes a free server starts at the same instant, but as a separate
+# event. Before 0.7.1, a Queue could not interrupt it in between: an urgent customer
+# arriving at that instant waited for the whole service.
+
+def same_instant(kind, discipline=Discipline.PRIO_PREEMPTIVE, **options):
+    """A low-priority and an urgent customer both arrive at 0 (the low one first);
+    fixed services of 2."""
+    from pyqsys import MultiQueue
+    options = dict(service_process=Distribution.D, distribution_param={"value": 2},
+                   service_discipline=discipline, stat_indicator=True, **options)
+    qs = QueueSystem()
+    if kind == "queue":
+        node = Queue("N", **options)
+        qs.add_queue(node)
+    else:
+        node = MultiQueue("N", **options)
+        qs.add_multi_queue(node)
+    qs.add_generator(Generator("low", Distribution.D, distribution_param={"value": 100}, priority=1), node)
+    qs.add_generator(Generator("high", Distribution.D, distribution_param={"value": 100}, priority=0), node)
+    spy = ExitSpy(node)
+    qs.run(until=10)
+    return node, spy
+
+
+@pytest.mark.parametrize("kind", ["queue", "multi"])
+@pytest.mark.parametrize("options", [{}, {"interrupted": "repeat", "resume_cost_process": Distribution.D,
+                                          "resume_cost_param": {"value": 0.5}}])
+def test_an_urgent_customer_takes_a_server_whose_start_is_pending(kind, options):
+    """The urgent customer is served first. The other had not begun: it is not
+    interrupted (no EVENT_PREEMPT, no lost work, no set-up) and simply waits."""
+    node, spy = same_instant(kind, **options)
+    assert [(t, c.priority, w) for t, c, _, w in spy.records] == [(2.0, 0, 2.0), (4.0, 1, 4.0)]
+    low = spy.records[1][1]
+    assert [e["type"] for e in low.events if e["queue"] is node] == \
+        ["EVENT_ENTER_QUEUE", "EVENT_START_PROC", "EVENT_END_PROC"]
+    assert node.metrics_2.interruption_rows == [(0.0, 0.0, 0), (0.0, 0.0, 0)]
+    assert [row[1] for row in node.metrics_2.schape_times[1:]] == [0.0, 2.0]    # Wq
+    s = node.summary()
+    assert s["interruptions"] == 0 and s.get("preemptions", 0) == 0
+
+
+@pytest.mark.parametrize("kind", ["queue", "multi"])
+def test_without_preemption_the_first_keeps_the_server(kind):
+    node, spy = same_instant(kind, discipline=Discipline.PRIO)
+    assert [(t, c.priority) for t, c, _, _ in spy.records] == [(2.0, 1), (4.0, 0)]
+
+
+def test_a_customer_taken_back_gets_its_patience():
+    """It found a free server, so it had no patience yet; waiting again, it may
+    leave: here after 1, while the urgent customer is served."""
+    node, spy = same_instant("queue", patience_process=Distribution.D, patience_param={"value": 1})
+    assert [(t, c.priority) for t, c, _, _ in spy.records] == [(1.0, 1), (2.0, 0)]
+    assert node.summary()["abandoned"] == 1
+
+
+def test_a_breakdown_takes_back_a_start_that_is_pending():
+    """A server breaks at the instant a customer was about to start on it: the
+    customer had not begun, it waits; its start event is ignored."""
+    from pyqsys.pqs_customer import Customer
+    qs = QueueSystem()
+    q = Queue("Q", service_process=Distribution.D, distribution_param={"value": 2},
+              breakdown_param={"scale": 100}, repair_param={"scale": 1}, stat_indicator=True)
+    qs.add_queue(q)
+    customer = Customer(1)
+    q._now = 5.0
+    q.event_enter(customer, 5.0)                  # a free server: its start is pending
+    assert q._busy() == 1
+    q.event_server("EVENT_BREAKDOWN", 5.0)
+    assert q.list_waiting_customers == [customer] and q._busy() == 0
+    assert q._free_servers == [0]                 # the server it had is free again
+    q.event_start(customer, 5.0)                  # stale
+    assert q.list_customers_benning_served == []
+    assert [e["type"] for e in customer.events] == ["EVENT_ENTER_QUEUE"]
+
+
+def test_a_multi_queue_draws_again_for_a_start_taken_back():
+    """In a MultiQueue the service time depends on the server: a customer whose
+    start was taken back is served with the law of the server that serves it."""
+    from pyqsys import MultiQueue
+    laws = (1.5, 0.5)        # the start taken back is on server 0; server 1 frees first
+    qs = QueueSystem()
+    mq = MultiQueue("MQ", servers=2, service_process=Distribution.D,
+                    distribution_param=[{"value": v} for v in laws],
+                    service_discipline=Discipline.PRIO_PREEMPTIVE, stat_indicator=True)
+    qs.add_multi_queue(mq)
+    taken = {}
+    start = mq._start
+
+    def recording(customer, server, time):
+        taken.setdefault(id(customer), []).append(server)
+        start(customer, server, time)
+    mq._start = recording
+    # every 2: two low-priority customers take both servers, then an urgent one
+    # arrives at the same instant and takes back one of the starts
+    for name in ("lowA", "lowB"):
+        qs.add_generator(Generator(name, Distribution.D, distribution_param={"value": 2}, priority=1), mq)
+    qs.add_generator(Generator("high", Distribution.D, distribution_param={"value": 2}, priority=0), mq)
+    spy = ExitSpy(mq)
+    qs.run(until=300)
+    taken_back = 0
+    for _, c, _, _ in spy.records:
+        if not any(e["type"] == "EVENT_PREEMPT" for e in c.events):
+            assert c.processing_time == laws[taken[id(c)][-1]]
+            taken_back += laws[taken[id(c)][0]] != laws[taken[id(c)][-1]]
+    assert taken_back > 20                        # served by another server than the first

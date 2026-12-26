@@ -398,11 +398,23 @@ class MultiQueue(Node):
 
     def _preempt(self, victim, time):
         """Interrupt the victim: it goes back to the head of its line with the
-        work it has left. Returns its server, now free."""
+        work it has left. Returns its server, now free.
+        A victim whose start is pending at this instant had not begun: it goes
+        back without being interrupted (no EVENT_PREEMPT, not counted), and the
+        service time drawn for that start is drawn again by the next server."""
         server = victim._mq_server
         self._in_service.remove(victim)
         self._in_service_by_line[victim._mq_line] -= 1
         self.metrics_2.server_busy_end(victim._mq_period, time)
+        if not victim._mq_started:
+            if victim._mq_drawn == "first":
+                victim._mq_resume = None             # a new visit: draw at the next start
+            elif victim._mq_drawn == "redraw":
+                victim._mq_redraw = True             # repeat_new: draw at the next start
+            victim._mq_server = None
+            self.lines[victim._mq_line].insert(0, victim)
+            self._server_free[server] = True
+            return server
         elapsed = time - victim._service_start if victim._mq_started else 0.0
         setup = getattr(victim, "_attempt_setup", 0.0)
         victim._setup = getattr(victim, "_setup", 0.0) + min(elapsed, setup)   # never kept
@@ -556,7 +568,9 @@ class MultiQueue(Node):
         the_customer._mq_server = server
         the_customer._mq_period = self.metrics_2.server_busy_start(server, time)
         the_customer._mq_started = False
+        the_customer._mq_drawn = None            # the service time drawn at this start, if any
         if getattr(the_customer, "_mq_resume", None) is not self:
+            the_customer._mq_drawn = "first"
             the_customer.set_processing_time(float(self.server_generators[server].get_random()))
             the_customer._preempted = False
             the_customer._wasted, the_customer._interruptions = 0.0, 0
@@ -564,6 +578,7 @@ class MultiQueue(Node):
             the_customer._mq_redraw = False
             the_customer._mq_resume = self       # until it leaves: resume, do not redraw
         elif the_customer._mq_redraw:            # repeat_new: a new demand, this server's law
+            the_customer._mq_drawn = "redraw"
             the_customer.set_processing_time(float(self.server_generators[server].get_random()))
             the_customer._mq_redraw = False
         self._in_service.append(the_customer)

@@ -4,6 +4,11 @@ All notable changes to PyQSys. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+### Fixed
+
+- `Queue` with `PRIO_PREEMPTIVE`: an urgent customer arriving at the very instant a less urgent one was starting its service (on a free server) could not interrupt it, and waited for the whole service. Now it takes the server; the other customer, who had not begun, waits again: it is not counted as interrupted, loses no work and pays no set-up. This only happened with coinciding times, in practice with fixed (deterministic) times. A breakdown at the instant of a start is handled the same way, and a customer sent back to wait gets its patience.
+- `MultiQueue`: in the same case, the customer sent back is no longer counted as preempted and interrupted, and its service time is drawn again from the law of the server that finally serves it.
+
 ## [0.7.0] - 2026-12-26
 
 ### Added

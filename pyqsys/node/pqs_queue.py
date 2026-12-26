@@ -695,7 +695,7 @@ class Queue(Node):
         self._on_vacation = 0
         # customers whose service starts now but whose EVENT_START_PROC has not
         # been processed yet: they already hold a server (batches arrive together)
-        self._starting = 0
+        self._starting = []          # customers whose start (EVENT_START_PROC) is pending
         # numbers of the free servers: a customer takes the lowest one
         # (ordered entry), for the utilization of each server
         self._free_servers = list(range(server_capacity))
@@ -708,12 +708,27 @@ class Queue(Node):
 
     def _busy(self):
         """Servers in use: customers in service, and those about to start."""
-        return len(self.list_customers_benning_served) + self._starting
+        return len(self.list_customers_benning_served) + len(self._starting)
 
     def _schedule_start(self, the_customer, time):
-        self._starting += 1
+        self._starting.append(the_customer)
         self._take_server(the_customer, time)
         self.schedule("EVENT_START_PROC", self, the_customer, time)
+
+    def _is_starting(self, the_customer):
+        return any(c is the_customer for c in self._starting)
+
+    def _cancel_start(self, the_customer, time):
+        """Take back a start that is pending at this instant (to give its server to
+        a higher priority, or because a server broke): the customer had not begun,
+        so it is not interrupted; it waits again, and its EVENT_START_PROC is
+        ignored (see event_start)."""
+        self._starting = [c for c in self._starting if c is not the_customer]
+        self._release_server(the_customer, time)
+        if self.patience is not None and the_customer._renege_at is None:
+            # it found a free server on arrival, so it had no patience yet
+            the_customer._renege_at = time + self.patience.get_random()
+            self.schedule("EVENT_RENEGE", self, the_customer, the_customer._renege_at)
 
     def _take_server(self, the_customer, time):
         server = heapq.heappop(self._free_servers) if self._free_servers else None
@@ -786,6 +801,12 @@ class Queue(Node):
         the one that started last goes back to the head of the waiting room.
         A blocked customer has finished its service and stays."""
         if self._busy() <= self.servers_available():
+            return
+        if self._starting:
+            # a customer about to start at this instant has not begun: it waits again
+            victim = self._starting[-1]
+            self._cancel_start(victim, time)
+            self.list_waiting_customers.insert(0, victim)
             return
         busy = [c for c in self.list_customers_benning_served if not getattr(c, "_blocked", False)]
         if not busy:
@@ -965,6 +986,14 @@ class Queue(Node):
         # a blocked customer has finished its service: it cannot be interrupted
         lower = [c for c in self.list_customers_benning_served
                  if c.priority > newcomer.priority and not getattr(c, "_blocked", False)]
+        # a customer about to start at this instant has not begun: it is taken back
+        pending = [c for c in self._starting if c.priority > newcomer.priority]
+        if pending:
+            victim = max(pending, key=lambda c: c.priority)
+            if not lower or victim.priority >= max(c.priority for c in lower):
+                self._cancel_start(victim, time)
+                self.list_waiting_customers.append(victim)
+                return True
         if not lower:
             return False
         # the lowest priority; among those, the one that started last
@@ -987,9 +1016,13 @@ class Queue(Node):
         if not isinstance(the_customer, Customer ):
             raise TypeError("expected a customer, got %s" % type(the_customer).__name__)
         
+        # a start taken back (preemption, breakdown) is stale: the customer waits
+        if not self._is_starting(the_customer):
+            return
+        self._starting = [c for c in self._starting if c is not the_customer]
+
         # log the customer event 
         the_customer.add_event(self, "EVENT_START_PROC", time)
-        self._starting -= 1
 
         self.list_customers_benning_served.append(the_customer)
 
