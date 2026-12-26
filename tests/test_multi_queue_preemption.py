@@ -215,3 +215,20 @@ def test_preemption_in_a_pqs_file():
     qs.load_string(text)
     qs.run(until=1000)
     assert qs.summary()["bank"]["preemptions"] > 20
+
+
+def test_the_summary_counts_the_interruptions():
+    qs = QueueSystem()
+    mq = MultiQueue("MQ", servers=2, distribution_param={"scale": 1, "seed": 5},
+                    service_discipline=PREEMPTIVE, stat_indicator=True)
+    qs.add_multi_queue(mq)
+    for p, rate in enumerate((0.5, 1.0)):
+        qs.add_generator(Generator("G%d" % p, distribution_param={"scale": 1 / rate, "seed": 40 + p},
+                                   priority=p), mq)
+    qs.run(until=5000)
+    s = qs.summary()["MQ"]
+    measured = s["customers_measured"]
+    assert s["preemptions"] > 100
+    # every interruption of a customer who left is counted once
+    assert s["interruptions"] * measured == pytest.approx(s["preemptions"], rel=0.05)
+    assert s["wasted_work"] == 0 and s["useful_utilization"] == pytest.approx(s["utilization"])

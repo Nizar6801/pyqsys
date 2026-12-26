@@ -44,6 +44,29 @@ def _optional_distribution(process, param):
     return RandomGenerator(process if process is not None else Distribution.M, **(param or {}))
 
 
+INTERRUPTION_POLICIES = ("resume", "repeat", "repeat_new")
+INTERRUPTION_CAUSES = ("preemption", "breakdown")
+
+
+def _interruption_policies(name, interrupted, causes=INTERRUPTION_CAUSES):
+    """{cause: policy} from `interrupted`: one policy for every cause, or a dict
+    per cause (a missing cause resumes). "restart" is another name for "repeat"."""
+    def policy(value):
+        value = "repeat" if value == "restart" else value
+        if value not in INTERRUPTION_POLICIES:
+            raise ValueError("node '%s': an interruption policy must be one of %s (or \"restart\"), "
+                             "got %r" % (name, ", ".join('"%s"' % p for p in INTERRUPTION_POLICIES), value))
+        return value
+    if isinstance(interrupted, dict):
+        unknown = set(interrupted) - set(causes)
+        if unknown:
+            raise ValueError("node '%s': interrupted has no cause %s; the causes are %s"
+                             % (name, ", ".join(repr(u) for u in sorted(unknown, key=str)),
+                                ", ".join('"%s"' % c for c in causes)))
+        return {cause: policy(interrupted.get(cause, "resume")) for cause in causes}
+    return {cause: policy(interrupted) for cause in causes}
+
+
 # percentiles are only given with at least this many customers: fewer give
 # misleading values
 MIN_CUSTOMERS_FOR_PERCENTILES = 100
@@ -137,6 +160,8 @@ class _queue_metrics_2():
         self.abandon_times = [] if collect_data else None
         # [server number, start, end or None] of each period a server was busy
         self.server_busy_log = [] if collect_data else None
+        # (wasted work, set-up time, interruptions) of each row of the times table
+        self.interruption_rows = [] if collect_data else None
 
     def _close_interval(self, time):
         """Record the interval [last event, time] with the state it had."""
@@ -169,14 +194,18 @@ class _queue_metrics_2():
             enter_time, start_time = _current_visit_times(event_list, queue)
             if enter_time is not None and start_time is not None:
                 if getattr(customer, "_preempted", False):
-                    # served in several segments: service = the whole demand,
-                    # waiting = everything else
+                    # served in several attempts: service = the useful work (the
+                    # demand of the attempt that finished), the work lost in the
+                    # other attempts is wasted, waiting = everything else
                     service = customer.processing_time
-                    self.schape_times.append([time, (time - enter_time) - service,
+                    wasted = getattr(customer, "_wasted", 0.0)
+                    self.schape_times.append([time, (time - enter_time) - service - wasted,
                                               service, time - enter_time])
+                    self.interruption_rows.append((wasted, 0.0, getattr(customer, "_interruptions", 0)))
                 else:
                     self.schape_times.append([time, start_time - enter_time,
                                               time - start_time, time - enter_time])
+                    self.interruption_rows.append((0.0, 0.0, 0))
                 self.departure_classes.append(getattr(customer, "customer_class", None))
 
     def state_change(self, waiting_number, service_number, time):
@@ -406,15 +435,17 @@ class _queue_metrics_2():
         servers_down, servers_on_vacation = self._server_averages(warmup, end_time)
 
         # per customer class: rows of the times table with their class
-        classes = {cls: {"measured": [], "departures": 0} for cls in events_by_class}
-        for row, cls in zip(self.schape_times[1:], self.departure_classes):
+        classes = {cls: {"measured": [], "departures": 0, "lost": []} for cls in events_by_class}
+        for row, cls, lost_row in zip(self.schape_times[1:], self.departure_classes,
+                                      self.interruption_rows):
             if cls is None:
                 continue
-            c = classes.setdefault(cls, {"measured": [], "departures": 0})
+            c = classes.setdefault(cls, {"measured": [], "departures": 0, "lost": []})
             if warmup <= row[0] <= end_time:
                 c["departures"] += 1
             if row[0] - row[3] >= warmup and row[0] <= end_time:
                 c["measured"].append(row)
+                c["lost"].append(lost_row)
         by_class = {}
         for cls, c in sorted(classes.items(), key=lambda kv: str(kv[0])):
             W_c = _mean(row[3] for row in c["measured"])
@@ -442,17 +473,29 @@ class _queue_metrics_2():
                 "balked": lost["balk"],
                 "abandoned": lost["abandon"],
                 "abandonment_probability": lost["abandon"] / arrivals_c if arrivals_c else None,
+                "interruptions": _mean(n for _, _, n in c["lost"]),
+                "wasted_work": _mean(w for w, _, _ in c["lost"]),
                 "customers_measured": len(c["measured"]),
             }
         waits = [row[1] for row in measured]
         totals = [row[3] for row in measured]
+        # interruptions: of the measured customers (means), and of the departures
+        # inside the window (rate, server time lost)
+        lost_measured = [lost for row, lost in zip(self.schape_times[1:], self.interruption_rows)
+                         if row[0] - row[3] >= warmup and row[0] <= end_time]
+        lost_departed = [lost for row, lost in zip(self.schape_times[1:], self.interruption_rows)
+                         if warmup <= row[0] <= end_time]
+        server_time_lost = sum(w + k for w, k, _ in lost_departed)
+        utilization = (area_service / duration / servers) if servers else busy_time / duration
 
         return {
             "L": L,
             "Lq": area_queue / duration,
             "W": _mean(row[3] for row in measured),
             "Wq": _mean(row[1] for row in measured),
-            "utilization": (area_service / duration / servers) if servers else busy_time / duration,
+            "utilization": utilization,
+            "useful_utilization": (utilization - server_time_lost / duration / servers
+                                   if servers else None),
             "throughput": departures / duration,
             "blocking_probability": rejected / arrivals if arrivals else None,
             "balking_probability": balked / arrivals if arrivals else None,
@@ -477,6 +520,9 @@ class _queue_metrics_2():
             "idle_period_mean": idle_period_mean,
             **spread("W", totals),
             **spread("Wq", waits),
+            "interruptions": _mean(n for _, _, n in lost_measured),
+            "interruption_rate": sum(n for _, _, n in lost_departed) / duration,
+            "wasted_work": _mean(w for w, _, _ in lost_measured),
             "customers_measured": len(measured),
             "classes": by_class,
             "warmup": warmup,
@@ -555,9 +601,17 @@ class Queue(Node):
         breakdown_process/breakdown_param (time to failure, counted whether it
         is busy or idle), then is repaired in a time drawn from
         repair_process/repair_param. The customer it was serving goes back to
-        the head of the waiting room, and later either resumes its service
-        (interrupted="resume") or starts it again from zero ("restart").
+        the head of the waiting room; what it does when served again is set by
+        `interrupted` (below).
         A *_param without its *_process means exponential.
+
+        interrupted: what an interrupted customer (preempted by a higher priority
+            with PRIO_PREEMPTIVE, or stopped by a breakdown) does when it gets a
+            server back: "resume" (the work it had left, the default), "repeat"
+            (all its work again; "restart" is another name) or "repeat_new" (a new
+            service time, drawn again). One policy for both causes, or a dict such
+            as {"preemption": "repeat", "breakdown": "resume"} (a missing cause
+            resumes). The work lost is reported as wasted_work, not as waiting.
 
         Server vacations (vacation_process/vacation_param): a server that finds
         nobody to serve leaves for a vacation; when it comes back, it serves
@@ -620,10 +674,8 @@ class Queue(Node):
                              "and a repair distribution" % name)
         if self.uptime is not None and self.vacation is not None:
             raise ValueError("queue '%s': breakdowns and vacations cannot be combined" % name)
-        if interrupted not in ("resume", "restart"):
-            raise ValueError("queue '%s': interrupted must be \"resume\" or \"restart\", got %r"
-                             % (name, interrupted))
         self.interrupted = interrupted
+        self._policy = _interruption_policies(name, interrupted)
         self._servers_down = 0
         self._on_vacation = 0
         # customers whose service starts now but whose EVENT_START_PROC has not
@@ -726,17 +778,31 @@ class Queue(Node):
         victim = max(busy, key=lambda c: c._service_start)
         self.list_customers_benning_served.remove(victim)
         self._release_server(victim, time)
-        if self.interrupted == "resume":
-            processing_time, consumed_time = victim.get_processing_time()
-            done = min(time - victim._service_start, processing_time - consumed_time)
+        self._interrupt(victim, time, "breakdown")
+        victim.add_event(self, "EVENT_INTERRUPTED", time)
+        self.list_waiting_customers.insert(0, victim)
+
+    def _interrupt(self, victim, time, cause):
+        """Stop the service of `victim` (cause "preemption" or "breakdown") and
+        apply the interruption policy of that cause to the work it had done:
+        "resume" keeps it; "repeat" loses it (the same demand will be done again);
+        "repeat_new" loses it and draws a new demand."""
+        processing_time, consumed_time = victim.get_processing_time()
+        done = min(time - victim._service_start, processing_time - consumed_time)
+        policy = self._policy[cause]
+        if policy == "resume":
             if done > 0:
                 victim.update_consumed_time(float(done))
         else:
-            victim.consumed_time = 0               # all the work again
+            # everything done so far is lost, the useful work of earlier attempts too
+            victim._wasted = getattr(victim, "_wasted", 0.0) + consumed_time + max(done, 0.0)
+            if policy == "repeat":
+                victim.consumed_time = 0
+            else:
+                victim.set_processing_time(self.rnd_generator.get_random())
+        victim._interruptions = getattr(victim, "_interruptions", 0) + 1
         victim._end_time = None                    # its pending end of service is stale
         victim._preempted = True
-        victim.add_event(self, "EVENT_INTERRUPTED", time)
-        self.list_waiting_customers.insert(0, victim)
 
     def _get_customer_from_list(self):
         """Select from the waiting room, the next customer to be served according to the service discipline 
@@ -830,6 +896,7 @@ class Queue(Node):
         the_customer.set_processing_time(processing_time)
         the_customer._visit_order = next(self._arrival_order)
         the_customer._preempted = False
+        the_customer._wasted, the_customer._interruptions = 0.0, 0
 
         # checking the server avaibility 
         the_customer._renege_at = None
@@ -883,12 +950,7 @@ class Queue(Node):
         victim = max(lower, key=lambda c: (c.priority, c._service_start))
         self.list_customers_benning_served.remove(victim)
         self._release_server(victim, time)
-        processing_time, consumed_time = victim.get_processing_time()
-        done = min(time - victim._service_start, processing_time - consumed_time)
-        if done > 0:
-            victim.update_consumed_time(float(done))
-        victim._end_time = None          # its pending end of service is now stale
-        victim._preempted = True
+        self._interrupt(victim, time, "preemption")
         victim.add_event(self, "EVENT_PREEMPT", time)
         self.list_waiting_customers.append(victim)
         return True
@@ -981,8 +1043,9 @@ class Queue(Node):
         self._update_metrics("OUT", time, customer_next != None, event_list = the_customer.events,
                              customer = the_customer)
 
-        # measured here: the next node must not see this visit's interruption
+        # measured here: the next node must not see this visit's interruptions
         the_customer._preempted = False
+        the_customer._wasted, the_customer._interruptions = 0.0, 0
 
         # move the customer that finished the processing to the next queue
         self.send_to_next ( time, self, the_customer)
