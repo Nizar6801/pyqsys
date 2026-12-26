@@ -1,0 +1,230 @@
+"""Interruption policies of a Queue (version 0.7.0, Documentation/design_interruptions.md).
+
+An interrupted customer (preempted by a higher priority, or stopped by a breakdown)
+either resumes the work it had left ("resume"), does all its work again ("repeat"),
+or does a new amount of work, drawn again ("repeat_new"). The work lost is reported
+as wasted_work: W = Wq + S + wasted work.
+
+The completion time C of a service (from its first start to its end) has, with
+interruptions at rate r while in service, a time A away after each one, and
+phi = E[exp(-r S)]:
+    resume      E[C] = E[S] (1 + r E[A])
+    repeat_new  E[C] = (1 - phi) / phi * (1/r + E[A])
+    repeat      E[C] = (E[exp(r S)] - 1) * (1/r + E[A])
+"""
+import math
+
+import pytest
+
+from helpers import ExitSpy
+from pyqsys import Discipline, Distribution, Generator, Queue, QueueSystem
+
+
+# --- hand-driven: one interruption at a known time ------------------------------------
+
+def preemption_scenario(policy, until=16):
+    """Fixed services of 2. A low-priority customer arrives at 10, a high-priority
+    one at 11: it interrupts the first, who has done 1 of its 2 and gets the server
+    back at 13."""
+    qs = QueueSystem()
+    q = Queue("Q", service_process=Distribution.D, distribution_param={"value": 2},
+              service_discipline=Discipline.PRIO_PREEMPTIVE, interrupted=policy,
+              stat_indicator=True)
+    qs.add_queue(q)
+    qs.add_generator(Generator("low", Distribution.D, distribution_param={"value": 10}, priority=1), q)
+    qs.add_generator(Generator("high", Distribution.D, distribution_param={"value": 11}, priority=0), q)
+    spy = ExitSpy(q)
+    qs.run(until=until)
+    return q, spy
+
+
+@pytest.mark.parametrize("policy, end, wasted", [
+    ("resume", 14.0, 0.0),             # 13 + the 1 left
+    ("repeat", 15.0, 1.0),             # 13 + all 2 again; the 1 done is lost
+    ("restart", 15.0, 1.0),            # another name for repeat
+    ("repeat_new", 15.0, 1.0),         # a new draw of a fixed law: 2 again
+    ({"preemption": "repeat"}, 15.0, 1.0),
+    ({"breakdown": "repeat"}, 14.0, 0.0),    # preemption resumes
+])
+def test_the_end_of_an_interrupted_service(policy, end, wasted):
+    q, spy = preemption_scenario(policy)
+    t, customer, _, w = spy.records[-1]
+    assert customer.priority == 1 and t == pytest.approx(end) and w == pytest.approx(end - 10)
+    row = q.metrics_2.schape_times[-1]                       # [time, Wq, S, W]
+    assert row[2] == pytest.approx(2.0)                      # S: the useful work
+    assert q.metrics_2.interruption_rows[-1] == pytest.approx((wasted, 0.0, 1))
+    assert row[1] == pytest.approx(row[3] - row[2] - wasted)  # waiting: all the rest
+    assert row[1] == pytest.approx(2.0)                      # it waited 11 -> 13
+
+
+def test_the_summary_reports_the_interruptions():
+    q, _ = preemption_scenario("repeat", until=16)
+    s = q.summary()
+    assert s["end_time"] == 15.0                             # the last event
+    assert s["interruptions"] == pytest.approx(1 / 4)        # 1 of the 4 customers
+    assert s["wasted_work"] == pytest.approx(1 / 4)
+    assert s["interruption_rate"] == pytest.approx(1 / 15)
+    # busy 2 + 2 + 1 (lost) + 2 + 2 of 15; useful 8 of 15
+    assert s["utilization"] == pytest.approx(9 / 15)
+    assert s["useful_utilization"] == pytest.approx(8 / 15)
+    assert s["classes"] == {}                                # no classes in this model
+
+
+def test_repeat_does_the_same_work_again_repeat_new_draws_a_new_one():
+    def attempts(policy):
+        qs = QueueSystem()
+        q = Queue("Q", distribution_param={"scale": 1, "seed": 7}, interrupted=policy,
+                  service_discipline=Discipline.PRIO_PREEMPTIVE, stat_indicator=True)
+        qs.add_queue(q)
+        qs.add_generator(Generator("low", distribution_param={"scale": 2, "seed": 8}, priority=1), q)
+        qs.add_generator(Generator("high", distribution_param={"scale": 3, "seed": 9}, priority=0), q)
+        spy = ExitSpy(q)
+        qs.run(until=3000)
+        out = []
+        for _, c, _, _ in spy.records:
+            if any(e["type"] == "EVENT_PREEMPT" for e in c.events):
+                starts = [e["time"] for e in c.events if e["type"] == "EVENT_START_PROC"]
+                stops = [e["time"] for e in c.events if e["type"] in ("EVENT_PREEMPT", "EVENT_END_PROC")]
+                out.append((c, [b - a for a, b in zip(starts, stops)]))
+        return out
+
+    repeat, new = attempts("repeat"), attempts("repeat_new")
+    assert len(repeat) > 100 and len(new) > 100
+    for c, segments in repeat:                 # the last attempt is the whole demand
+        assert segments[-1] == pytest.approx(c.processing_time)
+        assert all(s <= c.processing_time + 1e-9 for s in segments)
+    # with repeat_new the demand changes: some earlier attempt lasted longer than it
+    assert any(max(segments[:-1]) > c.processing_time + 1e-9 for c, segments in new)
+    for c, segments in new:
+        assert segments[-1] == pytest.approx(c.processing_time)
+
+
+def test_resume_is_unchanged():
+    """The default gives the same run as before the policies existed: the whole
+    demand as service, no wasted work."""
+    q, spy = preemption_scenario("resume")
+    assert all(row == (0.0, 0.0, 0) for row in q.metrics_2.interruption_rows[:-1])
+    assert q.summary()["wasted_work"] == 0.0
+
+
+@pytest.mark.parametrize("bad, message", [
+    ("again", "must be one of"),
+    ({"preemption": "again"}, "must be one of"),
+    ({"failure": "repeat"}, "no cause 'failure'"),
+])
+def test_wrong_policies_are_refused(bad, message):
+    with pytest.raises(ValueError, match=message):
+        Queue("Q", distribution_param={"scale": 1}, interrupted=bad)
+
+
+def test_the_policy_in_a_pqs_file():
+    qs = QueueSystem()
+    qs.load_string('<Q@Queue>:\n    name: "q"\n    service_discipline: "PRIO_PREEMPTIVE"\n'
+                   '    interrupted: {"preemption": "repeat_new", "breakdown": "restart"}\n'
+                   '    distribution_param: {"scale": 1}\n<Network>:\n    Q:\n')
+    q = qs.get_queue_by_name("q")
+    assert q._policy == {"preemption": "repeat_new", "breakdown": "repeat"}
+
+
+# --- accounting --------------------------------------------------------------------
+
+@pytest.mark.parametrize("policy", ["resume", "repeat", "repeat_new"])
+def test_every_customer_adds_up(policy):
+    """W = Wq + S + wasted for every customer, Wq >= 0, and the server's busy time
+    is the useful work plus the wasted work."""
+    qs = QueueSystem()
+    q = Queue("Q", distribution_param={"scale": 0.5, "seed": 3}, interrupted=policy,
+              breakdown_param={"scale": 4, "seed": 4}, repair_param={"scale": 0.5, "seed": 5},
+              service_discipline=Discipline.PRIO_PREEMPTIVE, stat_indicator=True)
+    qs.add_queue(q)
+    qs.add_generator(Generator("low", distribution_param={"scale": 2, "seed": 6}, priority=1), q)
+    qs.add_generator(Generator("high", distribution_param={"scale": 4, "seed": 7}, priority=0), q)
+    qs.run(until=20000)
+    rows = q.metrics_2.schape_times[1:]
+    lost = q.metrics_2.interruption_rows
+    assert len(rows) == len(lost) > 5000
+    for (t, wq, s, w), (wasted, setup, n) in zip(rows, lost):
+        assert wq >= -1e-9 and w == pytest.approx(wq + s + wasted + setup)
+        assert (n == 0) <= (wasted == 0)                     # no interruption, no waste
+    summary = qs.summary()["Q"]
+    if policy == "resume":
+        assert summary["wasted_work"] == 0
+        assert summary["useful_utilization"] == pytest.approx(summary["utilization"])
+    else:
+        assert summary["wasted_work"] > 0.01
+        assert summary["useful_utilization"] < summary["utilization"]
+    # useful work = throughput x mean service, within edge effects
+    useful = sum(row[2] for row in rows) / summary["end_time"]
+    assert summary["useful_utilization"] == pytest.approx(useful, rel=0.01)
+
+
+# --- theory ------------------------------------------------------------------------
+
+def completion_times(policy, service_process, service_param, until):
+    """Breakdowns at rate 1/2 (time to failure exponential, mean 2), repairs
+    exponential of mean 0.8, rare customers (rate 0.05): the completion time of
+    each service, from its first start to its end."""
+    qs = QueueSystem()
+    q = Queue("Q", service_process=service_process, distribution_param=service_param,
+              breakdown_param={"scale": 2, "seed": 11}, repair_param={"scale": 0.8, "seed": 12},
+              interrupted=policy, stat_indicator=True)
+    qs.add_queue(q)
+    qs.add_generator(Generator("G", distribution_param={"scale": 20, "seed": 13}), q)
+    spy = ExitSpy(q)
+    qs.run(until=until)
+    out = []
+    for _, c, _, _ in spy.records:
+        starts = [e["time"] for e in c.events if e["type"] == "EVENT_START_PROC"]
+        end = [e["time"] for e in c.events if e["type"] == "EVENT_END_PROC"][-1]
+        out.append(end - starts[0])
+    return out, q
+
+
+R, EA = 0.5, 0.8
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("policy, process, param, expected", [
+    ("resume", Distribution.D, {"value": 1}, 1 * (1 + R * EA)),
+    ("repeat", Distribution.D, {"value": 1}, (math.exp(R) - 1) * (1 / R + EA)),
+    ("repeat_new", Distribution.D, {"value": 1}, (math.exp(R) - 1) * (1 / R + EA)),
+    # exponential services have no memory: repeat_new is resume
+    ("resume", Distribution.M, {"scale": 1, "seed": 14}, 1 + R * EA),
+    ("repeat_new", Distribution.M, {"scale": 1, "seed": 14}, 1 + R * EA),
+])
+def test_completion_time_against_the_formulas(policy, process, param, expected):
+    times, q = completion_times(policy, process, param, until=400000)
+    n = len(times)
+    mean = sum(times) / n
+    sd = math.sqrt(sum((x - mean) ** 2 for x in times) / (n - 1))
+    assert n > 15000
+    assert abs(mean - expected) < 4 * sd / math.sqrt(n), (mean, expected)
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("policy", ["resume", "repeat_new"])
+def test_exponential_priorities_repeat_new_is_resume(policy):
+    """M/M/1 with two priorities: with exponential services, repeat_new gives the
+    preemptive-resume formulas, for both priorities."""
+    lam0, lam1, mu = 0.3, 0.4, 1.0
+    s0, s1 = lam0 / mu, (lam0 + lam1) / mu
+    w0 = 1 / (mu - lam0)
+    w1 = (1 / mu) / (1 - s0) + ((lam0 + lam1) / mu ** 2) / ((1 - s0) * (1 - s1))
+    results = {0: [], 1: []}
+    for rep in range(6):
+        qs = QueueSystem()
+        q = Queue("Q", distribution_param={"scale": 1 / mu, "seed": 100 + rep}, interrupted=policy,
+                  service_discipline=Discipline.PRIO_PREEMPTIVE, stat_indicator=True)
+        qs.add_queue(q)
+        spy = ExitSpy(q)
+        for p, lam in ((0, lam0), (1, lam1)):
+            qs.add_generator(Generator("G%d" % p, priority=p,
+                                       distribution_param={"scale": 1 / lam, "seed": 200 + 10 * rep + p}), q)
+        qs.run(until=40000)
+        for t, c, _, w in spy.records:
+            if t > 500:
+                results[c.priority].append(w)
+    got0 = sum(results[0]) / len(results[0])
+    got1 = sum(results[1]) / len(results[1])
+    assert got0 == pytest.approx(w0, rel=0.03)
+    assert got1 == pytest.approx(w1, rel=0.04)

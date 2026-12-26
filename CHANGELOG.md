@@ -4,7 +4,14 @@ All notable changes to PyQSys. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+### Added
+
+- **Interruption policies** for `Queue` (`interrupted=`): what a customer whose service was interrupted (by a higher priority with `PRIO_PREEMPTIVE`, or by a breakdown) does when it gets a server back: `"resume"` (the work it had left, the default, unchanged), `"repeat"` (all its work again; `"restart"` is another name) or `"repeat_new"` (a new service time, drawn again). One policy for both causes, or a dict per cause, such as `{"preemption": "repeat", "breakdown": "resume"}`. Priority preemption could only resume before. Works in `.pqs` files.
+- `summary()` reports the cost of interruptions: `interruptions` (per customer), `interruption_rate`, `wasted_work` (work done in attempts that were lost, per customer) and `useful_utilization` (`utilization` without the wasted work); `interruptions` and `wasted_work` per class too. A `MultiQueue` counts its interruptions.
+
 ### Changed
+
+- With `interrupted="restart"` (now `"repeat"`), the work lost at each interruption is reported as `wasted_work` instead of being counted in the waiting time: `Wq` is lower, `W` does not change (W = Wq + service + wasted work).
 
 - `Queue`: a service discipline without a rule for choosing the next customer is now an explicit error. Before, the end of a service would have returned early and silently lost the finished customer (no current discipline was affected). Two unreachable branches are removed.
 - CI: macOS has its own workflow, `Tests (macOS)` (after each merge to `main`, every Monday, and on demand). A macOS job that GitHub cancels for lack of a runner no longer marks the main `Tests` workflow failed, and `Retry macOS` starts it again, up to 3 attempts. It looks at the jobs, not at the run: GitHub marks a run whose job got no runner as failed, not cancelled. A run where a test failed is not retried.

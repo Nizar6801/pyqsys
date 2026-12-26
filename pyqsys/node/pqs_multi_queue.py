@@ -376,6 +376,7 @@ class MultiQueue(Node):
         victim._mq_server = None
         victim._end_time = None                  # its pending end of service is stale
         victim._preempted = True
+        victim._interruptions = getattr(victim, "_interruptions", 0) + 1
         victim.add_event(self, "EVENT_PREEMPT", time)
         self.lines[victim._mq_line].insert(0, victim)
         self._server_free[server] = True
@@ -513,6 +514,7 @@ class MultiQueue(Node):
         if getattr(the_customer, "_mq_resume", None) is not self:
             the_customer.set_processing_time(float(self.server_generators[server].get_random()))
             the_customer._preempted = False
+            the_customer._wasted, the_customer._interruptions = 0.0, 0
             the_customer._mq_resume = self       # until it leaves: resume, do not redraw
         self._in_service.append(the_customer)
         self._in_service_by_line[the_customer._mq_line] += 1
@@ -596,6 +598,7 @@ class MultiQueue(Node):
                                                   self._in_service_by_line[other], time)
         self._jockey(time)
         the_customer._preempted = False          # measured: the next node must not see it
+        the_customer._wasted, the_customer._interruptions = 0.0, 0
         self.send_to_next(time, self, the_customer)
 
     def event_reject(self, the_customer, time):
