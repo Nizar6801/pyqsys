@@ -4,6 +4,8 @@ All notable changes to PyQSys. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-26
+
 ### Fixed
 
 - `Queue` with `PRIO_PREEMPTIVE`: an urgent customer arriving at the very instant a less urgent one was starting its service (on a free server) could not interrupt it, and waited for the whole service. Now it takes the server; the other customer, who had not begun, waits again: it is not counted as interrupted, loses no work and pays no set-up. This only happened with coinciding times, in practice with fixed (deterministic) times. A breakdown at the instant of a start is handled the same way, and a customer sent back to wait gets its patience.
@@ -177,7 +179,8 @@ The first release. It follows a code review: the simulator was checked against q
 - Generated files from the repository: compiled `.pyc` files, the CSV files in `Data/` (the examples recreate them), draw.io temporary files.
 - The course PDF and the manual test scripts at the repository root.
 
-[Unreleased]: https://github.com/Nizar6801/pyqsys/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/Nizar6801/pyqsys/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/Nizar6801/pyqsys/releases/tag/v0.7.1
 [0.7.0]: https://github.com/Nizar6801/pyqsys/releases/tag/v0.7.0
 [0.6.0]: https://github.com/Nizar6801/pyqsys/releases/tag/v0.6.0
 [0.5.0]: https://github.com/Nizar6801/pyqsys/releases/tag/v0.5.0
