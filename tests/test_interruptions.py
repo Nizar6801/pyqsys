@@ -228,3 +228,129 @@ def test_exponential_priorities_repeat_new_is_resume(policy):
     got1 = sum(results[1]) / len(results[1])
     assert got0 == pytest.approx(w0, rel=0.03)
     assert got1 == pytest.approx(w1, rel=0.04)
+
+
+# --- the resumption cost (phase 2) -------------------------------------------------------
+
+def cost_scenario(policy, extra_high=None, until=20):
+    """As preemption_scenario, with a fixed set-up of 0.5 before each resumption.
+    extra_high: the period of a second high-priority generator (its arrival at
+    that time interrupts the low customer again)."""
+    qs = QueueSystem()
+    q = Queue("Q", service_process=Distribution.D, distribution_param={"value": 2},
+              service_discipline=Discipline.PRIO_PREEMPTIVE, interrupted=policy,
+              resume_cost_process=Distribution.D, resume_cost_param={"value": 0.5},
+              stat_indicator=True)
+    qs.add_queue(q)
+    qs.add_generator(Generator("low", Distribution.D, distribution_param={"value": 10}, priority=1), q)
+    qs.add_generator(Generator("high", Distribution.D, distribution_param={"value": 11}, priority=0), q)
+    if extra_high is not None:
+        qs.add_generator(Generator("high2", Distribution.D, distribution_param={"value": extra_high},
+                                   priority=0), q)
+    spy = ExitSpy(q)
+    qs.run(until=until)
+    return q, spy
+
+
+@pytest.mark.parametrize("policy, end, wasted", [
+    ("resume", 14.5, 0.0),             # 13 + 0.5 set-up + the 1 left
+    ("repeat", 15.5, 1.0),             # 13 + 0.5 + all 2 again
+])
+def test_a_set_up_before_the_resumption(policy, end, wasted):
+    q, spy = cost_scenario(policy)
+    lows = [(t, w) for t, c, _, w in spy.records if c.priority == 1]
+    t, w = lows[-1]
+    assert t == pytest.approx(end) and w == pytest.approx(end - 10)
+    i = [r[0] for r in q.metrics_2.schape_times[1:]].index(t)
+    row = q.metrics_2.schape_times[1 + i]
+    assert q.metrics_2.interruption_rows[i] == pytest.approx((wasted, 0.5, 1))
+    assert row[1] == pytest.approx(2.0) and row[2] == pytest.approx(2.0)   # Wq, S
+
+
+def test_a_set_up_that_is_interrupted_is_lost():
+    """A second urgent customer arrives at 13.2, during the set-up (13 to 13.5):
+    the 0.2 of set-up is lost. The low customer gets the server back at 15.2,
+    sets up again (0.5) and does the 1 it had left: it leaves at 16.7."""
+    q, spy = cost_scenario("resume", extra_high=13.2)
+    t, c, _, w = [r for r in spy.records if r[1].priority == 1][-1]
+    assert t == pytest.approx(16.7) and c._interruptions == 0          # reset on leaving
+    i = [r[0] for r in q.metrics_2.schape_times[1:]].index(t)
+    row, lost = q.metrics_2.schape_times[1 + i], q.metrics_2.interruption_rows[i]
+    assert lost == pytest.approx((0.0, 0.7, 2))                         # 0.2 lost + 0.5
+    assert row[2] == pytest.approx(2.0)                                 # S
+    assert row[1] == pytest.approx(4.0)                                 # waited 11-13, 13.2-15.2
+
+
+def test_no_set_up_on_a_first_start():
+    q, spy = cost_scenario("resume")
+    for (t, wq, s, w), lost in zip(q.metrics_2.schape_times[1:], q.metrics_2.interruption_rows):
+        if lost[2] == 0:
+            assert lost == (0.0, 0.0, 0) and s == pytest.approx(2.0)
+    summary = q.summary()
+    assert summary["resume_cost_time"] > 0
+    assert summary["classes"] == {}
+
+
+def test_a_resumption_cost_needs_interruptions():
+    with pytest.raises(ValueError, match="needs interruptions"):
+        Queue("Q", distribution_param={"scale": 1}, resume_cost_param={"scale": 0.1})
+    Queue("Q", distribution_param={"scale": 1}, resume_cost_param={"scale": 0.1},   # breakdowns: ok
+          breakdown_param={"scale": 5}, repair_param={"scale": 1})
+
+
+def test_the_resumption_cost_in_a_pqs_file():
+    qs = QueueSystem()
+    qs.load_string('<Q@Queue>:\n    name: "q"\n    service_discipline: "PRIO_PREEMPTIVE"\n'
+                   '    resume_cost_process: "D"\n    resume_cost_param: {"value": 0.25}\n'
+                   '    distribution_param: {"scale": 1}\n<Network>:\n    Q:\n')
+    assert qs.get_queue_by_name("q").resume_cost.get_random() == 0.25
+
+
+@pytest.mark.parametrize("policy", ["resume", "repeat", "repeat_new"])
+def test_every_customer_adds_up_with_a_set_up(policy):
+    qs = QueueSystem()
+    q = Queue("Q", distribution_param={"scale": 0.5, "seed": 3}, interrupted=policy,
+              breakdown_param={"scale": 4, "seed": 4}, repair_param={"scale": 0.5, "seed": 5},
+              resume_cost_param={"scale": 0.2, "seed": 15},
+              service_discipline=Discipline.PRIO_PREEMPTIVE, stat_indicator=True)
+    qs.add_queue(q)
+    qs.add_generator(Generator("low", distribution_param={"scale": 2, "seed": 6}, priority=1), q)
+    qs.add_generator(Generator("high", distribution_param={"scale": 4, "seed": 7}, priority=0), q)
+    qs.run(until=20000)
+    for (t, wq, s, w), (wasted, setup, n) in zip(q.metrics_2.schape_times[1:],
+                                                 q.metrics_2.interruption_rows):
+        assert wq >= -1e-9 and w == pytest.approx(wq + s + wasted + setup)
+        assert (n == 0) <= (setup == 0)
+    summary = qs.summary()["Q"]
+    assert summary["resume_cost_time"] > 0.005
+    useful = sum(row[2] for row in q.metrics_2.schape_times[1:]) / summary["end_time"]
+    assert summary["useful_utilization"] == pytest.approx(useful, rel=0.01)
+
+
+@pytest.mark.slow
+def test_resume_with_a_set_up_against_the_formula():
+    """Resume with a fixed set-up K: each interruption of the work costs the time
+    away, then set-ups until one is not interrupted (each lost one followed by a
+    time away): E[C] = s + r s (E[A] + (e^(rK) - 1)(1/r + E[A])), and the set-up
+    time per customer is s (e^(rK) - 1)."""
+    K, s = 0.3, 1.0
+    qs = QueueSystem()
+    q = Queue("Q", service_process=Distribution.D, distribution_param={"value": s},
+              breakdown_param={"scale": 1 / R, "seed": 11}, repair_param={"scale": EA, "seed": 12},
+              resume_cost_process=Distribution.D, resume_cost_param={"value": K}, stat_indicator=True)
+    qs.add_queue(q)
+    qs.add_generator(Generator("G", distribution_param={"scale": 20, "seed": 13}), q)
+    spy = ExitSpy(q)
+    qs.run(until=400000)
+    times = []
+    for _, c, _, _ in spy.records:
+        starts = [e["time"] for e in c.events if e["type"] == "EVENT_START_PROC"]
+        end = [e["time"] for e in c.events if e["type"] == "EVENT_END_PROC"][-1]
+        times.append(end - starts[0])
+    n = len(times)
+    mean = sum(times) / n
+    sd = math.sqrt(sum((x - mean) ** 2 for x in times) / (n - 1))
+    expected = s + R * s * (EA + (math.exp(R * K) - 1) * (1 / R + EA))
+    assert n > 15000 and abs(mean - expected) < 4 * sd / math.sqrt(n), (mean, expected)
+    setups = [k for _, k, _ in q.metrics_2.interruption_rows]
+    assert sum(setups) / len(setups) == pytest.approx(s * (math.exp(R * K) - 1), rel=0.04)

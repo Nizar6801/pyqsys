@@ -199,9 +199,10 @@ class _queue_metrics_2():
                     # other attempts is wasted, waiting = everything else
                     service = customer.processing_time
                     wasted = getattr(customer, "_wasted", 0.0)
-                    self.schape_times.append([time, (time - enter_time) - service - wasted,
+                    setup = getattr(customer, "_setup", 0.0)
+                    self.schape_times.append([time, (time - enter_time) - service - wasted - setup,
                                               service, time - enter_time])
-                    self.interruption_rows.append((wasted, 0.0, getattr(customer, "_interruptions", 0)))
+                    self.interruption_rows.append((wasted, setup, getattr(customer, "_interruptions", 0)))
                 else:
                     self.schape_times.append([time, start_time - enter_time,
                                               time - start_time, time - enter_time])
@@ -475,6 +476,7 @@ class _queue_metrics_2():
                 "abandonment_probability": lost["abandon"] / arrivals_c if arrivals_c else None,
                 "interruptions": _mean(n for _, _, n in c["lost"]),
                 "wasted_work": _mean(w for w, _, _ in c["lost"]),
+                "resume_cost_time": _mean(k for _, k, _ in c["lost"]),
                 "customers_measured": len(c["measured"]),
             }
         waits = [row[1] for row in measured]
@@ -523,6 +525,7 @@ class _queue_metrics_2():
             "interruptions": _mean(n for _, _, n in lost_measured),
             "interruption_rate": sum(n for _, _, n in lost_departed) / duration,
             "wasted_work": _mean(w for w, _, _ in lost_measured),
+            "resume_cost_time": _mean(k for _, k, _ in lost_measured),
             "customers_measured": len(measured),
             "classes": by_class,
             "warmup": warmup,
@@ -579,7 +582,9 @@ class Queue(Node):
                  repair_param=None,
                  interrupted="resume",
                  vacation_process=None,
-                 vacation_param=None):
+                 vacation_param=None,
+                 resume_cost_process=None,
+                 resume_cost_param=None):
         """
         Impatient customers (both go to the rejection destination, or leave):
         balking: the probability that an arriving customer refuses to join, given
@@ -612,6 +617,11 @@ class Queue(Node):
             service time, drawn again). One policy for both causes, or a dict such
             as {"preemption": "repeat", "breakdown": "resume"} (a missing cause
             resumes). The work lost is reported as wasted_work, not as waiting.
+        resume_cost_process, resume_cost_param: a set-up time the server spends
+            each time an interrupted customer gets a server back, before its work
+            (never on a first start). A set-up that is interrupted is lost, and
+            done again at the next resumption. Reported as resume_cost_time.
+            A *_param without its *_process means exponential.
 
         Server vacations (vacation_process/vacation_param): a server that finds
         nobody to serve leaves for a vacation; when it comes back, it serves
@@ -676,6 +686,11 @@ class Queue(Node):
             raise ValueError("queue '%s': breakdowns and vacations cannot be combined" % name)
         self.interrupted = interrupted
         self._policy = _interruption_policies(name, interrupted)
+        self.resume_cost = _optional_distribution(resume_cost_process, resume_cost_param)
+        if self.resume_cost is not None and self.uptime is None and \
+                service_discipline != Discipline.PRIO_PREEMPTIVE:
+            raise ValueError("queue '%s': a resumption cost needs interruptions: "
+                             "PRIO_PREEMPTIVE or breakdowns" % name)
         self._servers_down = 0
         self._on_vacation = 0
         # customers whose service starts now but whose EVENT_START_PROC has not
@@ -788,7 +803,12 @@ class Queue(Node):
         "resume" keeps it; "repeat" loses it (the same demand will be done again);
         "repeat_new" loses it and draws a new demand."""
         processing_time, consumed_time = victim.get_processing_time()
-        done = min(time - victim._service_start, processing_time - consumed_time)
+        elapsed = time - victim._service_start
+        setup = getattr(victim, "_attempt_setup", 0.0)
+        # a set-up is never kept: the part of it done here is lost
+        victim._setup = getattr(victim, "_setup", 0.0) + min(elapsed, setup)
+        victim._attempt_setup = 0.0
+        done = min(elapsed - setup, processing_time - consumed_time)
         policy = self._policy[cause]
         if policy == "resume":
             if done > 0:
@@ -897,6 +917,7 @@ class Queue(Node):
         the_customer._visit_order = next(self._arrival_order)
         the_customer._preempted = False
         the_customer._wasted, the_customer._interruptions = 0.0, 0
+        the_customer._setup = the_customer._attempt_setup = 0.0
 
         # checking the server avaibility 
         the_customer._renege_at = None
@@ -975,10 +996,15 @@ class Queue(Node):
         # its service starts: it can no longer renege
         the_customer._renege_at = None
 
-        # the work left (all of it, unless the customer was interrupted before)
+        # the work left (all of it, unless the customer was interrupted before),
+        # after a set-up if it was interrupted and the queue has a resumption cost
         processing_time, consumed_time = the_customer.get_processing_time()
         the_customer._service_start = time
-        time = time + (processing_time - consumed_time)
+        setup = (self.resume_cost.get_random()
+                 if self.resume_cost is not None and getattr(the_customer, "_interruptions", 0)
+                 else 0.0)
+        the_customer._attempt_setup = setup
+        time = time + setup + (processing_time - consumed_time)
 
         # scedule the end time; a preemption makes this event stale (see event_end)
         the_customer._end_time = time
@@ -1000,6 +1026,8 @@ class Queue(Node):
         if getattr(the_customer, "_end_time", time) != time or \
                 the_customer not in self.list_customers_benning_served:
             return
+        the_customer._setup = getattr(the_customer, "_setup", 0.0) + getattr(the_customer, "_attempt_setup", 0.0)
+        the_customer._attempt_setup = 0.0
 
         # blocking after service: the next queue is full, so the customer stays
         # in its server until a place frees there
@@ -1046,6 +1074,7 @@ class Queue(Node):
         # measured here: the next node must not see this visit's interruptions
         the_customer._preempted = False
         the_customer._wasted, the_customer._interruptions = 0.0, 0
+        the_customer._setup = the_customer._attempt_setup = 0.0
 
         # move the customer that finished the processing to the next queue
         self.send_to_next ( time, self, the_customer)
