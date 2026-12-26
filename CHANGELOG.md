@@ -4,6 +4,8 @@ All notable changes to PyQSys. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-26
+
 ### Added
 
 - **Interruption policies** for `Queue` (`interrupted=`): what a customer whose service was interrupted (by a higher priority with `PRIO_PREEMPTIVE`, or by a breakdown) does when it gets a server back: `"resume"` (the work it had left, the default, unchanged), `"repeat"` (all its work again; `"restart"` is another name) or `"repeat_new"` (a new service time, drawn again). One policy for both causes, or a dict per cause, such as `{"preemption": "repeat", "breakdown": "resume"}`. Priority preemption could only resume before. Works in `.pqs` files.
@@ -15,7 +17,6 @@ All notable changes to PyQSys. The format follows [Keep a Changelog](https://kee
 ### Changed
 
 - With `interrupted="restart"` (now `"repeat"`), the work lost at each interruption is reported as `wasted_work` instead of being counted in the waiting time: `Wq` is lower, `W` does not change (W = Wq + service + wasted work).
-
 - `Queue`: a service discipline without a rule for choosing the next customer is now an explicit error. Before, the end of a service would have returned early and silently lost the finished customer (no current discipline was affected). Two unreachable branches are removed.
 - CI: macOS has its own workflow, `Tests (macOS)` (after each merge to `main`, every Monday, and on demand). A macOS job that GitHub cancels for lack of a runner no longer marks the main `Tests` workflow failed, and `Retry macOS` starts it again, up to 3 attempts. It looks at the jobs, not at the run: GitHub marks a run whose job got no runner as failed, not cancelled. A run where a test failed is not retried.
 
@@ -171,7 +172,8 @@ The first release. It follows a code review: the simulator was checked against q
 - Generated files from the repository: compiled `.pyc` files, the CSV files in `Data/` (the examples recreate them), draw.io temporary files.
 - The course PDF and the manual test scripts at the repository root.
 
-[Unreleased]: https://github.com/Nizar6801/pyqsys/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/Nizar6801/pyqsys/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/Nizar6801/pyqsys/releases/tag/v0.7.0
 [0.6.0]: https://github.com/Nizar6801/pyqsys/releases/tag/v0.6.0
 [0.5.0]: https://github.com/Nizar6801/pyqsys/releases/tag/v0.5.0
 [0.4.0]: https://github.com/Nizar6801/pyqsys/releases/tag/v0.4.0

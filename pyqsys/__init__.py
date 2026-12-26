@@ -9,7 +9,7 @@
     qs.run(until=2000)
     print(qs.summary(warmup=100)["QUEUE1"])
 """
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 
 from pyqsys.pqs_discipline import Discipline
 from pyqsys.pqs_distribution import Distribution, RandomGenerator
