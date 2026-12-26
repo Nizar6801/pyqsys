@@ -9,6 +9,7 @@ A discrete-event simulator for **queueing systems and queueing networks**, in pu
 - **Impatient customers and busy hours:** balking, reneging (abandonment), arrival rates that vary over time
 - **Smarter routing:** join the shortest queue, round robin, join the idle queue, power of d choices (JSQ(d)), routing by customer class, blocking when the next queue is full
 - **Unreliable servers and group arrivals:** breakdowns and repairs, server vacations, batch arrivals
+- **Interrupted services:** after a preemption or a breakdown, a customer resumes, repeats its work, or repeats a new amount of work, with an optional set-up time; the work lost is measured
 - **Live callbacks:** follow a run event by event, collect your own statistics, stop it on a condition
 - **Laws:** exponential (`M`), Erlang (`Ek`), general with a given mean and variance (`G`), deterministic (`D`), uniform (`U`), hyper-exponential (`H2`), empirical (from observed values)
 - **Networks:** multi-server queues, finite or no waiting room with rejection routing, open (Jackson) networks, and closed networks, including closed networks of sub-networks (stations)

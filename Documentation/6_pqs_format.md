@@ -82,11 +82,11 @@ All other keys are passed to the node's constructor as keyword arguments:
 | Type | Parameters (see the Python API for their meaning) |
 |---|---|
 | `Generator` | `generation_process`, `distribution_param`, `customer_class`, `priority`, `rate_schedule`, `schedule_period`, `batch_size` |
-| `Queue` | `server_capacity`, `waiting_room_capacity`, `service_discipline`, `service_process`, `distribution_param`, `stat_indicator`, `balking` (a list), `patience_process`, `patience_param`, `block_senders`, `breakdown_process`, `breakdown_param`, `repair_process`, `repair_param`, `interrupted`, `vacation_process`, `vacation_param` |
+| `Queue` | `server_capacity`, `waiting_room_capacity`, `service_discipline`, `service_process`, `distribution_param`, `stat_indicator`, `balking` (a list), `patience_process`, `patience_param`, `block_senders`, `breakdown_process`, `breakdown_param`, `repair_process`, `repair_param`, `interrupted` (a name, or a dict per cause), `vacation_process`, `vacation_param`, `resume_cost_process`, `resume_cost_param` |
 | `PSQueue` | the same as `Queue` (the discipline must be `"PS"`), plus `quantum` |
 | `FlowSplitter` | `probability_list`, `seed`, `class_probabilities` |
 | `Router` | `policy` (`"shortest_queue"`, `"round_robin"`, `"jiq"` or `"jsq_d"`), `seed`, `d` (`"jsq_d"` only), `jiq_fallback` (`"jiq"` only: `"shortest_queue"` or `"random"`) |
-| `MultiQueue` | `lines`, `servers`, `routing` (`"jsq"`, `"jiq"`, `"jsq_d"` or `"random"`), `d`, `when_sampled_full`, `jiq_fallback`, `seed`, `service_process` (one name or a list, one per server), `distribution_param` (one dict or a list), `service_discipline` (`"FIFO"`, `"PRIO"` or `"PRIO_PREEMPTIVE"`), `server_rules` (a list of dicts, one per server), `waiting_room_capacity` (one value or a list, one per line), `total_capacity`, `jockeying`, `jockey_threshold`, `stat_indicator` |
+| `MultiQueue` | `lines`, `servers`, `routing` (`"jsq"`, `"jiq"`, `"jsq_d"` or `"random"`), `d`, `when_sampled_full`, `jiq_fallback`, `seed`, `service_process` (one name or a list, one per server), `distribution_param` (one dict or a list), `service_discipline` (`"FIFO"`, `"PRIO"` or `"PRIO_PREEMPTIVE"`), `server_rules` (a list of dicts, one per server), `waiting_room_capacity` (one value or a list, one per line), `total_capacity`, `jockeying`, `jockey_threshold`, `interrupted`, `resume_cost_process`, `resume_cost_param` (one law or a list, one per server), `stat_indicator` |
 | `SectionEdge` | `stat_indicator` |
 | a sub-network class | none besides `id` and `name` |
 
