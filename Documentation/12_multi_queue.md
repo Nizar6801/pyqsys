@@ -133,7 +133,7 @@ The same four set-ups, run for 200 000 time units:
 With `service_discipline=Discipline.PRIO_PREEMPTIVE`, the node works as with `PRIO`, and in addition an arriving customer who finds no free server for them on their line **interrupts** a customer of lower priority:
 
 - the interrupted customer is the one with the lowest priority on a server that may serve the newcomer on that line; among several, the one who started last;
-- the interrupted customer goes back to the **head of their own line**, keeps their line time, and later **resumes** with the work they had left (in time units, whatever server takes them then);
+- the interrupted customer goes back to the **head of their own line**, keeps their line time, and later **resumes** with the work they had left (in time units, whatever server takes them then). `interrupted` gives the other choices, as in a `Queue` ([chapter 7](7_classes_and_priorities.md#what-an-interrupted-customer-does-resume-repeat-repeat_new)): `"repeat"` (all the work again) or `"repeat_new"` (a new service time, drawn from the law of the **server that takes the customer back**). `resume_cost_process` and `resume_cost_param` add a set-up time before each resumption, one law for all servers or a list with one per server; the set-up is drawn from the cost law of the server that takes the customer back;
 - a line where the newcomer can interrupt someone counts as having room. The interrupted customer goes back to their line even if it is full: capacities limit who gets in, not who comes back;
 - the interrupted customer gets an `EVENT_PREEMPT`, and the summary counts the `preemptions`.
 
@@ -278,6 +278,7 @@ With one line, m servers and a waiting capacity of K − m, the node is an M/M/m
 | `rejection_rate` | rejections per time unit |
 | `rejection_line_full`, `rejection_node_full` | the same, by cause |
 | `preemptions` | services interrupted by a higher priority (`PRIO_PREEMPTIVE`) |
+| `interruptions`, `interruption_rate`, `wasted_work`, `resume_cost_time`, `useful_utilization` | the cost of the interruptions, as in a `Queue` ([chapter 7](7_classes_and_priorities.md#what-an-interrupted-customer-does-resume-repeat-repeat_new)). In `by_priority`, `Wq` excludes the lost work and the set-ups too |
 | `jockeys`, `jockey_rate` | moves between lines: their number, and per time unit. Each line also gives `jockeys_in` and `jockeys_out` |
 | `by_priority` | for each priority: `W`, `Wq`, `waiting_probability`, `throughput`, `departures`, `rejected`, `customers_measured` |
 
@@ -298,7 +299,10 @@ The type is `MultiQueue`. Lists are written as in Python:
     waiting_room_capacity: [3, 3, 5]
     service_process: ["M", "D"]
     distribution_param: [{"scale": 1, "seed": 1}, {"value": 0.5}]
-    service_discipline: "PRIO"
+    service_discipline: "PRIO_PREEMPTIVE"
+    interrupted: "repeat_new"
+    resume_cost_process: "D"
+    resume_cost_param: {"value": 0.1}
     server_rules: [{"priorities": [0], "mode": "preferred"}, {"lines": [1, 2]}]
     jockeying: True
     stat_indicator: True

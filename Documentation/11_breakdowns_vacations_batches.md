@@ -33,7 +33,7 @@ How it works:
 
 - The time to failure runs whether the server is busy or idle.
 - With several servers, each one breaks down and is repaired independently.
-- When a busy server breaks, the customer it was serving goes back to the head of the waiting room (`EVENT_INTERRUPTED` in its log). When a server is free again, this customer either **resumes** its service with the work it has left (`interrupted="resume"`, the default), or **starts again** from zero (`interrupted="restart"`).
+- When a busy server breaks, the customer it was serving goes back to the head of the waiting room (`EVENT_INTERRUPTED` in its log). When a server is free again, this customer **resumes** its service with the work it has left (`interrupted="resume"`, the default), **starts again** from zero (`"repeat"`, or `"restart"`), or does a new amount of work drawn again (`"repeat_new"`). The work lost is reported as `wasted_work`. With `PRIO_PREEMPTIVE`, the policy can differ by cause: `interrupted={"breakdown": "repeat", "preemption": "resume"}`. A resumption cost (`resume_cost_process`, `resume_cost_param`) adds a set-up time before each resumption. See [chapter 7](7_classes_and_priorities.md#what-an-interrupted-customer-does-resume-repeat-repeat_new) for the policies, the cost and their measures.
 - `summary()` gives `servers_down`, the time-average number of broken servers.
 
 The tests check this example against the exact Markov chain of the M/M/1 queue with breakdowns (`tests/theory.py`, `mm1_breakdowns`).

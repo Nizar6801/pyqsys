@@ -21,7 +21,7 @@ print(s["QUEUE1"]["W"])
 | Measure | Meaning |
 |---|---|
 | `L`, `Lq` | time-average number of customers in the system / waiting |
-| `W`, `Wq` | mean time in the system / waiting, per customer |
+| `W`, `Wq` | mean time in the system / waiting, per customer. For an interrupted customer, W = Wq + service + wasted work + set-up time |
 | `utilization` | mean number of busy servers divided by the number of servers (for a `PSQueue`: fraction of time it is not empty) |
 | `throughput` | departures per unit of time |
 | `blocking_probability` | rejected arrivals / all arrivals (limited waiting room) |
@@ -29,6 +29,7 @@ print(s["QUEUE1"]["W"])
 | `customers_measured` | number of customers used for `W` and `Wq` |
 | `balked`, `abandoned` and their probabilities | impatient customers ([chapter 9](9_impatience_and_arrival_rates.md)) |
 | `servers_down`, `servers_on_vacation` | time-average number of broken servers / of servers on vacation ([chapter 11](11_breakdowns_vacations_batches.md)) |
+| `interruptions`, `interruption_rate`, `wasted_work`, `resume_cost_time`, `useful_utilization` | interrupted services (preemptions, breakdowns): per customer and per time unit, the work lost and the set-up time per customer, and the utilization without them ([chapter 7](7_classes_and_priorities.md#what-an-interrupted-customer-does-resume-repeat-repeat_new)) |
 | `servers_blocked` | time-average number of servers holding a customer blocked by a full next queue ([chapter 10](10_routing_and_blocking.md)) |
 | `W_std`, `W_max`, `W_p50`, `W_p90`, `W_p95`, `W_p99` (and the same for `Wq`) | spread of the times: standard deviation, maximum and percentiles (section 1.1) |
 | `waiting_probability` | fraction of the measured customers who had to wait |
