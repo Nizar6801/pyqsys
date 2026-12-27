@@ -4,6 +4,10 @@ All notable changes to PyQSys. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+### Added
+
+- `Documentation/design/`: the design documents of `MultiQueue` (0.6.0) and of the interruption policies (0.7.0): the choices and why, the questions decided, the implementation phases and the results from theory used to validate them. They are readable on GitHub and not part of the website.
+
 ## [0.7.1] - 2026-12-26
 
 ### Fixed

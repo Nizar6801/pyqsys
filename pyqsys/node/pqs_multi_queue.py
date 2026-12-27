@@ -1,6 +1,6 @@
 """MultiQueue: n waiting lines served by a pool of m servers, in one node.
 
-Design: Documentation/design_multi_queue.md: lines, servers, routing,
+Design: Documentation/design/design_multi_queue.md: lines, servers, routing,
 capacities, server rules (lines, exclusive / preferred priorities), the FIFO,
 PRIO and PRIO_PREEMPTIVE disciplines, and jockeying.
 """
