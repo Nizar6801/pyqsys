@@ -1,5 +1,5 @@
 """Interruption policies and the resumption cost in a MultiQueue (phase 3 of
-Documentation/design_interruptions.md): the same rules as a Queue, with laws per
+Documentation/design/design_interruptions.md): the same rules as a Queue, with laws per
 server: repeat_new draws from the law of the server that takes the customer back,
 and the set-up from that server's cost law."""
 import pytest

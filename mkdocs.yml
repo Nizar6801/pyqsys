@@ -8,6 +8,7 @@ edit_uri: edit/main/Documentation/
 docs_dir: Documentation
 exclude_docs: |
   todo.md
+  design/
   Images/make_diagrams.py
   Images/make_multi_queue_charts.py
 

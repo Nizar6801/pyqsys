@@ -1,4 +1,4 @@
-"""Interruption policies of a Queue (version 0.7.0, Documentation/design_interruptions.md).
+"""Interruption policies of a Queue (version 0.7.0, Documentation/design/design_interruptions.md).
 
 An interrupted customer (preempted by a higher priority, or stopped by a breakdown)
 either resumes the work it had left ("resume"), does all its work again ("repeat"),
