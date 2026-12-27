@@ -15,13 +15,21 @@ license-files = ["LICENSE"]
 dependencies = [
     "numpy>=1.22",
 ]
-keywords = ["queueing", "queueing-theory", "simulation", "discrete-event", "jackson-network"]
+keywords = ["queueing", "queueing-theory", "simulation", "discrete-event", "discrete-event-simulation",
+            "jackson-network", "operations-research", "stochastic-processes", "performance-evaluation"]
 classifiers = [
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Operating System :: OS Independent",
     "Intended Audience :: Science/Research",
     "Intended Audience :: Education",
     "Topic :: Scientific/Engineering :: Mathematics",
+    "Topic :: Education",
 ]
 
 [project.optional-dependencies]
@@ -35,8 +43,10 @@ notebooks = ["matplotlib", "jupyterlab", "nbclient", "ipykernel"]
 docs = ["mkdocs-material>=9.5"]
 
 [project.urls]
+Homepage = "https://nizar6801.github.io/pyqsys/"
+Documentation = "https://nizar6801.github.io/pyqsys/"
 Repository = "https://github.com/Nizar6801/pyqsys"
-Documentation = "https://github.com/Nizar6801/pyqsys/tree/main/Documentation"
+Issues = "https://github.com/Nizar6801/pyqsys/issues"
 Changelog = "https://github.com/Nizar6801/pyqsys/blob/main/CHANGELOG.md"
 
 [tool.setuptools.dynamic]

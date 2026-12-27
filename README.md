@@ -1,8 +1,20 @@
 # PyQSys
 
 [![Tests](https://github.com/Nizar6801/pyqsys/actions/workflows/tests.yml/badge.svg)](https://github.com/Nizar6801/pyqsys/actions/workflows/tests.yml)
+[![PyPI](https://img.shields.io/pypi/v/pyqns)](https://pypi.org/project/pyqns/)
+[![Python 3.10 to 3.14](https://img.shields.io/badge/python-3.10%20to%203.14-blue)](https://pypi.org/project/pyqns/)
+[![Documentation](https://img.shields.io/badge/docs-website-blue)](https://nizar6801.github.io/pyqsys/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](https://github.com/Nizar6801/pyqsys/blob/main/LICENSE)
 
-A discrete-event simulator for **queueing systems and queueing networks**, in pure Python + NumPy.
+A discrete-event simulator for **queueing systems and queueing networks**, in pure Python + NumPy, **validated against queueing theory**: the test suite checks the simulator against exact results for more than twenty models.
+
+![Simulated / exact for ten queueing models, with 95 % confidence intervals from 20 replications each: all ten intervals contain the exact value](https://raw.githubusercontent.com/Nizar6801/pyqsys/main/Documentation/Images/validation.png)
+
+*Simulated / exact for ten models (mean of 20 replications, 95 % confidence interval). Every interval contains the exact value. Made by [`Documentation/Images/make_validation_chart.py`](https://github.com/Nizar6801/pyqsys/blob/main/Documentation/Images/make_validation_chart.py).*
+
+**[Documentation](https://nizar6801.github.io/pyqsys/)** · **[Notebooks](https://github.com/Nizar6801/pyqsys/tree/main/notebooks)** · **[Changelog](https://github.com/Nizar6801/pyqsys/blob/main/CHANGELOG.md)** · **[Contributing](https://github.com/Nizar6801/pyqsys/blob/main/CONTRIBUTING.md)**
+
+## Features
 
 - **Nodes:** generators, queues (FIFO, FILO, SIRO, SPT, BIFS, priority with or without preemption), processor-sharing queues, multi-line queues (n lines sharing m servers), flow splitters, sections, and reusable sub-networks
 - **Customer classes and priorities:** per-class W, Wq and throughput
@@ -19,7 +31,7 @@ A discrete-event simulator for **queueing systems and queueing networks**, in pu
 - **Beyond averages:** percentiles and spread of waiting times, service level, probability of waiting, distribution of the number of customers, whole-network times and losses, blocked servers
 - **Decisions:** compare two designs with common random numbers, replicate until a chosen precision, utilization of each server, hour-by-hour profiles with confidence intervals, costs
 - **Analysis helpers:** automatic warm-up (MSER-5), busy periods, results as rows or a pandas DataFrame
-- **Validated against queueing theory:** M/M/1, M/M/c, M/M/c/c, M/M/1/K, M/G/1, M/M/1-PS, Jackson networks and closed networks (MVA). See [`tests/`](https://github.com/Nizar6801/pyqsys/blob/main/tests/README.md)
+- **Validated against queueing theory:** M/M/1, M/M/c, M/M/c/c, M/M/1/K, M/G/1, preemptive priorities, M/M/1-PS, batch arrivals, breakdowns, interrupted services, Jackson networks and closed networks (MVA). See [`tests/`](https://github.com/Nizar6801/pyqsys/blob/main/tests/README.md)
 
 ## Installation
 
@@ -132,8 +144,8 @@ The chapters below also form a website (`pip install -e ".[docs]"`, then `mkdocs
 
 ```bash
 pip install -e ".[dev]"
-pytest                  # full suite, about 2 minutes
-pytest -m "not slow"    # quick checks, about 2 s
+pytest -m "not slow"    # quick checks, about a minute
+pytest                  # full suite, with the long statistical runs: 10 to 20 minutes
 ```
 
 GitHub Actions runs the suite on every push to `main` and every pull request: Python 3.10 to 3.14 on Linux, plus Windows. It also builds the package and tests the built wheel. macOS is tested in a separate workflow after each merge to `main` and every Monday (its runners are often too busy for pull requests); a macOS run cancelled for lack of a runner is started again automatically.
@@ -152,6 +164,10 @@ Publishing to PyPI needs a one-time setup, with *trusted publishing* (no passwor
 2. On GitHub, in the repository settings: create the environment `pypi` (*Environments*), and the variable `PUBLISH_TO_PYPI` = `true` (*Secrets and variables → Actions → Variables*).
 
 Until the variable is set, a release is only published on GitHub.
+
+## Contributing and citing
+
+Bug reports, questions and contributions are welcome: see [CONTRIBUTING.md](https://github.com/Nizar6801/pyqsys/blob/main/CONTRIBUTING.md). If you use pyqsys in teaching or research, please cite it: GitHub's *Cite this repository* button (from [`CITATION.cff`](https://github.com/Nizar6801/pyqsys/blob/main/CITATION.cff)) gives the reference.
 
 ## License
 
