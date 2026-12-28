@@ -7,6 +7,13 @@ All notable changes to PyQSys. The format follows [Keep a Changelog](https://kee
 ### Added
 
 - `Documentation/design/`: the design documents of `MultiQueue` (0.6.0) and of the interruption policies (0.7.0): the choices and why, the questions decided, the implementation phases and the results from theory used to validate them. They are readable on GitHub and not part of the website.
+- `CITATION.cff` (GitHub's *Cite this repository*) and `CONTRIBUTING.md`.
+- README: badges (PyPI version, Python 3.10 to 3.14, documentation, licence), the validation figure (`Documentation/Images/make_validation_chart.py`), links to the documentation website, and a section on contributing and citing.
+
+### Changed
+
+- Package metadata: the documentation link on PyPI goes to the website; an issues link; Python 3.10 to 3.14 and "Operating System", "Education" classifiers; more keywords.
+- README: the test timings (quick run about a minute, full suite 10 to 20 minutes).
 
 ## [0.7.1] - 2026-12-26
 

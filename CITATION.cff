@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "If you use pyqsys, please cite it as below."
+title: "pyqsys: discrete-event simulation of queueing networks, validated against queueing theory"
+type: software
+authors:
+  - given-names: Nizar
+    family-names: Montacer
+version: 0.7.1
+date-released: "2026-12-26"
+license: MIT
+repository-code: "https://github.com/Nizar6801/pyqsys"
+url: "https://nizar6801.github.io/pyqsys/"
+abstract: >-
+  pyqsys is a pure Python library, built on NumPy, for simulating open and
+  closed networks of queues. Models are built in Python or declared in a text
+  format. It covers customer classes and priorities, impatience, time-varying
+  arrivals, batch arrivals, finite buffers and blocking, breakdowns, vacations,
+  several lines sharing a pool of servers, and interrupted services; and it
+  gives the output analysis of a simulation study: warm-up detection,
+  replications and batch means with confidence intervals, precision targets,
+  comparison of designs, percentiles, profiles and costs. Its test suite checks
+  the simulator against exact results of queueing theory.
+keywords:
+  - queueing theory
+  - discrete-event simulation
+  - queueing networks
+  - operations research
+  - performance evaluation
+  - teaching
