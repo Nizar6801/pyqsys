@@ -56,3 +56,23 @@
        area's rejections with their causes; shown in the drawing and in .pqs files.
     [] Then: a strict mode for ClassSwitch (Kelly networks step 2) that rejects classes it does
        not accept, with the cause "class_not_accepted", recorded instead of silent.
+
+[] Deadline for the whole network: a customer must leave the network before a deadline
+   (created + D, D fixed or drawn from a law), otherwise it is removed with the cause
+   "deadline". Today only per-queue reneging exists (Queue only, waiting only, patience reset
+   at each queue); target_wait and network_times() only measure.
+    [] Where it is set: on the Generator (deadline_process / deadline_param), or per class;
+       carried by the customer through every node, sub-networks included.
+    [] At the deadline: waiting -> leaves the queue (like reneging); in service -> either the
+       service is aborted (server freed, work lost: reuse the 0.7 interruption code) or it may
+       finish; a soft mode removes no one and only measures lateness (fraction late, mean
+       tardiness).
+    [] Nodes: Queue, MultiQueue and PSQueue all need the deadline event (today only Queue has
+       reneging).
+    [] Removed customers: rejection destination or lost, recorded in the loss register with
+       the cause "deadline".
+    [] Tests: soft deadline in M/M/1, P(T > D) = exp(-(mu - lambda) D); soft deadline in an M/M/1
+       tandem (independent exponential sojourns, hypoexponential P(T > D)); a waiting-only
+       deadline at one queue = M/M/1+D, and the same results as reneging with a fixed patience;
+       hard deadlines in a network have no exact formulas: consistency and special cases only.
+    [] Later: an earliest-deadline-first (EDF) discipline.
