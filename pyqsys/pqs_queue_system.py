@@ -54,6 +54,8 @@ class QueueSystem():
         self.queue_network= QueueNetwork(self.scheduler.schedule, on_exit=self._customer_left)
         # (time created, time left, lost) of every customer that left the network
         self._exits = []
+        # the ClassNetwork objects given to add_routes, by class
+        self._class_network_objects = {}
 
     def add_generator( self, node :Generator , destination : Node):
         """Add a new node of type 'generator' to the queue Network
@@ -187,6 +189,26 @@ class QueueSystem():
 
         self.queue_network.add_section_edge(node,destination)
     
+    def add_routes(self, class_network):
+        """Add the network of one customer class (a ClassNetwork): its customers are
+        then routed by its links, whatever the nodes' own destinations.
+
+        The queues (Queue, PSQueue, MultiQueue, SubNetwork) must be in the system
+        already; the generators, flow splitters, routers and section edges of the
+        class network are added to it if they are not. A second add_routes for the
+        same class replaces the first. See Documentation/design/design_class_networks.md.
+
+        Raises:
+            TypeError, ValueError: a node of the wrong kind or not in the system, a
+                generator of another class, a destination outside the class network, ...
+        """
+        self.queue_network.add_class_network(class_network)
+        self._class_network_objects[class_network.customer_class] = class_network
+
+    def class_networks(self):
+        """{class: ClassNetwork} of the classes that have their own network."""
+        return dict(self._class_network_objects)
+
     def load_string(self, content_string):
         """Load a model written in the .pqs format (Documentation/6_pqs_format.md)
         and add its nodes to this system.
@@ -230,6 +252,9 @@ class QueueSystem():
         if execution_time <= 0 :
             raise ValueError("execution_time must be > 0, got %r" % (execution_time,))
         
+        if self.queue_network._class_networks:
+            raise NotImplementedError("class networks are not supported in closed networks yet")
+
         # set the first event
         # where the customers can start: queues and sub-networks (stations)
         if start_nodes is None:
@@ -288,6 +313,8 @@ class QueueSystem():
             if customer_number < 1 :
                 raise ValueError("customer_number must be >= 1, got %r" % (customer_number,))
         _check_time_limit("until", until)
+
+        self.queue_network.check_class_networks()
 
         # set the first event
         self._start_servers()

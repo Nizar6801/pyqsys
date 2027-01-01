@@ -76,3 +76,10 @@
        deadline at one queue = M/M/1+D, and the same results as reneging with a fixed patience;
        hard deadlines in a network have no exact formulas: consistency and special cases only.
     [] Later: an earliest-deadline-first (EDF) discipline.
+
+[] Bug: a generator inside a sub-network never produces customers. SubNetwork.add_generator
+   and the .pqs format accept one, but run() starts only the generators of the main network
+   (and SubNetwork.event_dispatch does not handle EVENT_GENERATE). The model runs silently
+   without those arrivals. Fix: start the inner generators (recursively) and dispatch their
+   EVENT_GENERATE, or refuse a generator in a sub-network. Found while building the class
+   networks (2027-01-01).

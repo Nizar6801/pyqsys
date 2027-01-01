@@ -1,11 +1,25 @@
 # Design: one network per customer class (Kelly networks)
 
-**Status: proposed, not started.** Two steps:
+**Status: phase 1 (class networks) implemented; phases 2 to 4 to come.** Two steps:
 
 - **step 1**: the nodes are created once, then the network of **each class** is defined on them,
   as if that class were alone in the system, and added with `add_routes`;
 - **step 2**: a `ClassSwitch` node lets a customer change class, and so move from the network of
   one class to the network of another.
+
+Notes from the implementation (phase 1):
+
+- The routing nodes of a class network (generators, flow splitters, routers, section edges)
+  need not be added to the system first: `add_routes` adds them, with no destination of their
+  own, since the system's `add_flow_splitter`, `add_router` and `add_section_edge` require
+  destinations. The queues (`Queue`, `PSQueue`, `MultiQueue`, `SubNetwork`), the shared
+  resources, must be in the system. A routing node with the name of another node is refused.
+- A `Router` asks the network for the destinations of the customer's class
+  (`QueueNetwork.destinations_for`); with `"round_robin"`, each list of destinations keeps its
+  own turn.
+- A failed `add_routes` changes nothing (all checks come before any change).
+- Generators inside a sub-network are not started by `run()` today (a separate issue, in the
+  todo list); the check of section 6 for them is in place for when they are.
 
 An earlier draft described each class by a **list** of stations. It was dropped: a list is a
 straight path, and cannot express a branch, a choice between queues or a loop (section 3).

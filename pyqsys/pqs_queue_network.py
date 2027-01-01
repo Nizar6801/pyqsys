@@ -23,6 +23,10 @@ class QueueNetwork():
         self.queue_network= []
         # routing table: node -> its entry in queue_network (first entry wins)
         self._routes = {}
+        # class networks (Kelly networks): (node, class) -> entry, and class -> its
+        # entries; a customer of a class listed here is routed by them
+        self._class_routes = {}
+        self._class_networks = {}
         self.schedule =cbk_scheduler
         self._on_exit = on_exit
 
@@ -32,10 +36,11 @@ class QueueNetwork():
         self._routes.setdefault(entry[1], entry)
         entry[1]._parent_network = self       # the network that routes this node
 
-    def blocking_destination(self, node):
-        """The queue that `node` would send its next customer to, if that queue
-        blocks its senders (block_senders=True) and is full; otherwise None."""
-        route = self._routes.get(node)
+    def blocking_destination(self, node, customer=None):
+        """The queue that `node` would send `customer` to, if that queue blocks
+        its senders (block_senders=True) and is full; otherwise None. Without a
+        customer, the node's own destination."""
+        route = self._entry_for(node, customer) if customer is not None else self._routes.get(node)
         if route is None or not route[2]:
             return None
         destination = route[2][0]
@@ -311,6 +316,140 @@ class QueueNetwork():
         node.set_environment ( self.schedule, self.send_to_next)
         self._register(("SECTION",node, destination, None))
     
+    # --- class networks ---------------------------------------------------------------
+
+    _KINDS = {"GENERATOR": (Generator, "GENERATOR"), "QUEUE": (Queue, "QUEUE"),
+              "PSQUEUE": (PSQueue, "QUEUE"), "MULTIQUEUE": (MultiQueue, "QUEUE"),
+              "SUBNET": (SubNetwork, "SUBNET"), "SPLITTER": (FlowSplitter, "SPLITTER"),
+              "ROUTER": (Router, "ROUTER"), "SECTION": (SectionEdge, "SECTION")}
+    # nodes that route customers, with no resource: add_routes adds them to the
+    # system when they are not in it yet (with no destination of their own)
+    _ROUTING_KINDS = ("GENERATOR", "SPLITTER", "ROUTER", "SECTION")
+
+    def _resolve(self, value, customer_class):
+        """A node of the system, from a node or a name."""
+        if value is None or isinstance(value, Node):
+            return value
+        node = self.get_queue_by_name(value)
+        if node is None:
+            raise ValueError("class network %r: no node named %r in the system (or the name is "
+                             "not unique)" % (customer_class, value))
+        return node
+
+    def add_class_network(self, class_network):
+        """Check a ClassNetwork and add its links (see QueueSystem.add_routes)."""
+        from pyqsys.pqs_class_network import ClassNetwork
+        if not isinstance(class_network, ClassNetwork):
+            raise TypeError("add_routes takes a ClassNetwork, got %s" % type(class_network).__name__)
+        cls = class_network.customer_class
+        if not class_network.entries:
+            raise ValueError("class network %r is empty" % (cls,))
+
+        # 1. resolve the names and check each node
+        entries = []
+        for kind, node, destinations, rejection in class_network.entries:
+            node = self._resolve(node, cls)
+            destinations = [self._resolve(d, cls) for d in destinations]
+            rejection = self._resolve(rejection, cls)
+            expected, system_type = self._KINDS[kind]
+            if not isinstance(node, expected):
+                raise TypeError("class network %r: %s is a %s, not a %s"
+                                % (cls, node.get_queue_name(), type(node).__name__, expected.__name__))
+            if node in (e[1] for e in entries):
+                raise ValueError("class network %r: node %r is added twice" % (cls, node.get_queue_name()))
+            if node not in self._routes:
+                if kind not in self._ROUTING_KINDS:
+                    raise ValueError("class network %r: %s '%s' is not in the system: add the queues "
+                                     "to the system first" % (cls, type(node).__name__, node.get_queue_name()))
+                if self.get_queue_by_name(node.get_queue_name()) is not None:
+                    raise ValueError("class network %r: another node of the system is already named %r"
+                                     % (cls, node.get_queue_name()))
+            elif self._routes[node][0] != system_type:
+                raise TypeError("class network %r: %s is not added to the system as a %s"
+                                % (cls, node.get_queue_name(), expected.__name__))
+            if kind == "GENERATOR" and node.customer_class != cls:
+                raise ValueError("class network %r: generator %s creates customers of class %r"
+                                 % (cls, node.get_queue_name(), node.customer_class))
+            if kind == "SPLITTER" and len(destinations) != node.destination_count:
+                raise ValueError("class network %r: FlowSplitter '%s' has %d probabilities but %d "
+                                 "destinations" % (cls, node.get_queue_name(), node.destination_count,
+                                                   len(destinations)))
+            if kind == "ROUTER":
+                for d in destinations:
+                    if node.policy in STATE_POLICIES and not hasattr(d, "list_waiting_customers"):
+                        raise TypeError("class network %r: router '%s': with the %s policy every "
+                                        "destination must be a queue, got %s"
+                                        % (cls, node.get_queue_name(), node.policy, type(d).__name__))
+                if node.policy == "jsq_d" and node.d > len(destinations):
+                    raise ValueError("class network %r: router '%s': d = %d but only %d destinations"
+                                     % (cls, node.get_queue_name(), node.d, len(destinations)))
+            entries.append((system_type, node, destinations, rejection))
+
+        # 2. closed: every destination is a node of this class network, or None
+        members = {e[1] for e in entries}
+        for _, node, destinations, rejection in entries:
+            for d in destinations + [rejection]:
+                if d is not None and d not in members:
+                    raise ValueError("class network %r: %s sends customers to %s, which is not in "
+                                     "this class network" % (cls, node.get_queue_name(), d.get_queue_name()))
+
+        # 3. add: the routing nodes not yet in the system, then the links
+        for system_type, node, destinations, rejection in entries:
+            if node not in self._routes:
+                node.set_environment(self.schedule, self.send_to_next)
+                if system_type == "GENERATOR":
+                    self._register((system_type, node, list(destinations), None))
+                else:
+                    self._register((system_type, node, None, None))
+        self.remove_class_network(cls)
+        for entry in entries:
+            self._class_routes[(entry[1], cls)] = entry
+        self._class_networks[cls] = entries
+
+    def remove_class_network(self, customer_class):
+        """Remove the links of a class (its customers then use the nodes' own destinations)."""
+        for entry in self._class_networks.pop(customer_class, []):
+            self._class_routes.pop((entry[1], customer_class), None)
+
+    def check_class_networks(self):
+        """Checks at the start of a run, once every node is in the system: the
+        generators of a class with a network, outside it or in a sub-network, lead
+        into it."""
+        if not self._class_networks:
+            return
+        for entry in self.queue_network:
+            kind, node = entry[0], entry[1]
+            if kind == "GENERATOR":
+                cls = node.customer_class
+                if cls in self._class_networks and (node, cls) not in self._class_routes:
+                    if (entry[2][0], cls) not in self._class_routes:
+                        raise ValueError("generator %s creates customers of class %r, but sends them to "
+                                         "%s, which is not in the class network of %r"
+                                         % (node.get_queue_name(), cls, entry[2][0].get_queue_name(), cls))
+                    self._class_routes[(node, cls)] = entry
+            elif kind == "SUBNET":
+                for cls in _inner_generator_classes(node):
+                    if cls in self._class_networks and (node, cls) not in self._class_routes:
+                        raise ValueError("sub-network %s creates customers of class %r, but is not in "
+                                         "the class network of %r" % (node.get_queue_name(), cls, cls))
+
+    def _entry_for(self, node, customer):
+        """The routing entry of `node` for this customer: its class network's entry
+        if its class has one, otherwise the node's own."""
+        cls = getattr(customer, "customer_class", None)
+        if self._class_networks and cls in self._class_networks:
+            entry = self._class_routes.get((node, cls))
+            if entry is None:
+                raise RuntimeError("a customer of class %r left %s, which is not in the class network "
+                                   "of %r" % (cls, node.get_queue_name(), cls))
+            return entry
+        return self._routes.get(node)
+
+    def destinations_for(self, node, customer):
+        """The destinations of `node` for this customer (a Router chooses among them)."""
+        entry = self._entry_for(node, customer)
+        return entry[2] if entry is not None and entry[2] is not None else []
+
     def send_to_next ( self,
                       time, 
                       current_queue:Node , 
@@ -342,7 +481,7 @@ class QueueNetwork():
         if not isinstance(destination_queue_index, numbers.Integral) :
             raise TypeError("destination_queue_index must be an int, got %s" % type(destination_queue_index).__name__)
         
-        route = self._routes.get(current_queue)
+        route = self._entry_for(current_queue, customer_leaving)
         if route is None:
             # the node is not part of this network: the customer leaves it
             self._leave(time, customer_leaving, rejected=False)
@@ -375,3 +514,14 @@ class QueueNetwork():
             self._on_exit(time, customer_leaving, rejected)
         # otherwise the customer leaves the system: nothing to do
  
+
+
+def _inner_generator_classes(sub_network):
+    """The classes created by the generators inside a sub-network (and deeper)."""
+    classes = set()
+    for entry in sub_network.queue_network:
+        if entry[0] == "GENERATOR":
+            classes.add(entry[1].customer_class)
+        elif entry[0] == "SUBNET":
+            classes |= _inner_generator_classes(entry[1])
+    return classes
