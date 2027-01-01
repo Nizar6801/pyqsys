@@ -55,6 +55,7 @@ The file has three **rules**, each starting with a header in angle brackets:
 | `<Name@Type>:` | **node declaration** | parameters of the node (level 1) |
 | `<Name@@SubNetwork>:` | **sub-network class** | member nodes and their links (levels 1 and 2) |
 | `<Network>:` | **links** | the nodes of the network and their destinations (levels 1 and 2) |
+| `<Network%"card">:` | **class network** | the network of one customer class: its nodes and their destinations (levels 1 and 2), see [3.5](#class-networks) |
 
 - The `:` after the header is optional. Only a comment may follow it.
 - `Name` is an identifier: letters, digits and `_`, not starting with a digit. Every rule name must be unique in the file.
@@ -88,6 +89,7 @@ All other keys are passed to the node's constructor as keyword arguments:
 | `Router` | `policy` (`"shortest_queue"`, `"round_robin"`, `"jiq"` or `"jsq_d"`), `seed`, `d` (`"jsq_d"` only), `jiq_fallback` (`"jiq"` only: `"shortest_queue"` or `"random"`) |
 | `MultiQueue` | `lines`, `servers`, `routing` (`"jsq"`, `"jiq"`, `"jsq_d"` or `"random"`), `d`, `when_sampled_full`, `jiq_fallback`, `seed`, `service_process` (one name or a list, one per server), `distribution_param` (one dict or a list), `service_discipline` (`"FIFO"`, `"PRIO"` or `"PRIO_PREEMPTIVE"`), `server_rules` (a list of dicts, one per server), `waiting_room_capacity` (one value or a list, one per line), `total_capacity`, `jockeying`, `jockey_threshold`, `interrupted`, `resume_cost_process`, `resume_cost_param` (one law or a list, one per server), `stat_indicator` |
 | `SectionEdge` | `stat_indicator` |
+| `ClassSwitch` | `switches` (`{input class: {output class: probability}}`), `seed`, `priorities` (`{class: priority}`) |
 | a sub-network class | none besides `id` and `name` |
 
 `generation_process`, `service_process` and the other `*_process` parameters take a distribution name: `"M"`, `"Ek"`, `"G"`, `"D"`, `"U"`, `"H2"` or `"Empirical"`. Its parameters go in `distribution_param`, see the table in section 3.4. `service_discipline` takes a discipline name (`"FIFO"`, `"FILO"`, `"SIRO"`, `"SPT"`, `"BIFS"`, `"PRIO"`, `"PRIO_PREEMPTIVE"`, `"PS"`). An unknown key is an error.
@@ -121,6 +123,7 @@ A destination is written as the `id` of a node, or `None` (the customer leaves t
 - `FlowSplitter`: one destination per probability, in the same order (`destination: "q1", "q2", "q3"`). A single destination is allowed. The probabilities must be numbers ≥ 0 that add up to 1, and there must be exactly as many destinations as probabilities; otherwise loading the model fails with the line concerned.
 - `Router`: the nodes it chooses from (`destination: 1, 2, 3`). Except with `"round_robin"`, they must be queues; with `"jsq_d"`, there must be at least `d` of them.
 - `SectionEdge`: two destinations: the first node inside the section, then the first node after it, or `None` (`destination: 4, None`).
+- `ClassSwitch`: one destination. It has no `rejection_destination`.
 
 Nodes are added in the order they are listed. A flow splitter or a section must come **after** its destinations (the network checks it). A node can be listed only once. Several links rules are allowed; they are applied in file order. Their names don't matter, but `<Network>` is the convention.
 
@@ -149,6 +152,95 @@ A class describes a reusable sub-network (a "station"). Its level-1 lines list t
 - A class cannot contain a generator, nor another sub-network. A station receives customers: put the generator in `<Network>`, with the station as its destination.
 - Only `SubNetwork` can be extended.
 
+<a id="class-networks"></a>
+### 3.5 Class networks: `<Network%"card">`
+
+When customers of different classes follow different paths through shared nodes (a Kelly network), each class gets its own links section: `<Network%` followed by the class, written as a value (`"card"`, or `3` for a number). The nodes are declared once, as usual. [Chapter 13](13_class_networks.md) explains the model; this section gives the syntax.
+
+```
+<G_CARDS@Generator>:
+    id: "g_cards"
+    name: "cards"
+    distribution_param: {"scale": 2.5, "seed": 1}
+    customer_class: "card"
+<G_TRANSFERS@Generator>:
+    id: "g_transfers"
+    name: "transfers"
+    distribution_param: {"scale": 3.3333333333, "seed": 2}
+    customer_class: "transfer"
+<FRAUD@Queue>:
+    id: "fraud"
+    name: "FRAUD"
+    distribution_param: {"scale": 1.0, "seed": 3}
+    stat_indicator: True
+<AML@Queue>:
+    id: "aml"
+    name: "AML"
+    distribution_param: {"scale": 1.25, "seed": 4}
+    stat_indicator: True
+<LEDGER@Queue>:
+    id: "ledger"
+    name: "LEDGER"
+    distribution_param: {"scale": 1.0, "seed": 5}
+    stat_indicator: True
+<MANUAL@Queue>:
+    id: "manual"
+    name: "MANUAL"
+    distribution_param: {"scale": 2.0, "seed": 6}
+    stat_indicator: True
+<SW@ClassSwitch>:
+    id: "sw"
+    name: "SW"
+    switches: {"card": {"card": 0.95, "review": 0.05}}
+    seed: 7
+
+<Network>:
+    FRAUD:
+    AML:
+    LEDGER:
+    MANUAL:
+<Network%"card">:
+    G_CARDS:
+        destination: "fraud"
+    FRAUD:
+        destination: "sw"
+    SW:
+        destination: "ledger"
+    LEDGER:
+        destination: None
+<Network%"transfer">:
+    G_TRANSFERS:
+        destination: "aml"
+    AML:
+        destination: "ledger"
+    LEDGER:
+        destination: None
+<Network%"review">:
+    SW:
+        destination: "manual"
+    MANUAL:
+        destination: "ledger"
+    LEDGER:
+        destination: None
+```
+
+5 % of the cards become reviews at the switch `SW` (chapter 13), then go through `MANUAL` and `LEDGER`.
+
+- **`<Network>` lists the queues** (`Queue`, `PSQueue`, `MultiQueue` and sub-networks), without destinations: a customer's path comes from its class network. A queue of a class network must be listed in `<Network>`.
+- **Routing nodes need not be in `<Network>`**: generators, flow splitters, routers, section edges and class switches listed only in class networks are added to the system by them.
+- Each class network lists every node its customers go through, with their destinations and rejection destinations, exactly like `<Network>`. Destinations stay inside the class network. Inside it, the order does not matter.
+- The class networks are built after every `<Network>` section, wherever they are in the file, in file order. A class gets one section: a second one for the same class is an error.
+- `QueueSystem.class_networks()` returns the class networks a file created.
+
+The checks are those of `QueueSystem.add_routes()`. An error gives the line of the node concerned, or of the section's header:
+
+```
+line 45: class network 'A': Q1 sends customers to Q2, which is not in this class network
+    Q1:
+```
+
+Why `%`: in a header, `@` already means "is a" (`<Name@Type>`), so `<Network@"card">` would read as a node of type `"card"`.
+
 ## 4. Values
 
 Values are Python literals:
@@ -165,7 +257,7 @@ Arithmetic with `+ - * /` on numbers is allowed: `1/2`, `4/8`. Nothing else is e
 Any problem raises `pyqsys.ParserException`, a subclass of `ValueError`, with the line number and the line. For example:
 
 ```
-line 14: unknown node type 'Queu' (known: Generator, Queue, PSQueue, FlowSplitter, SectionEdge, SubNetwork, Router, Station)
+line 14: unknown node type 'Queu' (known: Generator, Queue, PSQueue, FlowSplitter, SectionEdge, SubNetwork, Router, MultiQueue, ClassSwitch, Station)
     <My_queue@Queu>:
 ```
 

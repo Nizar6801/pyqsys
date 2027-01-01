@@ -18,6 +18,7 @@ A discrete-event simulator for **queueing systems and queueing networks**, in pu
 
 - **Nodes:** generators, queues (FIFO, FILO, SIRO, SPT, BIFS, priority with or without preemption), processor-sharing queues, multi-line queues (n lines sharing m servers), flow splitters, sections, and reusable sub-networks
 - **Customer classes and priorities:** per-class W, Wq and throughput
+- **Several classes with their own networks (Kelly networks):** each class follows its own route through shared stations, customers change class on the way (`ClassSwitch`), results per class through the whole network
 - **Impatient customers and busy hours:** balking, reneging (abandonment), arrival rates that vary over time
 - **Smarter routing:** join the shortest queue, round robin, join the idle queue, power of d choices (JSQ(d)), routing by customer class, blocking when the next queue is full
 - **Unreliable servers and group arrivals:** breakdowns and repairs, server vacations, batch arrivals
@@ -31,7 +32,7 @@ A discrete-event simulator for **queueing systems and queueing networks**, in pu
 - **Beyond averages:** percentiles and spread of waiting times, service level, probability of waiting, distribution of the number of customers, whole-network times and losses, blocked servers
 - **Decisions:** compare two designs with common random numbers, replicate until a chosen precision, utilization of each server, hour-by-hour profiles with confidence intervals, costs
 - **Analysis helpers:** automatic warm-up (MSER-5), busy periods, results as rows or a pandas DataFrame
-- **Validated against queueing theory:** M/M/1, M/M/c, M/M/c/c, M/M/1/K, M/G/1, preemptive priorities, M/M/1-PS, batch arrivals, breakdowns, interrupted services, Jackson networks and closed networks (MVA). See [`tests/`](https://github.com/Nizar6801/pyqsys/blob/main/tests/README.md)
+- **Validated against queueing theory:** M/M/1, M/M/c, M/M/c/c, M/M/1/K, M/G/1, preemptive priorities, M/M/1-PS, batch arrivals, breakdowns, interrupted services, Jackson networks, multi-class (Kelly/BCMP) networks with class switching, and closed networks (MVA). See [`tests/`](https://github.com/Nizar6801/pyqsys/blob/main/tests/README.md)
 
 ## Installation
 
@@ -122,7 +123,7 @@ The plots need matplotlib (`pip install matplotlib`, or the `[plot]` extra).
 
 ## Documentation
 
-**Notebooks for learning** (with exercises): [a first queue](https://github.com/Nizar6801/pyqsys/blob/main/notebooks/01_first_queue.ipynb), [one queue or several?](https://github.com/Nizar6801/pyqsys/blob/main/notebooks/02_servers_and_pooling.ipynb), [how long to simulate](https://github.com/Nizar6801/pyqsys/blob/main/notebooks/03_how_long_to_simulate.ipynb), [a call centre](https://github.com/Nizar6801/pyqsys/blob/main/notebooks/04_call_centre.ipynb), [several lines, a pool of servers](https://github.com/Nizar6801/pyqsys/blob/main/notebooks/05_lines_and_servers.ipynb). See [`notebooks/`](https://github.com/Nizar6801/pyqsys/tree/main/notebooks).
+**Notebooks for learning** (with exercises): [a first queue](https://github.com/Nizar6801/pyqsys/blob/main/notebooks/01_first_queue.ipynb), [one queue or several?](https://github.com/Nizar6801/pyqsys/blob/main/notebooks/02_servers_and_pooling.ipynb), [how long to simulate](https://github.com/Nizar6801/pyqsys/blob/main/notebooks/03_how_long_to_simulate.ipynb), [a call centre](https://github.com/Nizar6801/pyqsys/blob/main/notebooks/04_call_centre.ipynb), [several lines, a pool of servers](https://github.com/Nizar6801/pyqsys/blob/main/notebooks/05_lines_and_servers.ipynb), [several classes, their own networks](https://github.com/Nizar6801/pyqsys/blob/main/notebooks/06_class_networks.ipynb). See [`notebooks/`](https://github.com/Nizar6801/pyqsys/tree/main/notebooks).
 
 The chapters below also form a website (`pip install -e ".[docs]"`, then `mkdocs serve`).
 
@@ -138,6 +139,7 @@ The chapters below also form a website (`pip install -e ".[docs]"`, then `mkdocs
 - [Routing policies and blocking](https://github.com/Nizar6801/pyqsys/blob/main/Documentation/10_routing_and_blocking.md)
 - [Breakdowns, vacations and batch arrivals](https://github.com/Nizar6801/pyqsys/blob/main/Documentation/11_breakdowns_vacations_batches.md)
 - [Several lines, a pool of servers (MultiQueue)](https://github.com/Nizar6801/pyqsys/blob/main/Documentation/12_multi_queue.md)
+- [Several classes with their own networks (Kelly networks)](https://github.com/Nizar6801/pyqsys/blob/main/Documentation/13_class_networks.md)
 - [Examples](https://github.com/Nizar6801/pyqsys/blob/main/examples/README.md): 16 runnable scripts, from M/M/1 to closed networks and confidence intervals. Example `.pqs` models: [`Test_pqs_files/`](https://github.com/Nizar6801/pyqsys/tree/main/Test_pqs_files)
 
 ## Running the tests

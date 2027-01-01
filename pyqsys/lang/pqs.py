@@ -4,7 +4,8 @@ The format is specified in Documentation/6_pqs_format.md; the section numbers in
 the comments below refer to it. Reading happens in two stages:
 
     rules = parse(text)          # text -> Rule objects (sections 2-4)
-    build(rules, network)        # Rule objects -> nodes added to a QueueNetwork (section 3)
+    build(rules, network)        # Rule objects -> nodes added to a QueueNetwork (section 3),
+                                 # and the class networks (section 3.5), which it returns
 
 QueueSystem.load_string() and load_file() do both.
 """
@@ -14,8 +15,10 @@ import inspect
 import logging
 import operator
 import re
+from collections.abc import Hashable
 from dataclasses import dataclass, field
 
+from pyqsys.node.pqs_class_switch import ClassSwitch
 from pyqsys.node.pqs_flow_splitter import FlowSplitter
 from pyqsys.node.pqs_generator import Generator
 from pyqsys.node.pqs_nt_section_edge import SectionEdge
@@ -111,11 +114,13 @@ class Entry:
 
 @dataclass
 class Rule:
-    """kind: "node" (<Name@Type>), "class" (<Name@@Base>) or "links" (<Network>)."""
+    """kind: "node" (<Name@Type>), "class" (<Name@@Base>), "links" (<Network>) or
+    "class links" (<Network%"card">: the network of one customer class)."""
     kind: str
     name: str
     type: str            # the node type, the base class, or None for links
     line: int
+    customer_class: object = None                    # class links rules
     properties: dict = field(default_factory=dict)   # node rules
     entries: list = field(default_factory=list)      # class and links rules
 
@@ -226,8 +231,21 @@ def _parse_header(source, line, number):
     m = _HEADER.match(line)
     if not m:
         source.error("expected a rule header written inside <>: <Name@Type>, "
-                     "<Name@@SubNetwork> or <Network>", number)
+                     "<Name@@SubNetwork>, <Network> or <Network%\"class\">", number)
     body = m.group("body")
+    if "%" in body:
+        # <Network%"card">: the links of one customer class, written as a value
+        name, text = (part.strip() for part in body.split("%", 1))
+        if not re.fullmatch(_IDENTIFIER, name):
+            source.error("%r is not a valid name (letters, digits and _)" % name, number)
+        if not text:
+            source.error("the class is missing after '%%': write <%s%%\"class\">" % name, number)
+        customer_class = _value(source, text, number)
+        if customer_class is None or isinstance(customer_class, bool) \
+                or not isinstance(customer_class, Hashable):
+            source.error("the class of <%s%%...> must be a string or a number, got %s"
+                         % (name, text), number)
+        return Rule("class links", name, None, number, customer_class=customer_class)
     if "@@" in body:
         kind, (name, base) = "class", body.split("@@", 1)
     elif "@" in body:
@@ -289,7 +307,7 @@ def _parse_entries(source, body):
 
 _NODE_TYPES = {cls.__name__: cls for cls in
                (Generator, Queue, PSQueue, FlowSplitter, SectionEdge, SubNetwork, Router,
-                MultiQueue)}
+                MultiQueue, ClassSwitch)}
 
 
 def _loose(name):
@@ -300,10 +318,14 @@ def _loose(name):
 _ADD_TO_NETWORK = {Generator: "add_generator", Queue: "add_queue", PSQueue: "add_ps_queue",
                    FlowSplitter: "add_flow_splitter", SectionEdge: "add_section_edge",
                    SubNetwork: "add_sub_network", Router: "add_router",
-                   MultiQueue: "add_multi_queue"}
+                   MultiQueue: "add_multi_queue", ClassSwitch: "add_class_switch"}
 _ADD_TO_SUBNETWORK = {Queue: "add_queue", PSQueue: "add_queue",
                       FlowSplitter: "add_flow_splitter", SectionEdge: "add_section_edge",
-                      Router: "add_router", MultiQueue: "add_multi_queue"}
+                      Router: "add_router", MultiQueue: "add_multi_queue",
+                      ClassSwitch: "add_class_switch"}
+# how each kind of node is added to a class network: the same method names, except
+# that a PSQueue has its own
+_ADD_TO_CLASS_NETWORK = dict(_ADD_TO_NETWORK)
 
 # nodes whose destination is a list (section 3.2)
 _LIST_DESTINATIONS = (FlowSplitter, SectionEdge, Router)
@@ -342,7 +364,7 @@ class _Builder:
         self.classes = {}         # type key -> SubNetwork subclass
         self.nodes = {}           # node rule name -> top-level node object
         for rule in rules:
-            if rule.kind == "links":
+            if rule.kind in ("links", "class links"):
                 continue
             if rule.name in self.rules:
                 self.error("the name '%s' is already used (line %d)"
@@ -418,7 +440,8 @@ class _Builder:
         for key, prop in entry.properties.items():
             if key not in _LINK_KEYS:
                 self.error("unknown key '%s' (use: %s)" % (key, ", ".join(_LINK_KEYS)), prop.line)
-            if key == "rejection_destination" and issubclass(node_cls, (Generator, FlowSplitter, SectionEdge, Router)):
+            if key == "rejection_destination" and issubclass(node_cls, (Generator, FlowSplitter, SectionEdge,
+                                                                      Router, ClassSwitch)):
                 self.error("a %s has no rejection_destination" % node_cls.__name__, prop.line)
             value = prop.value
             if isinstance(value, (tuple, list)):
@@ -527,14 +550,59 @@ class _Builder:
                     getattr(network, _ADD_TO_NETWORK[kind])(node, *_positional(kwargs))
                 except (TypeError, ValueError) as e:
                     self.error(str(e), entry.line)
+        # section 3.5: the class networks, once every <Network> is built (their
+        # queues must be in the network)
+        class_networks = []
+        for rule in rules:
+            if rule.kind == "class links":
+                class_networks.append(self.build_class_network(rule, network))
+        return class_networks
+
+    def build_class_network(self, rule, network):
+        from pyqsys.pqs_class_network import ClassNetwork
+        logger.debug("building the network of class %r", rule.customer_class)
+        class_network = ClassNetwork(rule.customer_class)
+        listed = {}
+        for entry in rule.entries:
+            if entry.name not in self.nodes:
+                self.error("'%s' is not a declared node <%s@Type>" % (entry.name, entry.name), entry.line)
+            if entry.name in listed:
+                self.error("'%s' is already listed in this class network (line %d)"
+                           % (entry.name, listed[entry.name]), entry.line)
+            listed[entry.name] = entry.line
+            node = self.nodes[entry.name]
+            kwargs = self.destinations(entry, type(node), self.resolve_id)
+            add = getattr(class_network, _ADD_TO_CLASS_NETWORK[_kind_of(type(node))])
+            try:
+                add(node, *_positional(kwargs))
+            except (TypeError, ValueError) as e:
+                self.error(str(e), entry.line)
+        if not rule.entries:
+            self.error("the network of class %r has no node" % (rule.customer_class,), rule.line)
+        try:
+            network.add_class_network(class_network)
+        except (TypeError, ValueError) as e:
+            self.error(str(e), self.line_named(e, rule))
+        return class_network
+
+    def line_named(self, error, rule):
+        """The line of the first node of `rule` that an error message names (by the
+        node's name), or the rule's header."""
+        message = str(error)
+        for entry in rule.entries:
+            name = self.nodes[entry.name].get_queue_name()
+            if re.search(r"(^|[^\w])%s([^\w]|$)" % re.escape(name), message):
+                return entry.line
+        return rule.line
 
 
 def build(rules, network, text=""):
-    """Create the nodes of parsed rules and add them to `network` (a QueueNetwork).
-    `text` is the source, used to quote lines in error messages."""
-    _Builder(rules, _Source(text)).build(rules, network)
+    """Create the nodes of parsed rules and add them to `network` (a QueueNetwork),
+    then the class networks. `text` is the source, used to quote lines in error
+    messages. Returns the ClassNetwork objects, in file order."""
+    return _Builder(rules, _Source(text)).build(rules, network)
 
 
 def load(text, network):
-    """parse() and build() in one call."""
-    build(parse(text), network, text)
+    """parse() and build() in one call. Returns the class networks."""
+    return build(parse(text), network, text)

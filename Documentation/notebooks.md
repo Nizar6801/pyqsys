@@ -9,6 +9,7 @@ The [`notebooks/`](../notebooks/README.md) folder has Jupyter notebooks for lear
 | [3. How long to simulate](../notebooks/03_how_long_to_simulate.ipynb) | the warm-up; confidence intervals with replications; how the precision grows with the run length |
 | [4. Case study: a call centre](../notebooks/04_call_centre.ipynb) | busy hours, impatient callers and several agents together; choosing the number of agents |
 | [5. Several lines, a pool of servers](../notebooks/05_lines_and_servers.ipynb) | separate lines or one shared line; customers who change lines (jockeying) rebuild the shared line; priorities, preemption and reserved servers, against the exact formulas |
+| [6. Several classes, their own networks](../notebooks/06_class_networks.ipynb) | each class with its own route through shared stations; the product form and the traffic equations; what a shared station costs one class when the other grows; customers who change class; revisits with stage classes |
 
 To run them yourself:
 

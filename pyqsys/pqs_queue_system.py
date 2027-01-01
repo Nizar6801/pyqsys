@@ -240,12 +240,14 @@ class QueueSystem():
 
     def load_string(self, content_string):
         """Load a model written in the .pqs format (Documentation/6_pqs_format.md)
-        and add its nodes to this system.
+        and add its nodes to this system, and its class networks
+        (<Network%"card">: see class_networks()).
 
         Raises:
             pyqsys.ParserException (a ValueError): a problem in the model, with its line.
         """
-        pqs.load(content_string, self.queue_network)
+        for class_network in pqs.load(content_string, self.queue_network):
+            self._class_network_objects[class_network.customer_class] = class_network
 
     def load_file(self, file_name):
         """Load a model from a .pqs file.
