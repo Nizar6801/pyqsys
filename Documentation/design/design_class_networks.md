@@ -1,6 +1,6 @@
 # Design: one network per customer class (Kelly networks)
 
-**Status: phase 1 (class networks) implemented; phases 2 to 4 to come.** Two steps:
+**Status: phases 1 (class networks) and 2 (statistics per class, product-form tests) implemented; phases 3 and 4 to come.** Two steps:
 
 - **step 1**: the nodes are created once, then the network of **each class** is defined on them,
   as if that class were alone in the system, and added with `add_routes`;
@@ -18,6 +18,9 @@ Notes from the implementation (phase 1):
   (`QueueNetwork.destinations_for`); with `"round_robin"`, each list of destinations keeps its
   own turn.
 - A failed `add_routes` changes nothing (all checks come before any change).
+- A second `add_routes` for a class replaces its links; the nodes that the first one added to the
+  system (generators included) stay in the system. A generator of the old class network keeps
+  creating customers, routed by the new one (if its destination is in it).
 - Generators inside a sub-network are not started by `run()` today (a separate issue, in the
   todo list); the check of section 6 for them is in place for when they are.
 
