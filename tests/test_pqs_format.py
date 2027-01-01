@@ -192,6 +192,8 @@ def test_class_members_stay_inside_the_class_and_can_be_ps_queues():
     (queue_rule("M1", 10) + queue_rule("Other", 20)
      + "<Station@@SubNetwork>:\n    M1:\n        destination: 20\n", "not a member of the class"),
     ("<Station@@Queue>:\n", "only SubNetwork can"),
+    (GEN + queue_rule("M1", 10) + "<Station@@SubNetwork>:\n    M1:\n        destination: None\n"
+     + "    G:\n        destination: 10\n", "a sub-network class cannot contain a generator"),
     (queue_rule("M1", 10) + "<Station@@SubNetwork>:\n    M1:\n<S@Station>:\n    name: \"s\"\n    colour: 1\n",
      "unknown parameter 'colour'"),
 ])

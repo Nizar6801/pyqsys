@@ -37,8 +37,12 @@ class SubNetwork(Node):
 
     # --- building the station -----------------------------------------------------
 
-    def add_generator(self, queue, destination):
-        self._network.add_generator(queue, destination)
+    def add_generator(self, queue, destination=None):
+        """Refused: a sub-network is a station, it receives customers. A generator
+        belongs to the main network, which sends its customers to the station.
+        (Before 0.8.0 it was accepted but never started: it created no customer.)"""
+        raise ValueError("sub-network '%s' cannot contain a generator: add the generator to the "
+                         "main network, with this sub-network as its destination" % self.queue_name)
 
     def add_queue(self, queue, destination=None, rejection_destination=None):
         """Add a Queue or a PSQueue to the station."""

@@ -77,9 +77,11 @@
        hard deadlines in a network have no exact formulas: consistency and special cases only.
     [] Later: an earliest-deadline-first (EDF) discipline.
 
-[] Bug: a generator inside a sub-network never produces customers. SubNetwork.add_generator
+[*] Bug: a generator inside a sub-network never produces customers. SubNetwork.add_generator
    and the .pqs format accept one, but run() starts only the generators of the main network
    (and SubNetwork.event_dispatch does not handle EVENT_GENERATE). The model runs silently
    without those arrivals. Fix: start the inner generators (recursively) and dispatch their
    EVENT_GENERATE, or refuse a generator in a sub-network. Found while building the class
    networks (2027-01-01).
+   Decided 2027-01-01: refused. SubNetwork.add_generator and a generator in a .pqs
+   sub-network class raise an error. Starting inner generators can come later as a feature.
