@@ -222,13 +222,14 @@ class QueueSystem():
 
         The queues (Queue, PSQueue, MultiQueue, SubNetwork) must be in the system
         already; the generators, flow splitters, routers and section edges of the
-        class network are added to it if they are not. A second add_routes for the
-        same class replaces its links; the nodes already in the system stay there
-        (a generator of the first one keeps creating customers). See Documentation/design/design_class_networks.md.
+        class network are added to it if they are not. A class gets its network
+        once: to change it, build a new QueueSystem. See
+        Documentation/design/design_class_networks.md.
 
         Raises:
-            TypeError, ValueError: a node of the wrong kind or not in the system, a
-                generator of another class, a destination outside the class network, ...
+            TypeError, ValueError: a class that already has a network, a node of the
+                wrong kind or not in the system, a generator of another class, a
+                destination outside the class network, ...
         """
         self.queue_network.add_class_network(class_network)
         self._class_network_objects[class_network.customer_class] = class_network

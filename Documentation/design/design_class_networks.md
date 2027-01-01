@@ -18,9 +18,10 @@ Notes from the implementation (phase 1):
   (`QueueNetwork.destinations_for`); with `"round_robin"`, each list of destinations keeps its
   own turn.
 - A failed `add_routes` changes nothing (all checks come before any change).
-- A second `add_routes` for a class replaces its links; the nodes that the first one added to the
-  system (generators included) stay in the system. A generator of the old class network keeps
-  creating customers, routed by the new one (if its destination is in it).
+- A class gets its network once: a second `add_routes` for the same class is an error (decided
+  after phase 3). Replacing it would have left the routing nodes the first one added in the
+  system, including its generators, which kept creating customers. To change a class network,
+  build a new `QueueSystem` (as `replicate()` and the notebooks already do).
 - Phase 3: the three decisions of section 8 were implemented as proposed:
   `network_summary()["classes"]` is by class at creation and `["exit_classes"]` by class at
   exit (`network_times(..., exit_class=...)`); `ClassSwitch(..., priorities={...})` gives a new
@@ -130,7 +131,7 @@ qs.run(until=100_000)
   (and `add_class_switch` in step 2), with the same destinations and rejection destinations.
   They only record the links of this class; they create nothing.
 - `QueueSystem.add_routes(class_network)`: checks it (section 6) and adds its links to the
-  system. A second `add_routes` for the same class replaces the first.
+  system. A class gets its network once: a second `add_routes` for the same class is an error.
 - `QueueSystem.class_networks()` returns the class networks, for checking a loaded model.
 - A generator placed in a class network is added to the system by `add_routes` if it is not
   already; it must create customers of that class (section 6).

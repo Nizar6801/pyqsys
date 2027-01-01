@@ -397,17 +397,20 @@ def test_a_system_generator_leading_outside_the_class_network():
 
 # --- the API -----------------------------------------------------------------------------
 
-def test_class_networks_and_replacement():
+def test_class_networks_and_a_class_gets_its_network_once():
     qs, card, transfer = payments()
     assert qs.class_networks() == {"card": card, "transfer": transfer}
-    short = ClassNetwork("card")                           # replaces the cards' network
+    nodes = list(qs.queue_network.queue_network)
+    short = ClassNetwork("card")
     short.add_generator(generator("cards2", "card", 2.0), "FRAUD")
     short.add_queue("FRAUD", None)
-    qs.add_routes(short)
-    assert qs.class_networks()["card"] is short
+    with pytest.raises(ValueError, match="class 'card' already has a network"):
+        qs.add_routes(short)
+    assert qs.class_networks()["card"] is card             # nothing changed
+    assert list(qs.queue_network.queue_network) == nodes
     left = collect(qs)
     qs.run(until=30)
-    assert {p for c, _ in left if c.customer_class == "card" for p in [tuple(path(c))]} == {("FRAUD",)}
+    assert ("FRAUD",) not in {tuple(path(c)) for c, _ in left}
 
 
 def test_closed_networks_are_not_supported_yet():
