@@ -53,6 +53,9 @@ class SubNetwork(Node):
     def add_multi_queue(self, queue, destination=None, rejection_destination=None):
         self._network.add_multi_queue(queue, destination, rejection_destination)
 
+    def add_class_switch(self, queue, destination=None):
+        self._network.add_class_switch(queue, destination)
+
     def add_flow_splitter(self, queue, destination_list):
         self._network.add_flow_splitter(queue, destination_list)
 

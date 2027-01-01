@@ -5,6 +5,8 @@ class Customer():
 
         # class label (any hashable, e.g. "A"): summary() reports measures per class
         self.customer_class = customer_class
+        # the class at creation (a ClassSwitch may change customer_class on the way)
+        self.initial_class = customer_class
 
         # priority for the PRIO and PRIO_PREEMPTIVE disciplines: lower is served first
         self.priority = priority
