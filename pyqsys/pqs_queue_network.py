@@ -355,6 +355,9 @@ class QueueNetwork():
         if not isinstance(class_network, ClassNetwork):
             raise TypeError("add_routes takes a ClassNetwork, got %s" % type(class_network).__name__)
         cls = class_network.customer_class
+        if cls in self._class_networks:
+            raise ValueError("class %r already has a network: a class gets its network once "
+                             "(build a new QueueSystem to change it)" % (cls,))
         if not class_network.entries:
             raise ValueError("class network %r is empty" % (cls,))
 
@@ -414,15 +417,9 @@ class QueueNetwork():
                     self._register((system_type, node, list(destinations), None))
                 else:
                     self._register((system_type, node, None, None))
-        self.remove_class_network(cls)
         for entry in entries:
             self._class_routes[(entry[1], cls)] = entry
         self._class_networks[cls] = entries
-
-    def remove_class_network(self, customer_class):
-        """Remove the links of a class (its customers then use the nodes' own destinations)."""
-        for entry in self._class_networks.pop(customer_class, []):
-            self._class_routes.pop((entry[1], customer_class), None)
 
     def check_class_networks(self):
         """Checks at the start of a run, once every node is in the system: the
