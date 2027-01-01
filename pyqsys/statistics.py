@@ -135,6 +135,12 @@ def _combine(runs, confidence):
     networks = [run[1] for run in runs]
     if all(n is not None for n in networks):
         results[NETWORK] = _estimates(networks, confidence)
+        classes = {}
+        for cls in networks[0].get("classes", {}):
+            per_run = [n.get("classes", {}).get(cls) for n in networks]
+            if all(p is not None for p in per_run):
+                classes[cls] = _estimates(per_run, confidence)
+        results[NETWORK]["classes"] = classes
     if all(run[2] is not None for run in runs):
         results[COST] = _estimates([run[2] for run in runs], confidence)
     return results
@@ -166,7 +172,7 @@ def replicate(model, replications=30, seed=None, warmup=0.0, confidence=0.95,
         {node name: {measure: Estimate}} for every node with stat_indicator=True,
         plus {"classes": {class: {measure: Estimate}}} when customers have classes,
         and "(network)": the whole network (QueueSystem.network_summary()) in an
-        open network. A measure that is a list (server_utilization) gives a list
+        open network, with its "classes" (each class's time in the network). A measure that is a list (server_utilization) gives a list
         of Estimates. A measure is left out when it could not be computed in
         some replication (e.g. blocking_probability with no arrival).
     """
