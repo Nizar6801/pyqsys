@@ -301,7 +301,7 @@ _ADD_TO_NETWORK = {Generator: "add_generator", Queue: "add_queue", PSQueue: "add
                    FlowSplitter: "add_flow_splitter", SectionEdge: "add_section_edge",
                    SubNetwork: "add_sub_network", Router: "add_router",
                    MultiQueue: "add_multi_queue"}
-_ADD_TO_SUBNETWORK = {Generator: "add_generator", Queue: "add_queue", PSQueue: "add_queue",
+_ADD_TO_SUBNETWORK = {Queue: "add_queue", PSQueue: "add_queue",
                       FlowSplitter: "add_flow_splitter", SectionEdge: "add_section_edge",
                       Router: "add_router", MultiQueue: "add_multi_queue"}
 
@@ -453,6 +453,9 @@ class _Builder:
             cls = self.node_class(member)
             if issubclass(cls, SubNetwork):
                 self.error("a sub-network class cannot contain another sub-network", entry.line)
+            if issubclass(cls, Generator):
+                self.error("a sub-network class cannot contain a generator: add the generator to "
+                           "<Network>, with the station as its destination", entry.line)
             if cls not in _ADD_TO_SUBNETWORK:
                 self.error("a %s cannot be a member of a class" % cls.__name__, entry.line)
             members.append((entry, member, cls, self.arguments(member, cls)))

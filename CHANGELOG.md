@@ -16,6 +16,8 @@ All notable changes to PyQSys. The format follows [Keep a Changelog](https://kee
 
 ### Changed
 
+- A `SubNetwork` refuses generators: `SubNetwork.add_generator`, and a generator member of a `.pqs` sub-network class, are errors. A generator inside a sub-network was accepted but never started, so a model with one ran silently without those arrivals. Put the generator in the main network, with the sub-network as its destination.
+
 - Package metadata: the documentation link on PyPI goes to the website; an issues link; Python 3.10 to 3.14 and "Operating System", "Education" classifiers; more keywords.
 - README: the test timings (quick run about a minute, full suite 10 to 20 minutes).
 

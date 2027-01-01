@@ -29,8 +29,8 @@ Notes from the implementation (phase 1):
   `FlowSplitter`, and also works without class networks (`QueueSystem.add_class_switch`, with a
   destination). The check "every output class's network contains the switch" covers all the
   output classes of the switch, even of an input class that never reaches it.
-- Generators inside a sub-network are not started by `run()` today (a separate issue, in the
-  todo list); the check of section 6 for them is in place for when they are.
+- Generators inside a sub-network were accepted but never started by `run()`. Decided after
+  phase 3: sub-networks refuse generators, so the check of section 6 for them was removed.
 
 An earlier draft described each class by a **list** of stations. It was dropped: a list is a
 straight path, and cannot express a branch, a choice between queues or a loop (section 3).
@@ -191,9 +191,8 @@ network as if it had left one ordinary node.
 - **A rejection inside a sub-network** with no inner rejection destination becomes a rejection by
   the sub-network, as today: the class network's rejection destination for the sub-network
   applies.
-- **A generator inside a sub-network**, for a class with a network: the sub-network must be in
-  that class network (otherwise its customers would come out with nowhere to go: an error at the
-  start of the run).
+- **A generator inside a sub-network**: not possible. Sub-networks refuse generators (decided
+  after phase 3: they were accepted but never started).
 - **Class networks inside a sub-network** are not in scope (section 13): the inner network would
   hold its own table, looked up the same way.
 
@@ -204,7 +203,7 @@ network as if it had left one ordinary node.
 | every node of a class network is a node of the system (or the generator to add) | `ValueError`, naming the node and the class |
 | the class network is **closed**: every destination and rejection destination in it is a node of the same class network, or `None` (exit / lost) | `ValueError`: the customer would arrive at a node with no link for its class |
 | a generator in a class network creates customers of that class | `ValueError` |
-| a generator outside the class network that creates this class, or inside a sub-network, leads into the class network | `ValueError` at the start of the run |
+| a generator outside the class network that creates this class leads into the class network | `ValueError` at the start of the run |
 | a closed network (`run_CQN`) with class networks | `NotImplementedError` (section 13) |
 | step 2: every output class of a `ClassSwitch` has a class network containing the switch (or no network at all, then the system destinations) | `ValueError` at the start of the run |
 
@@ -315,7 +314,7 @@ deterministic tests on the event histories of single customers:
 - the nodes visited by each class; a shared node sending each class its own way; a customer
   without a class network following the system destinations;
 - a rejection with a rejection destination per class; blocking along a class network;
-- sub-networks: as a node of a class network, a rejection inside, a generator inside, and a model
+- sub-networks: as a node of a class network, a rejection inside, and a model
   with a sub-network and no class networks giving the same history as before;
 - step 2: the class change in the history, unlisted classes passing unchanged, stage classes
   giving a deterministic revisit, the priority option.

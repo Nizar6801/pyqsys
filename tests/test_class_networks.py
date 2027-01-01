@@ -353,23 +353,15 @@ def test_a_rejection_inside_a_sub_network(inner_rejection):
         assert paths == {("STATION", "INNER", "Q2"), ("STATION", "INNER", "REVIEW")}
 
 
-def test_a_generator_inside_a_sub_network_must_be_in_the_class_network():
-    """The sub-network must be a node of the class network of the classes its
-    generators create. (Generators inside a sub-network are not started by run()
-    today, a separate issue: only the check is tested here.)"""
-    qs = QueueSystem()
+def test_a_sub_network_refuses_a_generator():
+    """A sub-network is a station: it receives customers. (A generator inside one
+    was accepted but never started before 0.8.0.)"""
     station = SubNetwork("STATION")
     inner = queue("INNER", 0.5)
     station.add_queue(inner, None)
-    station.add_generator(generator("G_IN", "A", 2.0), inner)
-    q2 = queue("Q2", 0.5)
-    qs.add_queue(q2)
-    qs.add_sub_network(station)
-    a = ClassNetwork("A")
-    a.add_queue(q2, None)
-    qs.add_routes(a)
-    with pytest.raises(ValueError, match="sub-network STATION creates customers of class 'A'"):
-        qs.run(until=20)
+    with pytest.raises(ValueError, match="sub-network 'STATION' cannot contain a generator"):
+        station.add_generator(generator("G_IN", "A", 2.0), inner)
+    assert all(kind != "GENERATOR" for kind, *_ in station.queue_network)
 
 
 # --- a generator outside the class network ------------------------------------------------

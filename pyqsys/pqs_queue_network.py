@@ -426,8 +426,8 @@ class QueueNetwork():
 
     def check_class_networks(self):
         """Checks at the start of a run, once every node is in the system: the
-        generators of a class with a network, outside it or in a sub-network, lead
-        into it."""
+        generators of a class with a network, outside it, lead into it, and every
+        class a ClassSwitch can give has the switch in its network."""
         if not self._class_networks:
             return
         for entry in self.queue_network:
@@ -449,10 +449,6 @@ class QueueNetwork():
                                          % (node.get_queue_name(), cls, entry[2][0].get_queue_name(), cls))
                     self._class_routes[(node, cls)] = entry
             elif kind == "SUBNET":
-                for cls in _inner_generator_classes(node):
-                    if cls in self._class_networks and (node, cls) not in self._class_routes:
-                        raise ValueError("sub-network %s creates customers of class %r, but is not in "
-                                         "the class network of %r" % (node.get_queue_name(), cls, cls))
                 for cls in _inner_switch_classes(node):
                     if cls in self._class_networks and (node, cls) not in self._class_routes:
                         raise ValueError("sub-network %s can change customers to class %r (a ClassSwitch "
@@ -540,17 +536,6 @@ class QueueNetwork():
             self._on_exit(time, customer_leaving, rejected)
         # otherwise the customer leaves the system: nothing to do
  
-
-
-def _inner_generator_classes(sub_network):
-    """The classes created by the generators inside a sub-network (and deeper)."""
-    classes = set()
-    for entry in sub_network.queue_network:
-        if entry[0] == "GENERATOR":
-            classes.add(entry[1].customer_class)
-        elif entry[0] == "SUBNET":
-            classes |= _inner_generator_classes(entry[1])
-    return classes
 
 
 def _inner_switch_classes(sub_network):

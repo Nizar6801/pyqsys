@@ -146,6 +146,7 @@ A class describes a reusable sub-network (a "station"). Its level-1 lines list t
 - `destination: None` means "leave the station". The customer then follows the station's own destination in `<Network>`.
 - Each node of the class's type (`<S1@Station>`, `<S2@Station>`, ...) gets **its own copies** of the members, built from the members' declarations. The copies share those parameters, including the seeds.
 - A destination inside a class must be a member of that class.
+- A class cannot contain a generator, nor another sub-network. A station receives customers: put the generator in `<Network>`, with the station as its destination.
 - Only `SubNetwork` can be extended.
 
 ## 4. Values
