@@ -1,0 +1,64 @@
+<G_CARDS@Generator>:
+    id: "g_cards"
+    name: "cards"
+    distribution_param: {"scale": 2.5, "seed": 1}
+    customer_class: "card"
+<G_TRANSFERS@Generator>:
+    id: "g_transfers"
+    name: "transfers"
+    distribution_param: {"scale": 3.3333333333, "seed": 2}
+    customer_class: "transfer"
+<FRAUD@Queue>:
+    id: "fraud"
+    name: "FRAUD"
+    distribution_param: {"scale": 1.0, "seed": 3}
+    stat_indicator: True
+<AML@Queue>:
+    id: "aml"
+    name: "AML"
+    distribution_param: {"scale": 1.25, "seed": 4}
+    stat_indicator: True
+<LEDGER@Queue>:
+    id: "ledger"
+    name: "LEDGER"
+    distribution_param: {"scale": 1.0, "seed": 5}
+    stat_indicator: True
+<MANUAL@Queue>:
+    id: "manual"
+    name: "MANUAL"
+    distribution_param: {"scale": 2.0, "seed": 6}
+    stat_indicator: True
+<SW@ClassSwitch>:
+    id: "sw"
+    name: "SW"
+    switches: {"card": {"card": 0.95, "review": 0.05}}
+    seed: 7
+
+<Network>:
+    FRAUD:
+    AML:
+    LEDGER:
+    MANUAL:
+<Network%"card">:
+    G_CARDS:
+        destination: "fraud"
+    FRAUD:
+        destination: "sw"
+    SW:
+        destination: "ledger"
+    LEDGER:
+        destination: None
+<Network%"transfer">:
+    G_TRANSFERS:
+        destination: "aml"
+    AML:
+        destination: "ledger"
+    LEDGER:
+        destination: None
+<Network%"review">:
+    SW:
+        destination: "manual"
+    MANUAL:
+        destination: "ledger"
+    LEDGER:
+        destination: None

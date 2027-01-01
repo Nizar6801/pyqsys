@@ -1,6 +1,6 @@
 # Design: one network per customer class (Kelly networks)
 
-**Status: phases 1 (class networks), 2 (statistics per class, product-form tests) and 3 (`ClassSwitch`) implemented; phase 4 (`.pqs`, drawing, documentation) to come.** Two steps:
+**Status: implemented (phases 1 to 4): class networks, statistics per class, `ClassSwitch`, `.pqs` files, drawing and documentation (chapter 13, notebook 6).** Two steps:
 
 - **step 1**: the nodes are created once, then the network of **each class** is defined on them,
   as if that class were alone in the system, and added with `add_routes`;
@@ -22,6 +22,12 @@ Notes from the implementation (phase 1):
   after phase 3). Replacing it would have left the routing nodes the first one added in the
   system, including its generators, which kept creating customers. To change a class network,
   build a new `QueueSystem` (as `replicate()` and the notebooks already do).
+- Phase 4: in `.pqs` files, the class networks are built after every `<Network>` section,
+  wherever they are in the file, and `pqs.load()` returns them so that
+  `QueueSystem.class_networks()` lists them. The drawing is a separate function of the existing
+  module (`class_network_diagram`, called by `draw_network(qs)`): it reads the class network
+  entries directly instead of walking the network, and merges a link used by several classes
+  into one arrow labelled with all of them.
 - Phase 3: the three decisions of section 8 were implemented as proposed:
   `network_summary()["classes"]` is by class at creation and `["exit_classes"]` by class at
   exit (`network_times(..., exit_class=...)`); `ClassSwitch(..., priorities={...})` gives a new

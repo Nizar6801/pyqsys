@@ -101,6 +101,8 @@ plot_number_distribution(q, warmup=500)      # theory=[...] adds exact values as
 | `throughput`, `departures` | customers leaving normally |
 | `lost`, `loss_probability` | customers who left because they were rejected, balked or abandoned with no rejection destination |
 
+With customer classes, `network_summary()["classes"]` gives the same measures for each class the customers were created with, and `["exit_classes"]` for each class they left with (they differ when a `ClassSwitch` changes classes, [chapter 13](13_class_networks.md)). `network_times(warmup, customer_class=..., exit_class=...)` gives the individual times of one class.
+
 It is `None` in a closed network, where nobody leaves. `replicate()` reports it as `"(network)"`. `summary()` keeps one entry per node, so code that loops over it is not affected. `plot_time_distribution(qs, "W")` draws the distribution of the time through the whole network.
 
 ### 1.3 Saving the results table

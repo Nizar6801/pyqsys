@@ -134,11 +134,77 @@ class mermaid_graph ():
                         else:
                             self.add_graph_row( x , y ) 
 
-def draw_network(queue_network):
-    graph = mermaid_graph(queue_network)
+def draw_network(queue_network, customer_class=None):
+    """Print a Mermaid diagram of a network.
+
+    Args:
+        queue_network: a QueueSystem, or the list of its nodes
+            (qs.queue_network.queue_network, as in earlier versions).
+        customer_class: with class networks (ClassNetwork, QueueSystem.add_routes),
+            draw only the network of this class. By default, the links of every
+            class are drawn, each labelled with the classes that use it. Class
+            networks are drawn only when a QueueSystem is given.
+    """
+    network = getattr(queue_network, "queue_network", queue_network)   # QueueSystem -> QueueNetwork
+    class_networks = getattr(network, "_class_networks", None)
+    if class_networks:
+        print(class_network_diagram(class_networks, customer_class))
+        return
+    if customer_class is not None:
+        raise ValueError("customer_class %r: this network has no class networks (give the "
+                         "QueueSystem to draw its class networks)" % (customer_class,))
+    graph = mermaid_graph(getattr(network, "queue_network", network))
     graph.walk_throw_network( 0,"")
     graph.draw_graph()
-    pass
+
+
+def class_network_diagram(class_networks, customer_class=None):
+    """The Mermaid text of class networks ({class: entries}, as QueueNetwork keeps
+    them): one arrow per link, labelled with the classes that use it (and the
+    probability of a flow splitter); rejections are dotted arrows."""
+    if customer_class is not None:
+        if customer_class not in class_networks:
+            raise ValueError("class %r has no class network (classes: %s)"
+                             % (customer_class, ", ".join(repr(c) for c in class_networks)))
+        class_networks = {customer_class: class_networks[customer_class]}
+    ids, links = {}, {}          # node -> mermaid id; (from, to, label extra, dotted) -> classes
+
+    def node_id(node):
+        if node not in ids:
+            ids[node] = "N%d" % len(ids)
+        return ids[node]
+
+    for cls, entries in class_networks.items():
+        for kind, node, destinations, rejection in entries:
+            node_id(node)
+            for i, destination in enumerate(destinations or []):
+                extra = ""
+                if kind == "SPLITTER":
+                    extra = _probability(node, cls, i)
+                elif kind == "SECTION":
+                    extra = "inside" if i == 0 else "after"
+                links.setdefault((node, destination, extra, False), []).append(cls)
+            if rejection is not None:
+                links.setdefault((node, rejection, "rejected", True), []).append(cls)
+    lines = ["```mermaid", "flowchart LR"]
+    ends = 0
+    for (node, destination, extra, dotted), classes in links.items():
+        label = ", ".join(str(c) for c in classes) if len(class_networks) > 1 else ""
+        label = ": ".join(part for part in (label, extra) if part)
+        if destination is None:
+            target = "End%d( )" % ends
+            ends += 1
+        else:
+            target = "%s(%s)" % (node_id(destination), destination.get_queue_name())
+        arrow = ("-.->" if dotted else "-->") + ("|%s|" % label if label else "")
+        lines.append("\t%s(%s) %s %s" % (ids[node], node.get_queue_name(), arrow, target))
+    lines.append("```")
+    return "\n".join(lines) + "\n"
+
+
+def _probability(splitter, cls, i):
+    probabilities = splitter.class_probabilities.get(cls, splitter.probability_list)
+    return "%g" % probabilities[i] if probabilities is not None and i < len(probabilities) else ""
 
 def draw_network2(queue_network, level =0 ):
     graph = mermaid_graph(queue_network)

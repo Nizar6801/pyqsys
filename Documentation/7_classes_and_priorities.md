@@ -33,6 +33,8 @@ They are under `summary()[node]["classes"][class]`. The entry is empty (`{}`) wh
 
 Time averages (`L`, `Lq`, `utilization`) are reported for the queue as a whole. For one class, use Little's law: `L_A = throughput_A × W_A`.
 
+A class can also have its own route through the network, and customers can change class on the way ([chapter 13](13_class_networks.md)).
+
 ## Priorities
 
 The priority is a number. **Lower numbers are served first**: priority 0 before priority 1. Two disciplines use it:

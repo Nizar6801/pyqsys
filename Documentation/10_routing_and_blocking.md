@@ -30,6 +30,8 @@ print("C1 classes:", sorted(s["C1"]["classes"]), "  C2 classes:", sorted(s["C2"]
 
 A class that is not listed uses `probability_list`, if one is given. Otherwise, a customer of that class is an error.
 
+When each class follows its own path through shared stations, rather than differing at one branch point, give each class its own network: see [chapter 13](13_class_networks.md).
+
 ## Router: join the shortest queue, round robin, JIQ, JSQ(d)
 
 `Router(name, policy)` chooses the destination of each customer when it arrives:
