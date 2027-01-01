@@ -42,11 +42,11 @@ _ALL = object()
 
 def _network_measures(exits, warmup, end_time):
     """W (and its spread), throughput, departures, lost and loss_probability of
-    a list of (created, left, lost, class)."""
+    a list of (created, left, lost, class at creation, class at exit)."""
     from pyqsys.node.pqs_queue import _mean, spread
     duration = end_time - warmup
-    done = [(c, t) for c, t, lost, _ in exits if not lost and warmup <= t <= end_time]
-    lost = sum(1 for _, t, l, _ in exits if l and warmup <= t <= end_time)
+    done = [(c, t) for c, t, lost, *_ in exits if not lost and warmup <= t <= end_time]
+    lost = sum(1 for _, t, l, *_ in exits if l and warmup <= t <= end_time)
     times = [t - c for c, t in done if c >= warmup]
     left = len(done) + lost
     return {"W": _mean(times), **spread("W", times),
@@ -72,7 +72,8 @@ class QueueSystem():
         self._listeners = []
         self._stop_requested = False
         self.queue_network= QueueNetwork(self.scheduler.schedule, on_exit=self._customer_left)
-        # (time created, time left, lost, class) of every customer that left the network
+        # (time created, time left, lost, class at creation, class at exit) of every
+        # customer that left the network
         self._exits = []
         # the ClassNetwork objects given to add_routes, by class
         self._class_network_objects = {}
@@ -182,6 +183,12 @@ class QueueSystem():
         the next node after service (None: the customer leaves);
         rejection_destination: where rejected customers go (None: they leave)."""
         self.queue_network.add_multi_queue(node, destination, rejection_destination)
+
+    def add_class_switch(self, node, destination: Node = None):
+        """Add a ClassSwitch (it changes the class of the customers going through
+        it), with the next node (None: they leave). With class networks, the
+        switch is placed in them instead (ClassNetwork.add_class_switch)."""
+        self.queue_network.add_class_switch(node, destination)
 
     def add_router(self, node, destination: list):
         """Add a Router (state-dependent routing: shortest queue, round robin, JIQ, JSQ(d))
@@ -486,22 +493,26 @@ class QueueSystem():
         """A customer leaves the whole network: served, or lost (rejected,
         balked or reneged with no rejection destination)."""
         created = customer.events[0]["time"] if customer.events else time
-        self._exits.append((created, time, rejected, getattr(customer, "customer_class", None)))
+        exit_class = getattr(customer, "customer_class", None)
+        self._exits.append((created, time, rejected,
+                            getattr(customer, "initial_class", exit_class), exit_class))
 
-    def network_times(self, warmup=0.0, end_time=None, customer_class=_ALL):
+    def network_times(self, warmup=0.0, end_time=None, customer_class=_ALL, exit_class=_ALL):
         """{"W": [...]}: the time from creation to leaving the network of every
         customer measured by network_summary() (left normally, created after
         the warm-up, gone before end_time). customer_class: only the customers
-        of this class (None: those without a class)."""
+        created with this class (None: those without a class); exit_class: only
+        those that left with this class (they differ after a ClassSwitch)."""
         from pyqsys.node.pqs_queue import _check_window
         if end_time is None:
             end_time = self.end_time
         if end_time is None:
             raise RuntimeError("run the simulation first")
         _check_window(warmup, end_time)
-        return {"W": [t - c for c, t, lost, cls in self._exits
+        return {"W": [t - c for c, t, lost, first, last in self._exits
                       if not lost and c >= warmup and t <= end_time
-                      and (customer_class is _ALL or cls == customer_class)]}
+                      and (customer_class is _ALL or first == customer_class)
+                      and (exit_class is _ALL or last == exit_class)]}
 
     def network_summary(self, warmup=0.0, end_time=None):
         """Results for the whole network, from the moment a customer is created
@@ -509,9 +520,11 @@ class QueueSystem():
         lost customers and loss_probability. W only covers the customers who
         left normally, created after the warm-up and gone before end_time.
 
-        "classes": the same measures for each customer class, {class: {...}}
-        (empty when customers have no class): with class networks, each class's
-        time through its own network.
+        "classes": the same measures for each customer class, {class: {...}},
+        by the class the customers were created with (empty when customers have
+        no class): with class networks, each class's time through its networks.
+        "exit_classes": the same, by the class they left with; the two differ
+        only when a ClassSwitch changes classes.
 
         None if no customer has left (a closed network)."""
         from pyqsys.node.pqs_queue import _check_window
@@ -521,11 +534,12 @@ class QueueSystem():
             end_time = self.end_time
         _check_window(warmup, end_time)
         result = _network_measures(self._exits, warmup, end_time)
-        classes = {}
-        for cls in dict.fromkeys(e[3] for e in self._exits if e[3] is not None):
-            classes[cls] = _network_measures([e for e in self._exits if e[3] == cls],
-                                             warmup, end_time)
-        result["classes"] = classes
+        for key, index in (("classes", 3), ("exit_classes", 4)):
+            groups = {}
+            for cls in dict.fromkeys(e[index] for e in self._exits if e[index] is not None):
+                groups[cls] = _network_measures([e for e in self._exits if e[index] == cls],
+                                                warmup, end_time)
+            result[key] = groups
         result["warmup"], result["end_time"] = warmup, end_time
         return result
 

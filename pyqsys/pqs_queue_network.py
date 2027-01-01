@@ -8,6 +8,7 @@ from pyqsys.node.pqs_timeshare_queue import PSQueue
 from pyqsys.node.pqs_multi_queue import MultiQueue
 from pyqsys.pqs_customer import Customer
 from pyqsys.node.pqs_sub_queue_network import SubNetwork
+from pyqsys.node.pqs_class_switch import ClassSwitch
 
 import numbers
 
@@ -208,6 +209,17 @@ class QueueNetwork():
         node.set_environment(self.schedule, self.send_to_next)
         self._register(("QUEUE", node, [destination], rejection_destination))
 
+    def add_class_switch(self, node, destination=None):
+        """Add a ClassSwitch: it changes the class of the customers going through
+        it. destination: where they go next (None: they leave). With class networks,
+        the network of the customer's new class decides instead."""
+        if not isinstance(node, ClassSwitch):
+            raise TypeError("expected a ClassSwitch node, got %s" % type(node).__name__)
+        if destination is not None and not isinstance(destination, Node):
+            raise TypeError("destination must be a node or None, got %s" % type(destination).__name__)
+        node.set_environment(self.schedule, self.send_to_next)
+        self._register(("SWITCH", node, [destination], None))
+
     def add_flow_splitter(self, node : FlowSplitter, destination: list):
         """Add a new node of type 'flow_splitter' to the queue Network.
 
@@ -321,10 +333,11 @@ class QueueNetwork():
     _KINDS = {"GENERATOR": (Generator, "GENERATOR"), "QUEUE": (Queue, "QUEUE"),
               "PSQUEUE": (PSQueue, "QUEUE"), "MULTIQUEUE": (MultiQueue, "QUEUE"),
               "SUBNET": (SubNetwork, "SUBNET"), "SPLITTER": (FlowSplitter, "SPLITTER"),
-              "ROUTER": (Router, "ROUTER"), "SECTION": (SectionEdge, "SECTION")}
+              "ROUTER": (Router, "ROUTER"), "SECTION": (SectionEdge, "SECTION"),
+              "SWITCH": (ClassSwitch, "SWITCH")}
     # nodes that route customers, with no resource: add_routes adds them to the
     # system when they are not in it yet (with no destination of their own)
-    _ROUTING_KINDS = ("GENERATOR", "SPLITTER", "ROUTER", "SECTION")
+    _ROUTING_KINDS = ("GENERATOR", "SPLITTER", "ROUTER", "SECTION", "SWITCH")
 
     def _resolve(self, value, customer_class):
         """A node of the system, from a node or a name."""
@@ -418,6 +431,14 @@ class QueueNetwork():
         if not self._class_networks:
             return
         for entry in self.queue_network:
+            if entry[0] == "SWITCH":
+                # the customer leaves the switch with its new class: that class's
+                # network must contain the switch
+                for cls in entry[1].output_classes():
+                    if cls in self._class_networks and (entry[1], cls) not in self._class_routes:
+                        raise ValueError("ClassSwitch %s can change customers to class %r, but is not "
+                                         "in the class network of %r"
+                                         % (entry[1].get_queue_name(), cls, cls))
             kind, node = entry[0], entry[1]
             if kind == "GENERATOR":
                 cls = node.customer_class
@@ -432,6 +453,11 @@ class QueueNetwork():
                     if cls in self._class_networks and (node, cls) not in self._class_routes:
                         raise ValueError("sub-network %s creates customers of class %r, but is not in "
                                          "the class network of %r" % (node.get_queue_name(), cls, cls))
+                for cls in _inner_switch_classes(node):
+                    if cls in self._class_networks and (node, cls) not in self._class_routes:
+                        raise ValueError("sub-network %s can change customers to class %r (a ClassSwitch "
+                                         "inside it), but is not in the class network of %r"
+                                         % (node.get_queue_name(), cls, cls))
 
     def _entry_for(self, node, customer):
         """The routing entry of `node` for this customer: its class network's entry
@@ -524,4 +550,15 @@ def _inner_generator_classes(sub_network):
             classes.add(entry[1].customer_class)
         elif entry[0] == "SUBNET":
             classes |= _inner_generator_classes(entry[1])
+    return classes
+
+
+def _inner_switch_classes(sub_network):
+    """The classes the ClassSwitch nodes inside a sub-network (and deeper) can give."""
+    classes = set()
+    for entry in sub_network.queue_network:
+        if entry[0] == "SWITCH":
+            classes |= entry[1].output_classes()
+        elif entry[0] == "SUBNET":
+            classes |= _inner_switch_classes(entry[1])
     return classes

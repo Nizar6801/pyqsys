@@ -1,6 +1,6 @@
 # Design: one network per customer class (Kelly networks)
 
-**Status: phases 1 (class networks) and 2 (statistics per class, product-form tests) implemented; phases 3 and 4 to come.** Two steps:
+**Status: phases 1 (class networks), 2 (statistics per class, product-form tests) and 3 (`ClassSwitch`) implemented; phase 4 (`.pqs`, drawing, documentation) to come.** Two steps:
 
 - **step 1**: the nodes are created once, then the network of **each class** is defined on them,
   as if that class were alone in the system, and added with `add_routes`;
@@ -21,6 +21,14 @@ Notes from the implementation (phase 1):
 - A second `add_routes` for a class replaces its links; the nodes that the first one added to the
   system (generators included) stay in the system. A generator of the old class network keeps
   creating customers, routed by the new one (if its destination is in it).
+- Phase 3: the three decisions of section 8 were implemented as proposed:
+  `network_summary()["classes"]` is by class at creation and `["exit_classes"]` by class at
+  exit (`network_times(..., exit_class=...)`); `ClassSwitch(..., priorities={...})` gives a new
+  priority to some output classes; a switch inside a sub-network requires the sub-network in
+  the network of each output class. The switch goes through the scheduler in zero time, like a
+  `FlowSplitter`, and also works without class networks (`QueueSystem.add_class_switch`, with a
+  destination). The check "every output class's network contains the switch" covers all the
+  output classes of the switch, even of an input class that never reaches it.
 - Generators inside a sub-network are not started by `run()` today (a separate issue, in the
   todo list); the check of section 6 for them is in place for when they are.
 

@@ -135,12 +135,13 @@ def _combine(runs, confidence):
     networks = [run[1] for run in runs]
     if all(n is not None for n in networks):
         results[NETWORK] = _estimates(networks, confidence)
-        classes = {}
-        for cls in networks[0].get("classes", {}):
-            per_run = [n.get("classes", {}).get(cls) for n in networks]
-            if all(p is not None for p in per_run):
-                classes[cls] = _estimates(per_run, confidence)
-        results[NETWORK]["classes"] = classes
+        for key in ("classes", "exit_classes"):
+            groups = {}
+            for cls in networks[0].get(key, {}):
+                per_run = [n.get(key, {}).get(cls) for n in networks]
+                if all(p is not None for p in per_run):
+                    groups[cls] = _estimates(per_run, confidence)
+            results[NETWORK][key] = groups
     if all(run[2] is not None for run in runs):
         results[COST] = _estimates([run[2] for run in runs], confidence)
     return results
@@ -172,7 +173,9 @@ def replicate(model, replications=30, seed=None, warmup=0.0, confidence=0.95,
         {node name: {measure: Estimate}} for every node with stat_indicator=True,
         plus {"classes": {class: {measure: Estimate}}} when customers have classes,
         and "(network)": the whole network (QueueSystem.network_summary()) in an
-        open network, with its "classes" (each class's time in the network). A measure that is a list (server_utilization) gives a list
+        open network, with its "classes" (each class's time in the network, by
+        class at creation) and "exit_classes" (by class at exit). A measure that
+        is a list (server_utilization) gives a list
         of Estimates. A measure is left out when it could not be computed in
         some replication (e.g. blocking_probability with no arrival).
     """
@@ -292,7 +295,7 @@ def _estimates(summaries, confidence):
     numbers of the same length in every summary gives a list of Estimates."""
     measures = {}
     for key, first in summaries[0].items():
-        if key in ("warmup", "end_time", "classes"):
+        if key in ("warmup", "end_time", "classes", "exit_classes"):
             continue
         values = [s.get(key) for s in summaries]
         if all(_is_number(v) for v in values):
@@ -599,7 +602,8 @@ def to_rows(results):
     - summary(): {"node", "measure", "value"};
     - replicate()/compare()["difference"]: {"node", "measure", "mean",
       "half_width", "low", "high", "n"}.
-    Per-class results get the node "node/class"; a list (server_utilization)
+    Per-class results get the node "node/class" (and "(network)/exit:class" for
+    the network by class at exit); a list (server_utilization)
     gives one row per server, "server_utilization[1]", ...
     """
     rows = []
@@ -623,10 +627,11 @@ def to_rows(results):
         for measure, value in measures.items():
             if measure in ("warmup", "end_time"):
                 continue
-            if measure == "classes":
+            if measure in ("classes", "exit_classes"):
+                prefix = "%s/" % node if measure == "classes" else "%s/exit:" % node
                 for cls, per_class in value.items():
                     for m, v in per_class.items():
-                        add("%s/%s" % (node, cls), m, v)
+                        add("%s%s" % (prefix, cls), m, v)
             else:
                 add(node, measure, value)
     return rows

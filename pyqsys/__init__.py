@@ -24,6 +24,7 @@ from pyqsys.node.pqs_flow_splitter import FlowSplitter
 from pyqsys.node.pqs_router import Router
 from pyqsys.node.pqs_nt_section_edge import SectionEdge
 from pyqsys.node.pqs_sub_queue_network import SubNetwork
+from pyqsys.node.pqs_class_switch import ClassSwitch
 from pyqsys.pqs_queue_network import QueueNetwork
 from pyqsys.pqs_class_network import ClassNetwork
 from pyqsys.pqs_queue_system import QueueSystem, SimulationEvent
@@ -35,7 +36,7 @@ from pyqsys.statistics import (Estimate, Seeds, batch_means, compare, confidence
 __all__ = [
     # simulation
     "QueueSystem", "Queue", "PSQueue", "MultiQueue", "Generator", "FlowSplitter", "Router", "SectionEdge",
-    "SubNetwork", "ClassNetwork", "Distribution", "Discipline", "SimulationEvent",
+    "SubNetwork", "ClassNetwork", "ClassSwitch", "Distribution", "Discipline", "SimulationEvent",
     # building blocks
     "Node", "Customer", "Scheduler", "QueueNetwork", "RandomGenerator",
     # statistics

@@ -100,6 +100,12 @@ class ClassNetwork():
                              "node after it or None]" % (self.customer_class,))
         self._add("SECTION", node, destination_list)
 
+    def add_class_switch(self, node, destination=None):
+        """A ClassSwitch, and where this class goes after it. A customer that
+        leaves it with another class follows the network of that class, in which
+        the switch must also be."""
+        self._add("SWITCH", node, [destination])
+
     def nodes(self):
         """The nodes of this class network, in the order they were added."""
         return [entry[1] for entry in self.entries]
