@@ -1065,7 +1065,8 @@ class Queue(Node):
         # blocking after service: the next queue is full, so the customer stays
         # in its server until a place frees there
         network = getattr(self, "_parent_network", None)
-        destination = network.blocking_destination(self) if network is not None else None
+        destination = (network.blocking_destination(self, the_customer)
+                       if network is not None else None)
         if destination is not None:
             the_customer.add_event(self, "EVENT_BLOCKED", time)
             the_customer._end_time = None

@@ -54,6 +54,7 @@ class Router(Node):
         self.rng = random.default_rng(seed)      # ties, samples, fallback
         self.destinations = []                   # set by the network (add_router)
         self._next = 0                           # round robin
+        self._next_by_list = {}                  # round robin, other lists (class networks)
 
     def event_enter(self, customer, time):
         customer.add_event(self, "EVENT_ENTER_QUEUE", time)
@@ -61,21 +62,37 @@ class Router(Node):
 
     def event_end(self, customer, time):
         customer.add_event(self, "EVENT_ROUTE", time)
-        self.send_to_next(time, self, customer, self.choose())
+        # in a class network, the customer's class has its own list of destinations
+        network = getattr(self, "_parent_network", None)
+        destinations = (network.destinations_for(self, customer) if network is not None
+                        else self.destinations)
+        if destinations == self.destinations:        # the router's own list: as before
+            index = self.choose()
+        else:
+            index = self.choose(destinations)
+        self.send_to_next(time, self, customer, index)
 
-    def choose(self):
-        """Index of the destination for the next customer."""
+    def choose(self, destinations=None):
+        """Index of the destination for the next customer, among `destinations`
+        (default: the router's own list)."""
+        if destinations is None:
+            destinations = self.destinations
         if self.policy == "round_robin":
-            index = self._next
-            self._next = (self._next + 1) % len(self.destinations)
+            if destinations is self.destinations or destinations == self.destinations:
+                index = self._next
+                self._next = (self._next + 1) % len(destinations)
+                return index
+            key = tuple(id(node) for node in destinations)
+            index = self._next_by_list.get(key, 0)
+            self._next_by_list[key] = (index + 1) % len(destinations)
             return index
-        lengths = [queue_length(node) for node in self.destinations]
+        lengths = [queue_length(node) for node in destinations]
         if self.policy == "shortest_queue":
             return join_shortest(lengths, self.rng)
         if self.policy == "jsq_d":
             sample = sample_lines(len(lengths), self.d, self.rng)
             return join_shortest(lengths, self.rng, sample)
-        idle = [is_idle(node) for node in self.destinations]
+        idle = [is_idle(node) for node in destinations]
         fallback = "jsq" if self.jiq_fallback == "shortest_queue" else "random"
         return join_idle(idle, lengths, self.rng, fallback)
 
