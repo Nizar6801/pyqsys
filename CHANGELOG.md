@@ -4,6 +4,10 @@ All notable changes to PyQSys. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+## [0.8.0] - 2027-01-02
+
+Several classes with their own networks (Kelly networks): each class follows its own route through shared stations, customers can change class on the way, and the results come per class.
+
 ### Added
 
 - **Class networks in `.pqs` files**: a `<Network%"card">` section per class, with the same syntax as `<Network>` (the class is written as a value: `"card"`, or `3`); the stations are listed in `<Network>` without destinations, and the routing nodes only in the class networks. `ClassSwitch` is a node type (`switches`, `seed`, `priorities`). Errors give the line of the node concerned. `QueueSystem.class_networks()` returns the class networks a file created. Documented in chapter 6, section 3.5.
@@ -20,7 +24,6 @@ All notable changes to PyQSys. The format follows [Keep a Changelog](https://kee
 ### Changed
 
 - A `SubNetwork` refuses generators: `SubNetwork.add_generator`, and a generator member of a `.pqs` sub-network class, are errors. A generator inside a sub-network was accepted but never started, so a model with one ran silently without those arrivals. Put the generator in the main network, with the sub-network as its destination.
-
 - Package metadata: the documentation link on PyPI goes to the website; an issues link; Python 3.10 to 3.14 and "Operating System", "Education" classifiers; more keywords.
 - README: the test timings (quick run about a minute, full suite 10 to 20 minutes).
 
@@ -199,7 +202,8 @@ The first release. It follows a code review: the simulator was checked against q
 - Generated files from the repository: compiled `.pyc` files, the CSV files in `Data/` (the examples recreate them), draw.io temporary files.
 - The course PDF and the manual test scripts at the repository root.
 
-[Unreleased]: https://github.com/Nizar6801/pyqsys/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/Nizar6801/pyqsys/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/Nizar6801/pyqsys/releases/tag/v0.8.0
 [0.7.1]: https://github.com/Nizar6801/pyqsys/releases/tag/v0.7.1
 [0.7.0]: https://github.com/Nizar6801/pyqsys/releases/tag/v0.7.0
 [0.6.0]: https://github.com/Nizar6801/pyqsys/releases/tag/v0.6.0
